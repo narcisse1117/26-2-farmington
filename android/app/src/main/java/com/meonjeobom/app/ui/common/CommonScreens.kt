@@ -1,9 +1,9 @@
 package com.meonjeobom.app.ui.common
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,19 +13,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meonjeobom.app.R
 import com.meonjeobom.app.ui.components.AppScaffold
 import com.meonjeobom.app.ui.components.PrimaryButton
 import com.meonjeobom.app.ui.theme.AppColors
@@ -36,12 +35,12 @@ fun SplashScreen(onStart: () -> Unit, onHasCode: () -> Unit) {
         modifier = Modifier.fillMaxSize().background(AppColors.Background).systemBarsPadding().padding(24.dp),
     ) {
         Spacer(Modifier.weight(1f))
-        Box(
-            modifier = Modifier.size(64.dp).background(AppColors.Primary, RoundedCornerShape(18.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Outlined.Home, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
-        }
+        // 임시 로고 (res/drawable-nodpi/logo.png)
+        Image(
+            painter = painterResource(R.drawable.logo),
+            contentDescription = "먼저봄 로고",
+            modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)),
+        )
         Spacer(Modifier.height(16.dp))
         Text("먼저봄", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = AppColors.Ink)
         Spacer(Modifier.height(8.dp))
