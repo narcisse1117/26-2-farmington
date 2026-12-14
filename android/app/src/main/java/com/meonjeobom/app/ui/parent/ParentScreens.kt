@@ -24,8 +24,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -124,8 +124,9 @@ fun ParentCallScreen(onBack: () -> Unit) = ParentScale {
 fun ParentSosScreen(onBack: () -> Unit, seniorId: Long = 1L) = ParentScale {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var countdown by remember { mutableIntStateOf(5) }
-    var message by remember { mutableStateOf("") }
+    // rememberSaveable: 전화 앱이 떠 있는 동안 앱이 내려졌다 살아나도 다시 세지 않는다(신고 중복 방지).
+    var countdown by rememberSaveable { mutableIntStateOf(5) }
+    var message by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(countdown) {
         if (countdown > 0) {

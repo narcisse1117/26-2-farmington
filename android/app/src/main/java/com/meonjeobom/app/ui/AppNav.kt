@@ -1,6 +1,7 @@
 package com.meonjeobom.app.ui
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -30,9 +31,13 @@ import com.meonjeobom.app.ui.parent.ParentSosScreen
  */
 @Composable
 fun AppNav(nav: NavHostController = rememberNavController()) {
-    val back: () -> Unit = { nav.popBackStack() }
-    fun go(route: String) = nav.navigate(route)
-    fun toStart() = nav.navigate(Routes.SPLASH) { popUpTo(nav.graph.id) { inclusive = true } }
+    // 화면이 바뀌는 중(전환 애니메이션)에는 지금 화면이 RESUMED가 아니다.
+    // 그때 들어온 두 번째 누름은 버린다: 버튼 연타로 같은 화면이 두 번 열리거나
+    // '도와주세요' 카운트다운이 두 개 생겨 신고가 두 번 나가는 것을 막는다.
+    fun ready() = nav.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
+    val back: () -> Unit = { if (ready()) nav.popBackStack() }
+    fun go(route: String) { if (ready()) nav.navigate(route) }
+    fun toStart() { if (ready()) nav.navigate(Routes.SPLASH) { popUpTo(nav.graph.id) { inclusive = true } } }
 
     NavHost(navController = nav, startDestination = Routes.SPLASH) {
         composable(Routes.SPLASH) { SplashScreen(onStart = { go(Routes.ROLE) }, onHasCode = { go(Routes.PARENT_CODE) }) }
@@ -76,7 +81,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         composable(Routes.HELPER_REQUEST) { HelperRequestScreen(onBack = back, onAccept = { go(Routes.HELPER_VISIT) }) }
         composable(Routes.HELPER_VISIT) { HelperVisitScreen(onBack = back, onDone = { go(Routes.HELPER_REPORT) }) }
         composable(Routes.HELPER_REPORT) {
-            HelperReportScreen(onBack = back, onSend = { nav.popBackStack(Routes.HELPER, inclusive = false) })
+            HelperReportScreen(onBack = back, onSend = { if (ready()) nav.popBackStack(Routes.HELPER, inclusive = false) })
         }
         composable(Routes.HELPER_SETTINGS) { HelperSettingsScreen(onBack = back, onLogout = { toStart() }) }
     }
