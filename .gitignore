@@ -1,0 +1,21 @@
+# 공통
+.env
+.DS_Store
+.idea/
+*.iml
+out/
+
+# backend (Gradle)
+backend/.gradle/
+backend/build/
+
+# android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.cxx/
+*.apk
+*.keystore
+google-services.json

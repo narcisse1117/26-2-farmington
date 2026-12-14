@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>먼저봄 관제</title></head>
+<body style="font-family:sans-serif;max-width:720px;margin:40px auto">
+<h1>먼저봄 관제 대시보드 (틀)</h1>
+<p>TODO: 관제 화면. 아래는 실시간 이벤트 연결 확인용.</p>
+<pre id="log">연결 중…</pre>
+<script>
+const log = document.getElementById('log');
+const es = new EventSource('/api/ops/stream');
+es.onopen = () => log.textContent = '연결됨\n';
+es.onmessage = e => log.textContent += e.data + '\n';
+</script>
+</body></html>

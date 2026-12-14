@@ -1,0 +1,5 @@
+spring:
+  application.name: meonjeobom
+  profiles.default: h2          # 처음엔 설치 없이 H2로 실행. Postgres는 --spring.profiles.active=postgres
+  jpa.open-in-view: false
+server.port: 8080

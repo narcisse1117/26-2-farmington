@@ -1,0 +1,14 @@
+# PostgreSQL만 띄움. 서버는 IDE나 ./gradlew bootRun --args='--spring.profiles.active=postgres' 로 실행
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: meonjeobom
+      POSTGRES_USER: meonjeobom
+      POSTGRES_PASSWORD: meonjeobom
+    ports:
+      - "5432:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+volumes:
+  dbdata:

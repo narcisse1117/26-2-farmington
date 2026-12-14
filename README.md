@@ -1,0 +1,46 @@
+# 먼저봄
+
+2026 FARMing-thon 4번 주제 프로젝트. 지금은 기획 확정 전 **틀**만 있음.
+
+## 구조
+
+```
+backend/    Spring Boot 3.5 · Java 21 · Gradle   (서버 + 관제 대시보드 정적 페이지)
+android/    Kotlin · Jetpack Compose              (부모 / 자녀 앱)
+docs/       API 초안
+docker-compose.yml   PostgreSQL
+```
+
+## 서버 실행
+
+```bash
+cd backend
+./gradlew bootRun          # Windows: gradlew.bat bootRun
+```
+
+- 기본은 H2(설치 필요 없음). PostgreSQL을 쓰려면 `docker compose up -d` 후 `./gradlew bootRun --args='--spring.profiles.active=postgres'`
+- http://localhost:8080 → 관제 대시보드 틀 (실시간 이벤트 연결 확인용)
+- 테스트: `./gradlew test`
+
+## 앱 실행
+
+1. Android Studio → Open → `android` 폴더
+2. Gradle Sync 후 에뮬레이터에서 Run
+3. 첫 화면에서 부모 / 자녀 선택
+   - 부모: "도와주세요" 버튼 → 5초 취소 → 서버로 신고 + 전화 앱에 119 띄움(자동 발신 아님)
+   - 자녀: 부모 상태 카드 (서버의 `/api/guardian/parents/1/status`)
+4. 에뮬레이터는 `10.0.2.2:8080`으로 노트북 서버에 접속함. 실기기는 `app/build.gradle.kts`의 `API_BASE_URL`을 노트북 IP로 변경
+
+## 패키지 (backend)
+
+| 패키지 | 내용 |
+| --- | --- |
+| api | 부모·자녀·관제 API |
+| agent | 예측·편성·확인·보고 에이전트 (빈 클래스, 기획 확정 후 구현) |
+| external | 공공데이터·음성 전화·푸시 연동 인터페이스 (빈 인터페이스) |
+| event | 대시보드 실시간 전송(SSE) |
+
+## 규칙
+
+- API 키는 `.env`에만 두고 커밋하지 않음 (`.env.example` 참고)
+- API를 바꾸면 `docs/api.md`도 같이 수정
