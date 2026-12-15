@@ -1,10 +1,11 @@
 import java.util.Properties
 
-// local.properties(각자 PC, 커밋 안 됨)의 api.baseUrl 이 있으면 그 주소를 쓴다
+// 기본 서버: GCP VM (누가 설치해도 같은 서버에 붙음)
+// 노트북 서버로 개발할 때만 local.properties(커밋 안 됨)에 api.baseUrl 을 넣어 덮어쓴다
 val localProps = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
-val apiBaseUrl: String = localProps.getProperty("api.baseUrl") ?: "http://10.0.2.2:8080/"
+val apiBaseUrl: String = localProps.getProperty("api.baseUrl") ?: "https://34-64-206-181.sslip.io/"
 
 plugins {
     alias(libs.plugins.android.application)
@@ -22,8 +23,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
-        // 서버 주소. 기본은 에뮬레이터 → 노트북(10.0.2.2:8080).
-        // 실기기는 local.properties 에 api.baseUrl 을 넣는다 (커밋되지 않음). README '실기기' 참고
+        // 서버 주소. 기본은 GCP 서버. 노트북 서버는 local.properties 의 api.baseUrl (에뮬레이터면 http://10.0.2.2:8080/)
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
