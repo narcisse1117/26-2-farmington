@@ -24,6 +24,7 @@ public class CareService {
     private final Map<Long, CheckCase> cases = new LinkedHashMap<>();
     private final List<TimelineEntry> log = new ArrayList<>();
     private final AtomicLong caseSeq = new AtomicLong();
+    private Weather weather = Weather.none(null, "기상청");
 
     public CareService(SseHub sse) {
         this.sse = sse;
@@ -34,13 +35,17 @@ public class CareService {
 
     public synchronized Views.Snapshot snapshot() {
         List<Views.HouseholdView> hs = households.values().stream().map(this::view).toList();
+        // 119 건 → 위험 점수 높은 순 → 최근 순 (한파 밤에 위험 가구가 맨 위에 뜨게)
         List<Views.CaseView> open = cases.values().stream().filter(CheckCase::isOpen)
-                .sorted(Comparator.comparing(CheckCase::getOpenedAt).reversed()).map(this::view).toList();
+                .sorted(Comparator.comparing((CheckCase c) -> c.stage != CaseStage.EMERGENCY)
+                        .thenComparing(c -> -risk(households.get(c.getHouseholdId())).score())
+                        .thenComparing(Comparator.comparing(CheckCase::getOpenedAt).reversed()))
+                .map(this::view).toList();
         List<Views.CaseView> closed = cases.values().stream().filter(c -> !c.isOpen())
                 .sorted(Comparator.comparing(CheckCase::getClosedAt).reversed()).limit(20).map(this::view).toList();
         List<TimelineEntry> recent = new ArrayList<>(log.subList(Math.max(0, log.size() - 60), log.size()));
         Collections.reverse(recent);
-        return new Views.Snapshot(LocalDateTime.now(), summary(), hs, open, closed, recent);
+        return new Views.Snapshot(LocalDateTime.now(), weatherView(), summary(), hs, open, closed, recent);
     }
 
     public synchronized Views.HouseholdView household(long id) { return view(h(id)); }
@@ -80,6 +85,12 @@ public class CareService {
         Household h = h(id);
         List<String> sig = signals == null ? List.of() : List.copyOf(signals);
         h.lastCall = new CallRecord(LocalDateTime.now(), answered, summary, sig);
+        if (answered) {
+            h.missedCalls = 0;
+            h.lastActivity = LocalDateTime.now();
+        } else {
+            h.missedCalls++;
+        }
         Optional<CheckCase> open = openCase(id);
 
         if (!answered) {
@@ -121,6 +132,8 @@ public class CareService {
 
     private Views.HouseholdView parentSays(long id, String what, CaseResult result, HouseholdState state) {
         Household h = h(id);
+        h.lastActivity = LocalDateTime.now();
+        h.missedCalls = 0;
         Optional<CheckCase> open = openCase(id);
         add(h, open.orElse(null), "부모님 앱", what);
         if (open.isPresent() && open.get().stage == CaseStage.EMERGENCY) {
@@ -137,6 +150,7 @@ public class CareService {
 
     public synchronized Views.HouseholdView parentSos(long id) {
         Household h = h(id);
+        h.lastActivity = LocalDateTime.now();
         add(h, openCase(id).orElse(null), "부모님 앱", "'도와주세요' (5초 취소 시간 지남)");
         emergency(h, CaseKind.SOS, "'도와주세요' → AI 판단 없이 119 요청 먼저");
         return done(h);
@@ -250,6 +264,67 @@ public class CareService {
         return doneCase(h, c);
     }
 
+    // ---------- 날씨 (한파·폭염 특보) ----------
+
+    public synchronized Weather weather() { return weather; }
+
+    /** 오늘 집중 확인 대상인지 (특보 중 + 해당 날씨 취약). 전화 모듈이 대본·재전화를 고를 때 쓴다 */
+    public synchronized boolean focus(long householdId) { return h(householdId).focus(weather); }
+
+    /**
+     * 분석 규칙: 특보가 새로 뜨거나 바뀌면 해당 날씨 취약 가구를 오늘 집중 확인 대상으로 올린다.
+     * 같은 특보에서 기온만 바뀌면 기록은 남기지 않는다.
+     */
+    public synchronized void weatherChanged(Weather w) {
+        Weather before = weather;
+        weather = w;
+        boolean changed = before.kind() != w.kind() || !Objects.equals(before.level(), w.level());
+        if (!changed) {
+            sse.broadcast("change", Map.of("weather", true));
+            return;
+        }
+        for (Household h : households.values()) {
+            boolean was = h.focus(before), now = h.focus(w);
+            if (now) {
+                add(h, null, "분석", w.title() + "(" + w.source() + ") · " + h.vulnerableLabel(w.kind())
+                        + " → 오늘 집중 확인 · 안부전화에 " + (w.kind() == Weather.Kind.COLD ? "난방" : "더위 대비") + " 질문 추가, 안 받으면 다시 걸기");
+            } else if (was) {
+                add(h, null, "분석", before.title() + " 해제 → 집중 확인 끝");
+            }
+            h.updatedAt = LocalDateTime.now();
+            judge(h);
+        }
+        sse.broadcast("change", Map.of("weather", true));
+    }
+
+    // ---------- 안부전화 시간 (자녀 앱 설정) ----------
+
+    private static final java.util.regex.Pattern HHMM = java.util.regex.Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
+
+    public synchronized List<String> callTimes(long id) { return h(id).getCallTimes(); }
+
+    /** 하루 최대 4번. 빈 목록이면 자동 안부전화를 끈다 */
+    public synchronized List<String> setCallTimes(long id, List<String> times) {
+        Household h = h(id);
+        if (times == null) throw new CareException("times가 비어 있음");
+        List<String> sorted = times.stream().map(String::strip).distinct().sorted().toList();
+        if (sorted.size() > 4) throw new CareException("안부전화는 하루 4번까지");
+        for (String t : sorted) {
+            if (!HHMM.matcher(t).matches()) throw new CareException("시각은 HH:mm (예: 07:00): " + t);
+        }
+        h.setCallTimes(sorted);
+        add(h, null, "자녀 앱", sorted.isEmpty() ? "자동 안부전화 끔" : "안부전화 시간 " + String.join(", ", sorted) + "로 정함");
+        done(h);
+        return sorted;
+    }
+
+    /** 전화 모듈 등이 남기는 기록 한 줄 (예: "10분 뒤 다시 걸기") */
+    public synchronized void note(long householdId, String actor, String text) {
+        Household h = h(householdId);
+        add(h, openCase(householdId).orElse(null), actor, text);
+        done(h);
+    }
+
     // ---------- 관제 ----------
 
     public synchronized Views.CaseView opsClose(long caseId, String note) {
@@ -293,6 +368,27 @@ public class CareService {
         h.state = HouseholdState.EMERGENCY;
         add(h, c, "규칙", why);
         add(h, c, "규칙", "자녀 전원과 당번 " + h.getHelper().name() + "에게 동시 알림");
+    }
+
+    /** 판단·대응 규칙: 점수가 '위험'으로 처음 올라가면 기록하고 확인 요청을 맨 위로 올린다 */
+    private void judge(Household h) {
+        RiskRule.Risk r = risk(h);
+        if (r.danger() && !h.dangerNoticed) {
+            h.dangerNoticed = true;
+            Optional<CheckCase> c = openCase(h.getId());
+            add(h, c.orElse(null), "판단", "위험 " + r.score() + "점 · " + String.join(", ", r.reasons()));
+            add(h, c.orElse(null), "대응", "자녀 전원에게 '위험' 다시 알림 · 상황실 맨 위로 (확인 담당자는 정하는 중)");
+        } else if (!r.danger()) {
+            h.dangerNoticed = false;
+        }
+    }
+
+    private RiskRule.Risk risk(Household h) { return RiskRule.of(h, weather, LocalDate.now()); }
+
+    private Views.WeatherView weatherView() {
+        int focus = (int) households.values().stream().filter(h -> h.focus(weather)).count();
+        return new Views.WeatherView(weather.kind().name(), weather.kind().label, weather.level(), weather.title(),
+                weather.active(), weather.tempC(), weather.source(), weather.at(), focus);
     }
 
     private CheckCase newCase(Household h, CaseKind kind, CaseStage stage) {
@@ -353,6 +449,7 @@ public class CareService {
 
     private Views.HouseholdView done(Household h) {
         h.updatedAt = LocalDateTime.now();
+        judge(h);
         sse.broadcast("change", Map.of("householdId", h.getId()));
         return view(h);
     }
@@ -370,7 +467,9 @@ public class CareService {
         return new Views.Summary(hs.size(), called,
                 count(HouseholdState.NORMAL), count(HouseholdState.CONCERN), count(HouseholdState.NEED_CHECK),
                 helperOut, count(HouseholdState.EMERGENCY),
-                (int) cases.values().stream().filter(CheckCase::isOpen).count());
+                (int) cases.values().stream().filter(CheckCase::isOpen).count(),
+                (int) hs.stream().filter(h -> h.focus(weather)).count(),
+                (int) hs.stream().filter(h -> risk(h).danger()).count());
     }
 
     private int count(HouseholdState s) {
@@ -378,9 +477,12 @@ public class CareService {
     }
 
     private Views.HouseholdView view(Household h) {
+        List<String> vul = h.getVulnerable().entrySet().stream()
+                .map(e -> e.getKey().label + (e.getValue() == null ? "" : "(" + e.getValue() + ")")).toList();
         return new Views.HouseholdView(h.getId(), h.getName(), h.getDong(), h.getAddress(), h.state.name(), h.state.label,
                 h.getCallTime(), h.lastCall, h.getGuardians(), h.getHelper(),
-                openCase(h.getId()).map(CheckCase::getId).orElse(null), h.updatedAt);
+                openCase(h.getId()).map(CheckCase::getId).orElse(null), h.updatedAt,
+                vul, h.focus(weather), risk(h), h.missedCalls, h.lastActivity);
     }
 
     private Views.CaseView view(CheckCase c) {
@@ -394,7 +496,8 @@ public class CareService {
         return new Views.CaseView(c.getId(), h.getId(), h.getName(), h.getDong(), h.getAddress(),
                 c.getKind().name(), c.getKind().label, c.stage.name(), c.stage.label,
                 c.result == null ? null : c.result.name(), c.result == null ? null : c.result.label,
-                c.getOpenedAt(), c.closedAt, fam, trying, h.getHelper(), c.helperReport, c.helperDeclined, tl);
+                c.getOpenedAt(), c.closedAt, fam, trying, h.getHelper(), c.helperReport, c.helperDeclined, tl,
+                risk(h), h.focus(weather));
     }
 
     private void load() {

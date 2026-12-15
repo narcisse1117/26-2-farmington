@@ -4,6 +4,8 @@ import com.meonjeobom.app.BuildConfig
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
+import retrofit2.http.PUT
+import retrofit2.http.Body
 import retrofit2.http.POST
 import retrofit2.http.Path
 
@@ -25,11 +27,16 @@ data class CallRecord(
     val emergencyWords: List<String>?,
     val transcript: List<CallLine>?,
     val done: Boolean,
+    val script: String? = null, // "한파 대본" · "폭염 대본"
+    val retry: Boolean = false,  // 무응답 뒤 다시 건 전화
 )
 
 data class CallLine(val who: String, val text: String)
 
 data class CallItem(val label: String, val value: String)
+
+/** 예: ["07:00", "21:00"] */
+data class CallTimes(val times: List<String>)
 
 interface MeonjeobomService {
     @POST("api/senior/{seniorId}/sos")
@@ -44,6 +51,13 @@ interface MeonjeobomService {
     /** 시연용: 서버가 부모님께 AI 안부전화를 건다 (앱은 전화를 걸지 않는다) */
     @POST("api/guardian/parents/{seniorId}/calls")
     suspend fun callNow(@Path("seniorId") seniorId: Long): CallRecord
+
+    /** 안부전화 시간. 서버가 이 시각(서울 시간)에 AI 안부전화를 건다 */
+    @GET("api/guardian/parents/{seniorId}/call-times")
+    suspend fun callTimes(@Path("seniorId") seniorId: Long): CallTimes
+
+    @PUT("api/guardian/parents/{seniorId}/call-times")
+    suspend fun setCallTimes(@Path("seniorId") seniorId: Long, @Body body: CallTimes): CallTimes
 }
 
 object Api {

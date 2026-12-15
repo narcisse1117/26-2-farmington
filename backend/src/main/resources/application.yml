@@ -12,8 +12,21 @@ kat:
   account-id: ${KAT_ACCOUNT_ID:}
   agent-id: ${KAT_AGENT_ID:}
   from-number: ${KAT_FROM_NUMBER:}
+  # 한파·폭염 특보 날 집중 확인 가구에 쓰는 대본(에이전트). 비면 평소 에이전트
+  agent-id-cold: ${KAT_AGENT_ID_COLD:}
+  agent-id-heat: ${KAT_AGENT_ID_HEAT:}
 demo:
   parent-phone: ${DEMO_PARENT_PHONE:}
+  parent-id: 1        # 실제 전화가 가는 시연 가구
+# 특보 날 집중 확인 가구가 안 받으면 몇 분 뒤 다시 걸지 (0이면 안 함, 다시 걸 때도 발신 시간이 든다)
+care:
+  retry-minutes: ${CARE_RETRY_MINUTES:10}
+  # 자녀 앱에서 정한 시각에 자동으로 걸기. 걸 때마다 발신 시간이 든다
+  auto-call: ${CARE_AUTO_CALL:true}
+
+# 공공데이터포털 (기상청 특보·실황 등)
+public-data:
+  key: ${DATA_GO_KR_KEY:}
 
 # 통화 요약 (Google Gemini). 키가 없으면 한국AI통신 기본 요약을 쓴다.
 gemini:

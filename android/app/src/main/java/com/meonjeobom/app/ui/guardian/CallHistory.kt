@@ -104,6 +104,10 @@ private fun CallCard(call: CallRecord) {
                 fontSize = 13.sp, color = statusColor(call), fontWeight = FontWeight.Bold,
             )
         }
+        // 특보 날 대본, 다시 건 전화 표시
+        listOfNotNull(call.script, if (call.retry) "안 받으셔서 다시 건 전화" else null)
+            .takeIf { it.isNotEmpty() }
+            ?.let { Text(it.joinToString(" · "), fontSize = 13.sp, color = AppColors.Caution, fontWeight = FontWeight.Bold) }
 
         if (call.emergency) {
             Surface(shape = RoundedCornerShape(12.dp), color = AppColors.Danger.copy(alpha = 0.08f), border = BorderStroke(1.dp, AppColors.Danger)) {
@@ -187,7 +191,7 @@ private val timeFormat = DateTimeFormatter.ofPattern("M월 d일 HH:mm").withZone
 private fun timeText(iso: String): String = runCatching { timeFormat.format(Instant.parse(iso)) }.getOrDefault(iso)
 
 /** 서버가 보낸 안내 문구(429 연달아 걸기, 503 설정 없음 등)를 그대로 보여 준다 */
-private fun errorText(e: Throwable): String {
+internal fun errorText(e: Throwable): String {
     if (e is HttpException) {
         val body = e.response()?.errorBody()?.string().orEmpty()
         Regex("\"message\"\\s*:\\s*\"([^\"]*)\"").find(body)?.let { return it.groupValues[1] }

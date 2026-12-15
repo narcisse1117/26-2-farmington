@@ -47,6 +47,18 @@ public class GuardianController {
 
     public record AnswerRequest(long guardianId, FamilyAnswer answer) {}
 
+    /** 안부전화 시간 (설정 탭). 예: {"times": ["07:00", "21:00"]} */
+    @GetMapping("/parents/{seniorId}/call-times")
+    public Map<String, List<String>> callTimes(@PathVariable long seniorId) {
+        return Map.of("times", care.callTimes(seniorId));
+    }
+
+    /** 정한 시각에 서버가 AI 안부전화를 건다. 빈 목록이면 끔. 하루 4번까지 */
+    @PutMapping("/parents/{seniorId}/call-times")
+    public Map<String, List<String>> setCallTimes(@PathVariable long seniorId, @RequestBody Map<String, List<String>> body) {
+        return Map.of("times", care.setCallTimes(seniorId, body.get("times")));
+    }
+
     /** 통화 기록 (최신순) */
     @GetMapping("/parents/{seniorId}/calls")
     public List<CallView> calls(@PathVariable Long seniorId) {

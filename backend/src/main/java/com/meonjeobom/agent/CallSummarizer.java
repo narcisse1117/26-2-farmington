@@ -2,6 +2,7 @@ package com.meonjeobom.agent;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.meonjeobom.external.VoiceCallPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -73,14 +74,24 @@ public class CallSummarizer {
 
     /** lines: AI / 부모님 대화 기록 */
     public CheckSummary summarize(List<CheckAgent.CallView.Line> lines) {
+        return summarize(lines, VoiceCallPort.Script.NORMAL);
+    }
+
+    /** 폭염 대본이면 '난방' 칸을 '더위 대비'(에어컨·선풍기·물)로 채운다 */
+    public CheckSummary summarize(List<CheckAgent.CallView.Line> lines, VoiceCallPort.Script script) {
         if (!ready() || lines.isEmpty()) return null;
+        String context = switch (script) {
+            case NORMAL -> "";
+            case COLD -> "<상황>오늘 서울에 한파특보가 내려졌다. 난방 칸이 가장 중요하다.</상황>\n";
+            case HEAT -> "<상황>오늘 서울에 폭염특보가 내려졌다. heating 칸에는 난방 대신 에어컨·선풍기 사용과 물 드신 것을 쓴다.</상황>\n";
+        };
         String transcript = lines.stream().map(l -> l.who() + ": " + l.text()).collect(Collectors.joining("\n"));
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(API + model + ":generateContent"))
                     .timeout(Duration.ofSeconds(60))
                     .header("x-goog-api-key", apiKey)
                     .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body(transcript))))
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body(context, transcript))))
                     .build();
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() / 100 != 2) {
@@ -88,7 +99,7 @@ public class CallSummarizer {
                 return null;
             }
             String text = json.readTree(res.body()).at("/candidates/0/content/parts/0/text").asText("");
-            return parse(json.readTree(text));
+            return parse(json.readTree(text), script);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return null;
@@ -98,7 +109,7 @@ public class CallSummarizer {
         }
     }
 
-    private Map<String, Object> body(String transcript) {
+    private Map<String, Object> body(String context, String transcript) {
         Map<String, Object> props = new LinkedHashMap<>();
         FIELDS.forEach((k, label) -> props.put(k, Map.of("type", "STRING", "description", label)));
         props.put("concerns", Map.of("type", "ARRAY", "items", Map.of("type", "STRING")));
@@ -108,7 +119,7 @@ public class CallSummarizer {
         return Map.of(
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", SYSTEM))),
                 "contents", List.of(Map.of("role", "user",
-                        "parts", List.of(Map.of("text", "<대화기록>\n" + transcript + "\n</대화기록>")))),
+                        "parts", List.of(Map.of("text", context + "<대화기록>\n" + transcript + "\n</대화기록>")))),
                 "generationConfig", Map.of(
                         "responseMimeType", "application/json",
                         "responseSchema", Map.of(
@@ -118,11 +129,12 @@ public class CallSummarizer {
                                 "propertyOrdering", required)));
     }
 
-    private CheckSummary parse(JsonNode r) {
+    private CheckSummary parse(JsonNode r, VoiceCallPort.Script script) {
         List<CheckAgent.CallView.Item> items = new ArrayList<>();
         FIELDS.forEach((k, label) -> {
             String v = r.path(k).asText("").trim();
-            items.add(new CheckAgent.CallView.Item(label, v.isEmpty() ? NOT_ASKED : v));
+            String shown = "heating".equals(k) && script == VoiceCallPort.Script.HEAT ? "더위 대비" : label;
+            items.add(new CheckAgent.CallView.Item(shown, v.isEmpty() ? NOT_ASKED : v));
         });
         List<String> concerns = new ArrayList<>();
         r.path("concerns").forEach(c -> { if (!c.asText().isBlank()) concerns.add(c.asText()); });

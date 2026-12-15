@@ -32,17 +32,23 @@ public class KatVoiceCall implements VoiceCallPort {
     private final String accountId;
     private final String agentId;
     private final String fromNumber;
+    private final String coldAgentId;
+    private final String heatAgentId;
 
     public KatVoiceCall(ObjectMapper json,
                         @Value("${kat.api-key:}") String apiKey,
                         @Value("${kat.account-id:}") String accountId,
                         @Value("${kat.agent-id:}") String agentId,
-                        @Value("${kat.from-number:}") String fromNumber) {
+                        @Value("${kat.from-number:}") String fromNumber,
+                        @Value("${kat.agent-id-cold:}") String coldAgentId,
+                        @Value("${kat.agent-id-heat:}") String heatAgentId) {
         this.json = json;
         this.apiKey = apiKey;
         this.accountId = accountId;
         this.agentId = agentId;
         this.fromNumber = fromNumber;
+        this.coldAgentId = coldAgentId;
+        this.heatAgentId = heatAgentId;
     }
 
     @Override
@@ -52,10 +58,21 @@ public class KatVoiceCall implements VoiceCallPort {
 
     @Override
     public String startCall(String to) {
+        return startCall(to, Script.NORMAL);
+    }
+
+    /** 한파·폭염 에이전트가 설정에 없으면 평소 에이전트로 건다 */
+    @Override
+    public String startCall(String to, Script script) {
+        String agent = switch (script) {
+            case COLD -> coldAgentId.isBlank() ? agentId : coldAgentId;
+            case HEAT -> heatAgentId.isBlank() ? agentId : heatAgentId;
+            case NORMAL -> agentId;
+        };
         Map<String, Object> body = Map.of(
                 "To", to,
                 "From", fromNumber,
-                "AgentId", agentId,
+                "AgentId", agent,
                 "Timeout", 30,   // 벨 30초 뒤 안 받으면 no-answer
                 "Record", true); // 녹음이 있어야 받아쓰기·요약이 생긴다
         HttpRequest req = request("/calls")

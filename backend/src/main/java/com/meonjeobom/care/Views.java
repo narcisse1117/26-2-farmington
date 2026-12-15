@@ -10,7 +10,9 @@ public final class Views {
     public record HouseholdView(long id, String name, String dong, String address,
                                 String state, String stateLabel, String callTime,
                                 CallRecord lastCall, List<Person> guardians, Person helper,
-                                Long openCaseId, LocalDateTime updatedAt) {}
+                                Long openCaseId, LocalDateTime updatedAt,
+                                List<String> vulnerable, boolean focus, RiskRule.Risk risk,
+                                int missedCalls, LocalDateTime lastActivity) {}
 
     public record FamilyView(long guardianId, String name, String role, String answer, String answerLabel) {}
 
@@ -18,15 +20,19 @@ public final class Views {
                            String kind, String kindLabel, String stage, String stageLabel,
                            String result, String resultLabel, LocalDateTime openedAt, LocalDateTime closedAt,
                            List<FamilyView> family, String tryingBy, Person helper, String helperReport, boolean helperDeclined,
-                           List<TimelineEntry> timeline) {}
+                           List<TimelineEntry> timeline, RiskRule.Risk risk, boolean focus) {}
 
     /** 자녀 앱 ParentStatus와 같은 모양 (seniorId, name, status, updatedAt) + 추가 항목 */
     public record ParentStatusView(long seniorId, String name, String status, String updatedAt,
                                    String state, CallRecord lastCall, Long openCaseId) {}
 
     public record Summary(int households, int calledToday, int normal, int concern, int needCheck,
-                          int helperOut, int emergency, int openCases) {}
+                          int helperOut, int emergency, int openCases, int focus, int danger) {}
 
-    public record Snapshot(LocalDateTime now, Summary summary, List<HouseholdView> households,
+    /** 한파·폭염 특보. focusHouseholds = 오늘 집중 확인 가구 수 */
+    public record WeatherView(String kind, String kindLabel, String level, String title, boolean active,
+                              Double tempC, String source, LocalDateTime at, int focusHouseholds) {}
+
+    public record Snapshot(LocalDateTime now, WeatherView weather, Summary summary, List<HouseholdView> households,
                            List<CaseView> openCases, List<CaseView> closedCases, List<TimelineEntry> log) {}
 }

@@ -1,6 +1,8 @@
 package com.meonjeobom.api;
 
+import com.meonjeobom.agent.WeatherWatch;
 import com.meonjeobom.care.CareService;
+import com.meonjeobom.care.CareException;
 import com.meonjeobom.care.TimelineEntry;
 import com.meonjeobom.care.Views;
 import com.meonjeobom.event.SseHub;
@@ -18,6 +20,7 @@ import java.util.Map;
 public class OpsController {
     private final SseHub sse;
     private final CareService care;
+    private final WeatherWatch weather;
 
     /** 화면 전체를 한 번에: 요약, 가구, 진행 중·끝난 확인 건, 최근 기록 */
     @GetMapping("/snapshot")
@@ -36,6 +39,24 @@ public class OpsController {
     @PostMapping("/cases/{caseId}/close")
     public Views.CaseView close(@PathVariable long caseId, @RequestBody(required = false) Map<String, String> body) {
         return care.opsClose(caseId, body == null ? null : body.get("note"));
+    }
+
+    /** 지금 특보 (기상청 또는 시연) */
+    @GetMapping("/weather")
+    public Views.WeatherView weather() { return care.snapshot().weather(); }
+
+    /**
+     * 시연 제어: 특보를 덮어쓴다. kind = COLD(한파) · HEAT(폭염) · NONE(특보 없음) · LIVE(기상청 실제 값으로)
+     * 특보가 뜨면 해당 날씨 취약 가구가 오늘 집중 확인 대상이 된다.
+     */
+    @PostMapping("/weather")
+    public Views.WeatherView setWeather(@RequestBody Map<String, String> body) {
+        try {
+            weather.set(body.get("kind"));
+        } catch (IllegalArgumentException e) {
+            throw new CareException(e.getMessage());
+        }
+        return care.snapshot().weather();
     }
 
     /** 시연을 처음 상태로 */

@@ -14,6 +14,18 @@ public interface VoiceCallPort {
     /** 전화를 걸고 통화 ID를 돌려준다. 연결 결과는 {@link #fetch}로 본다. */
     String startCall(String to);
 
+    /** 대본을 골라 건다. 특보 날 집중 확인 가구는 한파·폭염 대본을 쓴다 */
+    default String startCall(String to, Script script) { return startCall(to); }
+
+    /** AI 대본. 통화사 에이전트 하나가 대본 하나다 */
+    enum Script {
+        NORMAL(null), COLD("한파 대본"), HEAT("폭염 대본");
+
+        public final String label;
+
+        Script(String label) { this.label = label; }
+    }
+
     /** 통화 상태·대화 기록·요약. 기록과 요약은 통화가 끝나고 몇 초 뒤에 생긴다. */
     CallResult fetch(String callId);
 

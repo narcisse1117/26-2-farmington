@@ -110,9 +110,12 @@ fun GuardianShell(onBack: () -> Unit, onNoAnswer: () -> Unit, onLogout: () -> Un
             2 -> PlaceholderBody("지원", listOf("받을 수 있는 지원 목록", "진행 단계: 신청 → 선정조사 → 계획 → 시군구 결정 → 제공"), m)
             else -> PlaceholderBody(
                 "설정",
-                listOf("안부전화 시간, 추가 질문, 전할 말", "함께 보는 가족과 초대", "무응답일 때 순서", "어르신 외박·입원 일정", "로그아웃"),
+                listOf("추가 질문, 전할 말", "함께 보는 가족과 초대", "무응답일 때 순서", "어르신 외박·입원 일정", "로그아웃"),
                 m,
-            ) { SecondaryButton("로그아웃 (임시)", onLogout) }
+            ) {
+                CallTimesCard()
+                SecondaryButton("로그아웃 (임시)", onLogout)
+            }
         }
     }
 }

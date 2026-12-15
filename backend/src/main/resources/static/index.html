@@ -82,6 +82,13 @@ main{padding:20px 24px 48px;display:grid;gap:16px;align-content:start}
 .hh .m{font-size:12.5px;color:var(--dim)}
 .hh .c{font-size:13px;min-height:20px}
 .hh .sig{color:var(--cau)}
+.wx{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 18px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.wx b{font-size:17px}.wx small{color:var(--dim)}
+.wx.COLD{background:#e3edfb;border-color:#9bb8e3}.wx.COLD b{color:#1f4f99}
+.wx.HEAT{background:var(--alr2);border-color:#efb196}.wx.HEAT b{color:var(--alr)}
+.r-DANGER{background:var(--dan);color:#fff}.r-WATCH{background:var(--cau2);color:var(--cau)}.r-LOW{background:var(--mute);color:var(--dim)}
+.focus{background:#e3edfb;color:#1f4f99}
+.why{font-size:12.5px;color:var(--dim)}
 .log{font-size:13px;display:grid}
 .log div{display:grid;grid-template-columns:70px 150px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--line)}
 .log time,.log em{color:var(--dim);font-style:normal;font-variant-numeric:tabular-nums}
@@ -181,7 +188,8 @@ function caseCard(c) {
   const tl = c.timeline.slice(-4).map(e => `<div><time>${hm(e.at)}</time><em>${esc(e.actor)}</em><span>${esc(e.text)}</span></div>`).join('');
   return `<article class="case ${c.stage === 'EMERGENCY' ? 'EMERGENCY' : warn ? 'warn' : ''}">
     <div>
-      <h3>${esc(c.householdName)} <span class="badge ${c.stage === 'EMERGENCY' ? 's-EMERGENCY' : 's-NEED_CHECK'}">${esc(c.kindLabel)}</span></h3>
+      <h3>${esc(c.householdName)} <span class="badge ${c.stage === 'EMERGENCY' ? 's-EMERGENCY' : 's-NEED_CHECK'}">${esc(c.kindLabel)}</span> ${risk(c.risk)} ${c.focus ? '<span class="badge focus">집중 확인</span>' : ''}</h3>
+      ${c.risk && c.risk.level !== 'LOW' ? `<div class="why">판단: ${esc(c.risk.reasons.join(' · '))}</div>` : ''}
       <div class="meta">${esc(c.address)} · 확인 건 #${c.id} · <span class="el" data-since="${esc(c.openedAt)}">${ago(c.openedAt)}</span> 경과</div>
       ${steps(c)}
       <div class="tl">${tl}</div>
@@ -200,20 +208,33 @@ function caseCard(c) {
 }
 function hhCard(h) {
   const call = h.lastCall;
-  const line = !call ? `오늘 ${esc(h.callTime)} 안부전화 예정`
+  const line = !call ? (h.callTime === '시간 정하기 전' ? '안부전화 시간 정하기 전 (자녀 앱 설정)' : `오늘 ${esc(h.callTime)} 안부전화 예정`)
     : call.answered ? `${hm(call.at)} 통화 · ${esc(call.summary || '특이사항 없음')}` : `${hm(call.at)} 안부전화 무응답`;
   const sig = call && call.signals && call.signals.length ? `<div class="c sig">이상 신호: ${esc(call.signals.join(', '))}</div>` : '';
+  const tags = (h.focus ? '<span class="badge focus">집중 확인</span> ' : '') + risk(h.risk);
   return `<button class="hh" data-house="${h.id}"><div class="t">${esc(h.name)}<span class="badge s-${h.state}">${esc(h.stateLabel)}</span></div>
     <div class="m">${esc(h.address)} · 자녀 ${h.guardians.length}명 · 당번 ${esc(h.helper.name)}(${esc(h.helper.role)})</div>
+    ${h.vulnerable.length ? `<div class="m">${esc(h.vulnerable.join(' · '))}</div>` : ''}
+    ${tags ? `<div>${tags}</div>` : ''}
     <div class="c">${line}</div>${sig}</button>`;
 }
 function logRows(list) {
   return list.length ? `<div class="log">${list.map(e => `<div><time>${hms(e.at)}</time><em>${esc(e.actor)}</em><span>${esc(e.text)}</span></div>`).join('')}</div>` : '<div class="empty">기록 없음</div>';
 }
+function weatherBar() {
+  const w = S.weather;
+  if (!w) return '';
+  const temp = w.tempC == null ? '' : ` · 중구 ${w.tempC}℃`;
+  const body = w.active
+    ? `<b>${esc(w.title)}</b><span>${esc(w.kindLabel)} 취약 가구 ${w.focusHouseholds}곳 오늘 집중 확인 · 특보 대본으로 안부전화 · 안 받으면 다시 걸기</span>`
+    : `<b>특보 없음</b><span>한파·폭염 특보가 뜨면 취약 가구를 집중 확인 대상으로 올림</span>`;
+  return `<div class="wx ${w.kind}">${body}<small>${esc(w.source)}${temp} · ${hm(w.at)} 확인</small></div>`;
+}
+function risk(r) { return r && r.level !== 'LOW' ? `<span class="badge r-${r.level}" title="${esc(r.reasons.join(' · '))}">${esc(r.label)} ${r.score}점</span>` : ''; }
 function live() {
   const open = S.openCases;
-  return `<section class="panel"><div class="ph"><h2>지금 확인 중</h2><small>무응답 → 가족 → 당번 순서 · 119 건은 맨 위</small></div>
-      <div class="cases">${open.length ? [...open].sort((a, b) => (b.stage === 'EMERGENCY') - (a.stage === 'EMERGENCY')).map(caseCard).join('') : '<div class="empty">진행 중인 확인 건 없음</div>'}</div></section>
+  return weatherBar() + `<section class="panel"><div class="ph"><h2>지금 확인 중</h2><small>무응답 → 가족 → 당번 순서 · 119 건, 그다음 위험 점수 높은 건이 맨 위</small></div>
+      <div class="cases">${open.length ? open.map(caseCard).join('') : '<div class="empty">진행 중인 확인 건 없음</div>'}</div></section>
     <section class="panel"><div class="ph"><h2>관할 가구</h2><small>장비 없는 독거 어르신 · AI 안부전화 대상</small></div>
       <div class="grid">${S.households.map(hhCard).join('')}</div></section>
     <section class="panel"><div class="ph"><h2>최근 기록</h2><small>앱·AI 전화·규칙에서 들어온 순서</small></div>${logRows(S.log.slice(0, 15))}</section>`;
@@ -262,6 +283,12 @@ function demo() {
         <textarea id="tr" rows="2" placeholder="통화 전사 직접 입력 (사고 징후 규칙 확인용)"></textarea>
         <button class="act" id="sendTr"><span>이 전사로 통화 완료 보내기</span><code>POST ${esc(call)}</code></button>
       </div></div>
+      <div class="box"><h4>날씨 특보</h4><p>지금: ${esc(S.weather ? S.weather.title + ' (' + S.weather.source + ')' : '')} · 발령하면 취약 가구가 집중 확인 대상이 됨</p><div class="acts">
+        ${A('한파경보 발령 (시연)', 'POST', '/api/ops/weather', {kind: 'COLD'})}
+        ${A('폭염경보 발령 (시연)', 'POST', '/api/ops/weather', {kind: 'HEAT'})}
+        ${A('특보 해제 (시연)', 'POST', '/api/ops/weather', {kind: 'NONE'})}
+        ${A('기상청 실제 특보로', 'POST', '/api/ops/weather', {kind: 'LIVE'})}
+      </div></div>
       <div class="box"><h4>부모님 앱</h4><p>홈 버튼</p><div class="acts">
         ${A('저 괜찮아요', 'POST', `/api/senior/${h.id}/ok`)}
         ${A('오늘 외출해요', 'POST', `/api/senior/${h.id}/outing`)}
@@ -274,7 +301,7 @@ function demo() {
 async function render() {
   if (!S) return;
   const m = S.summary;
-  $('kpis').innerHTML = [['관할 가구', m.households], ['오늘 통화', m.calledToday], ['평소와 같음', m.normal], ['살펴볼 점', m.concern, 'w'], ['확인 필요', m.needCheck, 'w'], ['당번 출동', m.helperOut, 'w'], ['119', m.emergency, 'd']]
+  $('kpis').innerHTML = [['관할 가구', m.households], ['오늘 통화', m.calledToday], ['평소와 같음', m.normal], ['살펴볼 점', m.concern, 'w'], ['확인 필요', m.needCheck, 'w'], ['당번 출동', m.helperOut, 'w'], ['119', m.emergency, 'd'], ['집중 확인', m.focus, 'w'], ['위험', m.danger, 'd']]
     .map(([k, v, c]) => `<span class="kpi ${v && c ? c : ''}">${k}<b>${v}</b></span>`).join('');
   const byD = {};
   S.households.forEach(h => (byD[h.dong] = byD[h.dong] || []).push(h));

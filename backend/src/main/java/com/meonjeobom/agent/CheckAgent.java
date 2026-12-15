@@ -2,9 +2,12 @@ package com.meonjeobom.agent;
 
 import com.meonjeobom.care.AccidentRule;
 import com.meonjeobom.care.CareService;
+import com.meonjeobom.care.Weather;
 import com.meonjeobom.external.VoiceCallPort;
 import com.meonjeobom.external.VoiceCallPort.CallResult;
 import com.meonjeobom.external.VoiceCallPort.Line;
+import com.meonjeobom.external.VoiceCallPort.Script;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -17,12 +20,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 
 /**
  * AI 안부전화를 걸고 결과를 모은다.
  * 지금은 시연용: 부모님 1명(.env 의 DEMO_PARENT_PHONE), 기록은 메모리(서버를 끄면 사라짐).
  * 통화가 끝나면 결과를 {@link CareService#callResult}로 넘긴다 → 무응답·위급이면 확인 건이 열리고 관제 대시보드에 바로 뜬다.
+ * 한파·폭염 특보 날 집중 확인 가구는 특보용 대본으로 걸고, 안 받으면 {@code care.retry-minutes}분 뒤 한 번 더 건다.
  * TODO: 21시·07시 자동 발신, DB 저장
  */
 @Component
@@ -42,17 +47,32 @@ public class CheckAgent {
     private final String parentPhone;
     private final CareService care;
     private final Deque<Record> records = new ConcurrentLinkedDeque<>();
+    /** 무응답 뒤 다시 걸기 (0이면 안 함). 다시 걸 때도 발신 시간이 든다 */
+    private final int retryMinutes;
+    /** 가구 → 다시 걸 시각 */
+    private final Map<Long, Instant> retries = new ConcurrentHashMap<>();
 
+    public CheckAgent(VoiceCallPort voice, CallSummarizer summarizer, String parentPhone, CareService care) {
+        this(voice, summarizer, parentPhone, care, 10);
+    }
+
+    @Autowired
     public CheckAgent(VoiceCallPort voice, CallSummarizer summarizer, @Value("${demo.parent-phone:}") String parentPhone,
-                      CareService care) {
+                      CareService care, @Value("${care.retry-minutes:10}") int retryMinutes) {
         this.voice = voice;
         this.summarizer = summarizer;
         this.parentPhone = parentPhone;
         this.care = care;
+        this.retryMinutes = retryMinutes;
     }
 
     /** 부모님께 지금 안부전화를 건다 */
     public synchronized CallView call(long seniorId) {
+        retries.remove(seniorId); // 직접 걸면 예약된 다시 걸기는 취소
+        return start(seniorId, false);
+    }
+
+    private synchronized CallView start(long seniorId, boolean retry) {
         if (!voice.ready() || parentPhone.isBlank()) {
             throw new NotReady("전화 설정이 비어 있습니다 (.env 의 KAT_*, DEMO_PARENT_PHONE)");
         }
@@ -60,8 +80,9 @@ public class CheckAgent {
         if (last != null && Duration.between(last.startedAt, Instant.now()).compareTo(COOLDOWN) < 0) {
             throw new TooSoon("방금 전화를 걸었어요. 1분 뒤에 다시 걸 수 있어요.");
         }
-        String callId = voice.startCall(parentPhone);
-        Record r = new Record(seniorId, callId, Instant.now());
+        Script script = script(seniorId);
+        String callId = voice.startCall(parentPhone, script);
+        Record r = new Record(seniorId, callId, Instant.now(), script, retry);
         records.addFirst(r);
         while (records.size() > KEEP) records.pollLast();
         return r.view();
@@ -89,6 +110,7 @@ public class CheckAgent {
      */
     @Scheduled(fixedDelay = 5_000)
     void poll() {
+        retryDue();
         for (Record r : records) {
             if (r.reported) continue;
             if (!r.done()) {
@@ -113,10 +135,35 @@ public class CheckAgent {
             care.callResult(r.seniorId, answered, parentSaid, summary, answered ? v.followUps() : List.of());
         } catch (RuntimeException e) {
             r.reported = false; // 다음 확인 때 다시
+            return;
+        }
+        // 대응 규칙: 특보 날 집중 확인 가구가 안 받으면 한 번 더 건다 (다시 건 전화는 또 걸지 않음)
+        if (!answered && !r.retry && retryMinutes > 0 && care.focus(r.seniorId)) {
+            retries.put(r.seniorId, Instant.now().plus(Duration.ofMinutes(retryMinutes)));
+            care.note(r.seniorId, "대응", care.weather().title() + " 집중 확인 → " + retryMinutes + "분 뒤 다시 걸기");
         }
     }
 
-    /** 대화 기록이 생기면 한 번만 항목별 요약을 만든다 (Claude 키가 없으면 건너뜀) */
+    private void retryDue() {
+        Instant now = Instant.now();
+        retries.forEach((id, at) -> {
+            if (at.isAfter(now) || !retries.remove(id, at)) return;
+            try {
+                start(id, true);
+                care.note(id, "AI 안부전화", "다시 거는 중");
+            } catch (RuntimeException e) {
+                care.note(id, "대응", "다시 걸기 실패 · " + e.getMessage());
+            }
+        });
+    }
+
+    /** 특보 중 집중 확인 가구면 특보용 대본 */
+    private Script script(long seniorId) {
+        if (!care.focus(seniorId)) return Script.NORMAL;
+        return care.weather().kind() == Weather.Kind.HEAT ? Script.HEAT : Script.COLD;
+    }
+
+    /** 대화 기록이 생기면 한 번만 항목별 요약을 만든다 (Gemini 키가 없으면 건너뜀) */
     private void summarizeOnce(Record r) {
         CallResult res = r.result;
         if (r.summarized || res == null || res.transcript() == null) return;
@@ -124,7 +171,7 @@ public class CheckAgent {
         if (!summarizer.ready()) { r.summaryDone = true; return; }
         // 몇 초 걸리므로 앱 요청을 붙잡지 않고 뒤에서 만든다
         CompletableFuture.runAsync(() -> {
-            try { r.mine = summarizer.summarize(r.lines()); } finally { r.summaryDone = true; }
+            try { r.mine = summarizer.summarize(r.lines(), r.script); } finally { r.summaryDone = true; }
         });
     }
 
@@ -134,16 +181,20 @@ public class CheckAgent {
         final long seniorId;
         final String callId;
         final Instant startedAt;
+        final Script script;
+        final boolean retry;           // 무응답 뒤 다시 건 전화인지
         volatile CallResult result;
         volatile boolean summarized;   // 요약을 시작했는지
         volatile boolean summaryDone;  // 요약이 끝났는지 (실패 포함)
         volatile CallSummarizer.CheckSummary mine;
         volatile boolean reported;     // 관제(CareService)로 넘겼는지
 
-        Record(long seniorId, String callId, Instant startedAt) {
+        Record(long seniorId, String callId, Instant startedAt, Script script, boolean retry) {
             this.seniorId = seniorId;
             this.callId = callId;
             this.startedAt = startedAt;
+            this.script = script;
+            this.retry = retry;
         }
 
         /** 더 물어볼 것이 없는지: 안 받은 통화이거나, 받은 통화의 기록·요약이 다 왔을 때 */
@@ -192,7 +243,9 @@ public class CheckAgent {
                     !found.isEmpty(),
                     found,
                     lines,
-                    done());
+                    done(),
+                    script.label,
+                    retry);
         }
     }
 
@@ -214,14 +267,16 @@ public class CheckAgent {
             String status,
             String statusLabel,
             Integer durationSec,
-            List<Item> items,      // 기상·컨디션·식사·약·난방·내일 계획 (Claude 요약이 없으면 빈 목록)
+            List<Item> items,      // 기상·컨디션·식사·약·난방(폭염 날은 더위 대비)·내일 계획 (Gemini 요약이 없으면 빈 목록)
             String summary,
             List<String> followUps,
             String sentiment,
             boolean emergency,
             List<String> emergencyWords,
             List<Line> transcript,
-            boolean done) {
+            boolean done,
+            String script,         // "한파 대본" · "폭염 대본" · 평소면 null
+            boolean retry) {       // 무응답 뒤 다시 건 전화
         public record Line(String who, String text) {}
         public record Item(String label, String value) {}
     }
