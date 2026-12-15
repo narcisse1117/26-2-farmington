@@ -6,7 +6,7 @@
 
 ```
 backend/    Spring Boot 3.5 · Java 21 · Gradle   (서버 + 관제 대시보드 정적 페이지)
-android/    Kotlin · Jetpack Compose              (부모 / 자녀 앱)
+android/    Kotlin · Jetpack Compose              (부모 / 자녀 / 당번 앱)
 docs/       API 초안
 docker-compose.yml   PostgreSQL
 ```
@@ -26,9 +26,12 @@ cd backend
 
 1. Android Studio → Open → `android` 폴더
 2. Gradle Sync 후 에뮬레이터에서 Run
-3. 첫 화면에서 부모 / 자녀 선택
-   - 부모: "도와주세요" 버튼 → 5초 취소 → 서버로 신고 + 전화 앱에 119 띄움(자동 발신 아님)
-   - 자녀: 부모 상태 카드 (서버의 `/api/guardian/parents/1/status`)
+3. 시작하기 → 역할 선택 (부모님 / 자녀·보호자 / 당번)
+   - 지금은 **화면 껍데기**: 화면마다 "들어갈 내용"과 다음 화면으로 가는 (임시) 버튼만 있음
+   - 부모: 홈의 "도와주세요" → 5초 안에 취소 가능 → 서버로 신고 + 전화 앱에 119 띄움(자동 발신 아님)
+   - 자녀: 홈 탭의 부모 상태 카드 (서버의 `/api/guardian/parents/1/status`)
+   - 화면 목록과 이동 규칙은 `CLAUDE.md` 참고
+   - Gradle JDK는 17~24 (Android Studio 기본 JDK가 25면 빌드 실패)
 4. 에뮬레이터는 `10.0.2.2:8080`으로 노트북 서버에 접속함. 실기기는 `app/build.gradle.kts`의 `API_BASE_URL`을 노트북 IP로 변경
 
 ## 패키지 (backend)

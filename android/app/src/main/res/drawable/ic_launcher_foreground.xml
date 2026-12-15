@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 임시 로고. 원본 둘레가 배경과 같은 남색이라, 안쪽으로 줄여 하트가 아이콘 안전 영역(가운데 66dp) 안에 들게 한다. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/logo"
+    android:inset="15%" />

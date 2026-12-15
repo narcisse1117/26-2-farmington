@@ -2,32 +2,20 @@ package com.meonjeobom.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import com.meonjeobom.app.ui.GuardianScreen
-import com.meonjeobom.app.ui.ParentScreen
-import com.meonjeobom.app.ui.RoleScreen
+import com.meonjeobom.app.ui.AppNav
+import com.meonjeobom.app.ui.theme.MeonjeobomTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 밝은 바탕이라 상태바·내비게이션바 아이콘을 어둡게 한다.
+        val light = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = light, navigationBarStyle = light)
         setContent {
-            MaterialTheme {
-                val nav = rememberNavController()
-                NavHost(navController = nav, startDestination = "role") {
-                    composable("role") {
-                        RoleScreen(
-                            onParent = { nav.navigate("parent") },
-                            onGuardian = { nav.navigate("guardian") }
-                        )
-                    }
-                    composable("parent") { ParentScreen() }
-                    composable("guardian") { GuardianScreen() }
-                }
-            }
+            MeonjeobomTheme { AppNav() }
         }
     }
 }

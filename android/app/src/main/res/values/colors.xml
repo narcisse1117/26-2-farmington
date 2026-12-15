@@ -1,0 +1,4 @@
+<resources>
+    <!-- 임시 로고의 배경 남색 -->
+    <color name="ic_launcher_background">#0B0447</color>
+</resources>
