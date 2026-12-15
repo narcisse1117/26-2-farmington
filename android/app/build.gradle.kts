@@ -1,3 +1,11 @@
+import java.util.Properties
+
+// local.properties(각자 PC, 커밋 안 됨)의 api.baseUrl 이 있으면 그 주소를 쓴다
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+val apiBaseUrl: String = localProps.getProperty("api.baseUrl") ?: "http://10.0.2.2:8080/"
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -14,8 +22,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
-        // 에뮬레이터에서 노트북의 Spring 서버(8080)로 접속하는 주소. 실기기는 노트북 IP로 바꿀 것
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/\"")
+        // 서버 주소. 기본은 에뮬레이터 → 노트북(10.0.2.2:8080).
+        // 실기기는 local.properties 에 api.baseUrl 을 넣는다 (커밋되지 않음). README '실기기' 참고
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {

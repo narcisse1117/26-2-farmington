@@ -32,7 +32,10 @@ cd backend
    - 자녀: 홈 탭의 부모 상태 카드 (서버의 `/api/guardian/parents/1/status`)
    - 화면 목록과 이동 규칙은 `CLAUDE.md` 참고
    - Gradle JDK는 17~24 (Android Studio 기본 JDK가 25면 빌드 실패)
-4. 에뮬레이터는 `10.0.2.2:8080`으로 노트북 서버에 접속함. 실기기는 `app/build.gradle.kts`의 `API_BASE_URL`을 노트북 IP로 변경
+4. 에뮬레이터는 `10.0.2.2:8080`으로 노트북 서버에 접속함
+5. **실기기(USB 연결)**: `android/local.properties`에 `api.baseUrl=http://127.0.0.1:8080/` 한 줄을 넣고 다시 빌드한 뒤,
+   `adb reverse tcp:8080 tcp:8080` 실행 (USB를 다시 꽂으면 또 실행). 와이파이·IP 설정이 필요 없다.
+   같은 와이파이로 접속하려면 `api.baseUrl=http://<노트북 IP>:8080/` (방화벽에서 8080 허용 필요)
 
 ## 패키지 (backend)
 
