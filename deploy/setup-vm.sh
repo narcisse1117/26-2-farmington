@@ -27,9 +27,15 @@ fi
 
 echo "== 3. 코드 받기"
 id -u meonjeobom >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin meonjeobom
-if [ -d "$APP/.git" ]; then git -C "$APP" fetch -q origin && git -C "$APP" reset -q --hard origin/main
-else git clone -q "$REPO" "$APP"; fi
+if [ -d "$APP/.git" ]; then
+  # 폴더 주인(meonjeobom)으로 실행해야 git이 "dubious ownership"으로 막지 않음
+  sudo -u meonjeobom git -C "$APP" fetch -q origin
+  sudo -u meonjeobom git -C "$APP" reset -q --hard origin/main
+else
+  git clone -q "$REPO" "$APP"
+fi
 chown -R meonjeobom:meonjeobom "$APP"
+echo "   코드: $(sudo -u meonjeobom git -C "$APP" log --oneline -1)"
 
 echo "== 4. 빌드"
 cd "$APP/backend"
