@@ -1,18 +1,26 @@
 package com.meonjeobom.api;
 
+import com.meonjeobom.care.CareService;
+import com.meonjeobom.care.Views;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
-
-/** 부모 앱 */
+/** 부모님 앱 홈 버튼 */
 @RestController
-@RequestMapping("/api/senior")
+@RequestMapping("/api/senior/{seniorId}")
+@RequiredArgsConstructor
 public class SeniorController {
+    private final CareService care;
 
-    /** 신고 버튼 */
-    @PostMapping("/{seniorId}/sos")
-    public Map<String, Object> sos(@PathVariable Long seniorId) {
-        // TODO: 신고 이벤트 기록 → 자녀·관제에 알림
-        return Map.of("seniorId", seniorId, "received", true);
-    }
+    /** '도와주세요' (앱에서 5초 취소 시간이 지난 뒤 호출) */
+    @PostMapping("/sos")
+    public Views.HouseholdView sos(@PathVariable long seniorId) { return care.parentSos(seniorId); }
+
+    /** '저 괜찮아요' */
+    @PostMapping("/ok")
+    public Views.HouseholdView ok(@PathVariable long seniorId) { return care.parentOk(seniorId); }
+
+    /** '오늘 외출해요' */
+    @PostMapping("/outing")
+    public Views.HouseholdView outing(@PathVariable long seniorId) { return care.parentOuting(seniorId); }
 }

@@ -3,169 +3,322 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>먼저봄 관제 대시보드</title>
-<meta name="claude:search" content="독거노인 야간 안부 확인을 위한 실시간 관제 대시보드 시안. 동별로 오늘 밤 주의 가구 카드가 새벽 최저 실내온도 예측 곡선과 확인 상태를 보여 주고, 바깥 기온·한파 영향예보·응급실 병상·당번 현황이 5초마다 갱신된다. 스마트 양식장 대시보드 구성을 옮긴 관제 화면, 운영 콘솔.">
+<title>먼저봄 관제</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.min.css">
 <style>
-:root{color-scheme:light;--bg:#e8f1f7;--card:#fff;--ink:#1d2b3a;--dim:#6b7c8f;--line:#dbe6ee;--teal:#159a8c;--teal2:#d9f2ee;--warn:#fff3d6;--warnb:#f0c35a;--red:#e2544a;--org:#ef8a3c;--blue:#3d7be0}
+:root{color-scheme:light;--bg:#eef3f6;--card:#fff;--ink:#1d2b3a;--dim:#66778a;--line:#dbe4ea;
+  --pri:#0F5F5A;--pri2:#dcefeb;--ok:#17643A;--ok2:#e1f2e7;--cau:#8A5A12;--cau2:#fbefd6;--alr:#A2390E;--alr2:#fbe3d8;--dan:#B42318;--dan2:#fde3e0;--mute:#eef2f5}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:linear-gradient(135deg,#eaf3f9,#f4f8fb 50%,#e6f0f6);color:var(--ink);font:15px/1.5 "Pretendard Variable",Pretendard,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Pretendard Variable",Pretendard,system-ui,sans-serif;word-break:keep-all}
 button{font:inherit;color:inherit;cursor:pointer}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}}
+nav{padding:20px 14px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line);background:#f7fafb}
+@media(max-width:900px){nav{border-right:0;border-bottom:1px solid var(--line)}}
+.brand{display:flex;gap:10px;align-items:center;margin:0 6px 16px}
+.brand i{width:36px;height:36px;border-radius:10px;background:var(--pri);display:grid;place-items:center;color:#fff;font-style:normal;font-weight:700}
+.brand b{display:block;font-size:17px}.brand small{color:var(--dim);font-size:12px}
+.nh{font-size:12px;color:var(--dim);margin:14px 8px 4px}
+.ni{display:block;padding:9px 12px;border-radius:10px;border:0;background:none;text-align:left;width:100%}
+.ni:hover{background:#e7eff3}.ni.on{background:var(--pri2);color:var(--pri);font-weight:700}
+.ni small{display:block;color:var(--dim);font-size:12px;font-weight:400}
+.dong{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;border-radius:8px;font-size:13.5px;border:0;background:none;width:100%;text-align:left}
+.dong:hover{background:#e7eff3}.dong span{color:var(--dim);font-size:12px}
+.foot{margin-top:auto;font-size:12px;color:var(--dim);padding:12px 8px 0}
+.conn{display:flex;align-items:center;gap:6px}
+.conn i{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.conn.bad i{background:var(--dan)}
+main{padding:20px 24px 48px;display:grid;gap:16px;align-content:start}
+.hd{background:var(--card);border-radius:16px;padding:18px 22px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+.hd h1{margin:0 0 10px;font-size:24px;line-height:1.25}
+.kpis{display:flex;flex-wrap:wrap;gap:8px}
+.kpi{padding:6px 12px;border-radius:10px;background:var(--mute);font-size:13px;color:var(--dim)}
+.kpi b{font-size:18px;color:var(--ink);margin-left:6px;font-variant-numeric:tabular-nums}
+.kpi.w b{color:var(--cau)}.kpi.d b{color:var(--dan)}
+.clock{margin-left:auto;text-align:right;color:var(--dim);font-size:12.5px}
+.clock b{display:block;font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums}
+.panel{background:var(--card);border-radius:16px;padding:18px 20px}
+.ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:12px}
+.ph h2{margin:0;font-size:19px}.ph small{color:var(--dim)}
+.empty{color:var(--dim);padding:8px 0}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:8px;white-space:nowrap}
+.s-WAITING{background:var(--mute);color:var(--dim)}.s-NORMAL{background:var(--ok2);color:var(--ok)}.s-OUTING{background:var(--mute);color:#3f5568}
+.s-CONCERN{background:var(--cau2);color:var(--cau)}.s-NEED_CHECK{background:var(--alr2);color:var(--alr)}.s-EMERGENCY{background:var(--dan);color:#fff}
+/* 확인 건 */
+.cases{display:grid;gap:12px}
+.case{border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px 24px}
+.case.EMERGENCY{border-color:var(--dan);box-shadow:inset 4px 0 0 var(--dan)}
+.case.warn{border-color:var(--alr);box-shadow:inset 4px 0 0 var(--alr)}
+@media(max-width:1000px){.case{grid-template-columns:minmax(0,1fr)}}
+.case h3{margin:0;font-size:18px;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.case .meta{color:var(--dim);font-size:13px;margin-top:2px}
+.el{font-variant-numeric:tabular-nums;font-weight:700}
+.steps{display:flex;margin:14px 0 4px}
+.steps div{flex:1;text-align:center;font-size:12.5px;color:var(--dim);position:relative;padding-top:18px}
+.steps div::before{content:"";position:absolute;top:4px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#cfd9e0}
+.steps div::after{content:"";position:absolute;top:8px;left:calc(50% + 7px);right:calc(-50% + 7px);height:2px;background:#cfd9e0}
+.steps div:last-child::after{display:none}
+.steps .done{color:var(--ink)}.steps .done::before,.steps .done::after{background:var(--pri)}
+.steps .now{color:var(--pri);font-weight:700}.steps .now::before{background:var(--pri);box-shadow:0 0 0 4px var(--pri2)}
+.steps .sos{color:var(--dan);font-weight:700}.steps .sos::before{background:var(--dan);box-shadow:0 0 0 4px var(--dan2)}
+.who{display:grid;gap:6px;font-size:13.5px;align-content:start}
+.who .r{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:8px;background:var(--mute)}
+.who .r span{color:var(--dim)}
+.who .r.hot{background:var(--pri2)}.who .r.hot span{color:var(--pri);font-weight:700}
+.who .r.bad span{color:var(--alr)}
+.alert{padding:8px 10px;border-radius:8px;background:var(--alr2);color:var(--alr);font-size:13.5px;font-weight:600}
+.tl{font-size:13px;display:grid;gap:2px;margin-top:8px}
+.tl div{display:grid;grid-template-columns:44px 116px minmax(0,1fr);gap:8px;padding:3px 0;border-top:1px solid var(--line)}
+.tl time,.tl em{color:var(--dim);font-style:normal;font-variant-numeric:tabular-nums}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font-size:13px}
+.btn:hover{border-color:var(--pri)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+/* 가구 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.hh{border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-align:left;background:#fff;display:grid;gap:4px;width:100%}
+.hh:hover{border-color:#9dbfcc}
+.hh .t{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:700}
+.hh .m{font-size:12.5px;color:var(--dim)}
+.hh .c{font-size:13px;min-height:20px}
+.hh .sig{color:var(--cau)}
+.log{font-size:13px;display:grid}
+.log div{display:grid;grid-template-columns:70px 150px minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.log time,.log em{color:var(--dim);font-style:normal;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.log div,.tl div{grid-template-columns:minmax(0,1fr)}}
+/* 시연 제어 */
+.ctl{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.box{border:1px solid var(--line);border-radius:12px;padding:14px}
+.box h4{margin:0 0 2px;font-size:15px}.box p{margin:0 0 10px;color:var(--dim);font-size:12.5px}
+.acts{display:grid;gap:6px}
+.act{display:grid;gap:1px;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;text-align:left;width:100%}
+.act:hover{border-color:var(--pri)}
+.act code{font:11.5px/1.4 ui-monospace,Menlo,monospace;color:var(--dim);overflow-wrap:anywhere}
+.sel{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.sel button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 12px;font-size:13px}
+.sel button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none;max-width:420px}
+.toast.on{opacity:1;transform:none}.toast.err{background:var(--dan)}
+.note{font-size:12px;color:var(--dim);margin:0}
 </style>
 </head>
 <body>
-<style>
-.app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
-@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}}
-nav{padding:22px 16px;display:flex;flex-direction:column;gap:6px;border-right:1px solid var(--line);background:#f3f8fbcc}
-@media(max-width:860px){nav{border-right:0;border-bottom:1px solid var(--line)}}
-.brand{display:flex;gap:10px;align-items:center;margin-bottom:14px}
-.brand i{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#1fb5a4,#3d7be0);display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800}
-.brand b{display:block;font-size:17px}.brand small{color:var(--dim);font-size:12px}
-.nh{font-size:12px;color:var(--dim);margin:12px 6px 4px}
-.ni{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:12px;border:0;background:none;text-align:left;width:100%}
-.ni:hover{background:#e3eef5}.ni.on{background:#dcecf3}
-.ni svg{flex:none;margin-top:2px}
-.ni b{display:block;font-size:14.5px}.ni small{color:var(--dim);font-size:12px}
-.dong{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;font-size:13.5px;border:0;background:none;width:100%;text-align:left}
-.dong:hover{background:#e3eef5}
-.dong span{color:var(--dim);font-size:12px;white-space:nowrap}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--teal)}
-.dot.w{background:var(--warnb)}.dot.r{background:var(--red)}.dot.g{background:#b9c4cf}
-.off{opacity:.5;font-size:13px;padding:8px 10px}
-.foot{margin-top:auto;font-size:11.5px;color:var(--dim);padding:10px}
-@media(max-width:860px){.dl,.foot,.off{display:none}}
-main{padding:20px 22px 40px;display:grid;gap:16px;align-content:start}
-</style>
 <div class="app">
 <nav>
-<div class="brand"><i>먼</i><div><b>먼저봄</b><small>서울 중구 야간 안부 관제</small></div></div>
-<div class="nh">전체 현황</div>
-<button class="ni on" data-v="live"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#159a8c" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></svg><span><b>실시간 관제</b><small>오늘 밤 지금 상황</small></span></button>
-<button class="ni" data-v="house"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#3d7be0" stroke-width="2"><path d="M3 16V9l7-5 7 5v7z"/><path d="M8 16v-4h4v4"/></svg><span><b>가구별 기록</b><small>밤사이 예측 곡선과 확인 기록</small></span></button>
-<button class="ni" data-v="data"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#ef8a3c" stroke-width="2"><rect x="3" y="4" width="14" height="4" rx="1"/><rect x="3" y="12" width="14" height="4" rx="1"/></svg><span><b>데이터 수신 상태</b><small>공공데이터 연결과 갱신 주기</small></span></button>
-<div class="nh dl">동별 보기</div>
-<div id="dongs" class="dl"></div>
-<div class="nh dl">담당 외</div>
-<div class="off"><span class="dot g"></span>장비 설치 가구 (약 11%)<br><small>응급안전안심서비스가 담당</small></div>
-<div class="foot" id="foot">5초마다 갱신 · 시연 속도</div>
+  <div class="brand"><i>먼</i><div><b>먼저봄</b><small>서울 중구 안부 관제</small></div></div>
+  <button class="ni on" data-v="live">실시간 관제<small>지금 확인 중인 건과 가구</small></button>
+  <button class="ni" data-v="house">가구별 기록<small>통화와 확인 기록</small></button>
+  <button class="ni" data-v="demo">시연 제어<small>앱 버튼과 같은 API 호출</small></button>
+  <div class="nh">동별 보기</div>
+  <div id="dongs"></div>
+  <div class="foot">
+    <div class="conn" id="conn"><i></i><span>연결 중</span></div>
+    <div id="synced"></div>
+  </div>
 </nav>
-<main id="main">
-<style>
-.hd{background:var(--card);border-radius:18px;padding:18px 22px;box-shadow:0 2px 12px #1d2b3a0d;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;border-bottom:3px solid var(--teal)}
-.hd small{color:var(--dim)}
-.hd h1{margin:2px 0 8px;font-size:26px;line-height:1.2}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{font-size:12.5px;padding:4px 10px;border-radius:20px;background:#eef4f8;color:#3c4f63;white-space:nowrap}
-.chip.live{background:none;color:var(--teal);font-weight:700}
-.chip.btn{border:1px solid var(--line);background:#fff}
-.clock{margin-left:auto;text-align:right}
-.clock small{display:block;font-size:12px}
-.clock b{font-size:24px;font-variant-numeric:tabular-nums}
-.note{font-size:12px;color:var(--dim)}
-</style>
-<section class="hd">
-<div><small>실시간 안부 관제</small><h1>서울 중구 먼저봄 관제</h1><div class="chips" id="chips"></div></div>
-<div class="clock"><small id="date">2026년 12월 18일 금 (시연)</small><b id="clk">21:00:00</b></div>
-</section>
-<div id="view"></div>
-<p class="note">관제 대시보드 틀 (화면 값은 전부 시연용 가짜 데이터, TODO: /api/ops/households 와 /api/ops/stream 으로 교체). 구성 시안. 동별 독거노인 수와 119안전센터 위치는 실제 데이터, 가구·예보·확인 결과는 시연용 합성 데이터. 응급실 병상 값은 12/13 실제 조회값을 시작점으로 둔 예시.</p>
+<main>
+  <section class="hd">
+    <div><h1>서울 중구 먼저봄 관제</h1><div class="kpis" id="kpis"></div></div>
+    <div class="clock"><span id="date"></span><b id="clk">--:--:--</b></div>
+  </section>
+  <div id="view"></div>
+  <p class="note">이름·주소는 시연용으로 지어낸 값. 실제 신고·문자는 보내지 않음.</p>
 </main>
 </div>
-<style>
-.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
-.panel{background:#ffffffcc;border-radius:18px;padding:16px 18px;box-shadow:0 2px 12px #1d2b3a0d}
-.ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:10px}
-.ph h2{margin:0;font-size:20px}
-.ph small{color:var(--dim)}
-.ph .r{margin-left:auto;font-size:12.5px;color:var(--teal)}
-.c{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;text-align:left;width:100%}
-button.c:hover{border-color:#9fc9de}
-.c .t{display:flex;justify-content:space-between;gap:6px;font-size:13.5px;font-weight:700}
-.c .t span{font-weight:400;color:var(--dim);font-size:12px}
-.c .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:4px}
-.c .v small{font-size:13px;font-weight:500;color:var(--dim)}
-.c svg{width:100%;height:54px;display:block}
-.c .f{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--dim)}
-.c.w{background:var(--warn);border-color:var(--warnb)}
-.c.o{background:#ffe9d9;border-color:#f2a46b}
-.st{font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;align-self:flex-start;margin-top:4px}
-@media(max-width:700px){.hz{grid-template-columns:minmax(0,1fr)!important}}
-.st.ok{background:var(--teal2);color:var(--teal)}.st.wait{background:#eef2f6;color:var(--dim)}.st.w{background:#fde6a8;color:#8a5a00}.st.o{background:#fbd2b3;color:#9a4100}
-</style>
+<div class="toast" id="toast"></div>
 <script>
 {
-const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const SOLO={"소공동":[83,20,18],"회현동":[470,113,233],"명동":[179,38,24],"필동":[360,103,64],"장충동":[303,90,76],"광희동":[491,120,134],"을지로동":[294,63,94],"신당동":[691,166,265],"다산동":[883,246,269],"약수동":[1284,456,480],"청구동":[736,243,307],"신당5동":[707,175,270],"동화동":[397,133,106],"황학동":[801,189,314],"중림동":[654,165,273]};
-const STR=['목구조','벽돌·블록','콘크리트'],TAU=[7,12,20];
-const CRISIS=['단전','단수','가스 공급 중단','건강보험료 체납','통신비 체납','공동주택 관리비 체납','금융 연체'];
-const FC=[[0,-4],[4,-7],[8,-9.5],[12,-11],[14,-9]];
-const tout=t=>{for(let i=1;i<FC.length;i++)if(t<=FC[i][0]){const[a,b]=[FC[i-1],FC[i]];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0])}return -9};
-const fmt=m=>{const h=(18+Math.floor(m/60))%24;return String(h).padStart(2,'0')+':'+String(Math.floor(m%60)).padStart(2,'0')};
-// synthetic households of tonight's watch list
-const R=rng(1218),HH=[];
-const W=Object.entries(SOLO).map(([d,[t,o,b]])=>[d,(o+b)/1]),WS=W.reduce((s,x)=>s+x[1],0);
-let left=24;W.sort((a,b)=>b[1]-a[1]).forEach(([d,w],i)=>{let n=i<9?Math.max(1,Math.round(w/WS*30)):0;n=Math.min(n,left);left-=n;
-  for(let k=0;k<n;k++){const sc=R()<.4?0:R()<.7?1:2,yr=[1938,1955,1962,1968,1974,1979,1985,1991][Math.floor(R()*8)];const nc=1+Math.floor(R()*3);const cr=[];while(cr.length<nc){const c=CRISIS[Math.floor(R()*CRISIS.length)];if(!cr.includes(c))cr.push(c)}
-    HH.push({dong:d,no:String(Math.floor(R()*SOLO[d][0])+1).padStart(4,'0'),sc,yr,a80:R()<.7,basic:R()<.75,cr,noheat:cr.includes('단전')||cr.includes('가스 공급 중단')})}});
-for(const h of HH){let ta=TAU[h.sc];if(h.yr<1980)ta*=.8;const c=[];let T=h.noheat?14:20;for(let m=0;m<=840;m+=10){const t=m/60;if(!h.noheat&&t<5)T=20;else T+=((5+.4*tout(t))-T)/ta*(10/60);c.push(T)}h.curve=c;h.tmin=Math.min(...c);h.tmin0=h.tmin}
-HH.sort((a,b)=>a.tmin-b.tmin);
-// check schedule (minutes from 18:00)
-const M=['AI 안부전화','AI 안부전화','자녀 부탁','AI 안부전화','당번 방문'];
-HH.forEach((h,i)=>{h.method=M[i%5];h.at=181+Math.floor(i*0.7)+(h.method=='자녀 부탁'?10:0);h.state='wait';h.log=[[0,'18:00 오늘 밤 주의 가구로 지정'],[10,'18:10 당번 배정: '+h.dong+(i%2?' 통장':' 이웃')]]});
-const NA=HH.find(h=>h.dong=='약수동')||HH[1];NA.method='AI 안부전화';NA.at=185;
-const HELPERS=30;let move=0;
-// sim state
-let sim=180,since=0,nextIn=5,sel=0,view='live',ER=12,erHist=[12,12,11,12,12,13,12],outHist=[];
-for(let m=150;m<=180;m+=6)outHist.push(tout(m/60));
-function step(){sim+=2;ER=Math.max(6,Math.min(16,ER+Math.round((Math.random()-.5)*2)));erHist.push(ER);erHist=erHist.slice(-12);outHist.push(tout(sim/60)+(Math.random()-.5)*.3);outHist=outHist.slice(-12);
-  for(const h of HH){h.prev=h.tmin;h.tmin=h.tmin0+(sim-180)/600*(Math.random()-.6);
-    if(h==NA){if(sim>=185&&h.state=='wait'){h.state='na';h.log.push([sim,`${fmt(sim)} AI 안부전화 무응답 (1회)`])}
-      if(sim>=189&&h.state=='na'){h.state='move';h.log.push([sim,`${fmt(sim)} 재시도 무응답 → 약속된 당번 출발 (약 4분)`]);h.log.push([sim,`${fmt(sim)} 자녀에게 "당번이 확인하러 가는 중" 알림`])}
-      if(sim>=195&&h.state=='move'){h.state='obs';h.log.push([sim,`${fmt(sim)} 당번 음성 보고: "집이 너무 춥고 기침하세요, 보일러 고장"`]);h.log.push([sim,`${fmt(sim)} 보고 분류: 한랭질환 의심 → 자녀 알림, 내일 요원 방문 요청`])}}
-    else if(h.state=='wait'&&sim>=h.at){h.state='ok';h.log.push([sim,`${fmt(sim)} ${h.method} 확인 완료`])}}
-  move=NA.state=='move'?1:0;since=0;render()}
-const cnt=()=>({ok:HH.filter(h=>h.state=='ok'||h.state=='obs').length,wait:HH.filter(h=>h.state=='wait'||h.state=='na').length});
-function spark(arr,lo,hi,mark){const w=200,h=54,x=i=>i/(arr.length-1)*w,y=v=>h-4-(v-lo)/(hi-lo||1)*(h-8);const p=arr.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const last=arr.length-1,mx=mark!=null?mark:last;return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polygon points="0,${h} ${p} ${w},${h}" fill="#159a8c18"/><polyline points="${p}" fill="none" stroke="#159a8c" stroke-width="2"/>${mark!=null?`<line x1="${x(mx)}" x2="${x(mx)}" y1="0" y2="${h}" stroke="#3d7be0" stroke-dasharray="3 3"/>`:''}<circle cx="${x(mx)}" cy="${y(arr[mx])}" r="4" fill="#159a8c"/></svg>`}
-const ST={wait:['wait','확인 대기'],ok:['ok','확인 완료'],na:['w','무응답 · 재시도'],move:['w','당번 이동 중'],obs:['o','한랭 의심 · 관찰']};
-function chips(){const k=cnt();$('chips').innerHTML=[`주의 가구 ${HH.length}`,`당번 ${HELPERS}명`,`확인 완료 ${k.ok}`,`당번 이동 ${move}`,`미확인 ${k.wait}`].map(t=>`<span class="chip">${t}</span>`).join('')+
-  `<span class="chip live">● 실시간 수신 중</span><span class="chip">${since}초 전 수신</span><span class="chip">다음 갱신 0:0${nextIn}</span><button class="chip btn" id="now">↻ 지금 갱신</button>`;
-  $('now').onclick=()=>{nextIn=5;step()};$('clk').textContent=fmt(sim)+':'+String(since*12%60).padStart(2,'0')}
-function hcard(h,i){const [cls,lab]=ST[h.state];const cc=h.state=='na'||h.state=='move'?'w':h.state=='obs'?'o':'';const d=(h.tmin-(h.prev??h.tmin)).toFixed(2);
-  return `<button class="c ${cc}" data-i="${i}"><div class="t">#${h.no}<span>${h.a80?'80세+':'65~79'}${h.basic?' · 수급':''}</span></div><div class="f"><span>${h.yr}년 ${STR[h.sc]}</span><span>${esc(h.cr[0])}${h.cr.length>1?' 외 '+(h.cr.length-1):''}</span></div>
-   <div class="v">${h.tmin.toFixed(1)}<small> ℃ 새벽 최저 예측</small></div>${spark(h.curve.filter((_,j)=>j%3==0),-2,21,Math.min(28,Math.round(sim/30)))}
-   <div class="f"><span>18시 → 08시</span><span>10분 전 대비 ${d>0?'+':''}${d}</span></div><span class="st ${cls}">${lab}${h.state=='ok'?' · '+h.method:''}</span></button>`}
-function live(){const k=cnt();const byD={};HH.forEach((h,i)=>(byD[h.dong]=byD[h.dong]||[]).push(i));
-  const top=`<section class="panel"><div class="ph"><h2>오늘 밤 바깥 상황</h2><small>기상·의료·당번 · 갱신 주기 5분~10분</small><span class="r">● 수신 정상</span></div><div class="row">
-   <div class="c"><div class="t">바깥 기온<span>기상청 초단기실황</span></div><div class="v">${outHist[outHist.length-1].toFixed(1)}<small> ℃</small></div>${spark(outHist,-12,-2)}<div class="f"><span>새벽 최저 예보 -11℃</span><span>06시</span></div></div>
-   <div class="c w"><div class="t">한파 영향예보<span>기상청</span></div><div class="v">경고<small> 보건 취약인</small></div><div class="f" style="margin-top:22px"><span>내일 06~09시 위험</span><span>한랭질환 최다 시간대</span></div><span class="st w">선제 확인 대상 확대</span></div>
-   <div class="c"><div class="t">응급실 가용 병상<span>국립중앙의료원</span></div><div class="v">${ER}<small> 병상</small></div>${spark(erHist,4,18)}<div class="f"><span>가장 가까운 응급실</span><span>5분 주기</span></div></div>
-   <div class="c"><div class="t">당번 현황<span>통장·이웃</span></div><div class="v">${HELPERS-move}<small> 대기 · ${move} 이동</small></div><div class="f" style="margin-top:22px"><span>오늘 밤 공백 0곳</span><span>18:16 편성 완료</span></div><span class="st ok">확인 ${k.ok}/${HH.length}</span></div></div></section>`;
-  const secs=Object.entries(byD).map(([d,ids])=>{const warn=ids.some(i=>['na','move','obs'].includes(HH[i].state));const done=ids.filter(i=>HH[i].state=='ok'||HH[i].state=='obs').length;
-   return `<section class="panel" id="d-${d}"><div class="ph"><h2>${d}</h2><small>독거노인 ${SOLO[d][0].toLocaleString()}명 · 오늘 밤 주의 ${ids.length}가구 · 확인 ${done}/${ids.length}</small><span class="r" style="color:${warn?'#b07800':'#159a8c'}">● ${warn?'확인 필요':'정상'}</span></div><div class="row">${ids.map(i=>hcard(HH[i],i)).join('')}</div></section>`}).join('');
-  return top+secs}
-function house(){const h=HH[sel];const W=640,H=200,x=i=>i/84*W,y=v=>H-14-(v+12)/34*(H-28);
-  const pin=h.curve.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');const po=[];for(let i=0;i<=84;i++)po.push(`${x(i).toFixed(1)},${y(tout(i/6)).toFixed(1)}`);const nx=x(Math.min(84,sim/10));
-  return `<section class="panel"><div class="ph"><h2>${h.dong} #${h.no}</h2><small>${h.yr}년 ${STR[h.sc]} · ${h.a80?'80세 이상':'65~79세'}${h.basic?' · 수급':''} · 위기정보 ${esc(h.cr.join(', '))}</small><span class="r">${ST[h.state][1]}</span></div>
-   <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px" class="hz"><div class="c"><div class="t">밤사이 실내온도 예측<span>빨강 실내 추정 · 파랑 바깥 예보 · 점선 18℃ 권고</span></div>
-   <svg viewBox="0 0 ${W} ${H}" style="height:220px" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${y(18)}" y2="${y(18)}" stroke="#159a8c" stroke-dasharray="5 5"/><polyline points="${po.join(' ')}" fill="none" stroke="#3d7be0" stroke-width="2"/><polyline points="${pin}" fill="none" stroke="#e2544a" stroke-width="3"/><line x1="${nx}" x2="${nx}" y1="0" y2="${H}" stroke="#1d2b3a" stroke-opacity=".3"/></svg>
-   <div class="f"><span>18:00</span><span>지금 ${fmt(sim)}</span><span>08:00</span></div><div class="v">${h.tmin.toFixed(1)}<small> ℃ 새벽 최저 예측</small></div></div>
-   <div class="c"><div class="t">기록<span>에이전트 로그</span></div>${h.log.map(([,t])=>`<div style="font-size:13.5px;padding:5px 0;border-bottom:1px solid var(--line)">${esc(t)}</div>`).join('')}</div></div></section>
-   <section class="panel"><div class="ph"><h2>다른 주의 가구</h2></div><div class="row">${HH.map((h,i)=>hcard(h,i)).join('')}</div></section>`}
-function data(){const rows=[['기상청 초단기실황','바깥 기온','10분','실제 API','ok'],['기상청 기상특보','한파특보','수시','실제 API','ok'],['기상청 한파 영향예보','보건 취약인 위험 단계','1일','실제 API','ok'],['국립중앙의료원','응급실 가용 병상','5분','실제 API','ok'],['도로교통공단','보행노인 사고다발지역','연 1회','실제 API','ok'],['소방청','119안전센터 위치, 화재 이력','연 1회','실제 파일·API','ok'],['국토부 GIS건물통합정보','건물 구조·연식·층수','월 1회','실제 파일','ok'],['서울시','동별 독거노인·수급·80세 이상','연 1회','실제 파일','ok'],['재난안전데이터 공유플랫폼','한파쉼터','수시','승인 대기','w'],['사회보장정보원','위기정보 27종','2개월','합성 (실제 도입 시 교체)','g']];
-  return `<section class="panel"><div class="ph"><h2>데이터 수신 상태</h2><small>공공데이터 연결 ${rows.filter(r=>r[4]=='ok').length}종 정상</small></div><div class="row" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${rows.map(r=>`<div class="c ${r[4]=='w'?'w':''}"><div class="t">${r[0]}<span>${r[2]} 주기</span></div><div style="font-size:14px;margin:4px 0">${r[1]}</div><span class="st ${r[4]=='ok'?'ok':r[4]=='w'?'w':'wait'}">${r[3]}</span></div>`).join('')}</div></section>`}
-function side(){const byD={};HH.forEach(h=>(byD[h.dong]=byD[h.dong]||[]).push(h));
-  $('dongs').innerHTML=Object.entries(byD).map(([d,a])=>{const w=a.some(h=>['na','move'].includes(h.state)),o=a.some(h=>h.state=='obs');return `<button class="dong" data-d="${d}"><b><span class="dot ${w?'w':o?'r':''}"></span>${d}</b><span>주의 ${a.length} · ${since}초 전</span></button>`}).join('')}
-function render(){chips();side();$('view').innerHTML=view=='live'?live():view=='house'?house():data()}
-document.querySelectorAll('.ni').forEach(b=>b.addEventListener('click',()=>{view=b.dataset.v;document.querySelectorAll('.ni').forEach(x=>x.classList.toggle('on',x==b));render();scrollTo(0,0)}));
-$('view').addEventListener('click',e=>{const c=e.target.closest('button.c');if(!c)return;sel=+c.dataset.i;view='house';document.querySelectorAll('.ni').forEach(x=>x.classList.toggle('on',x.dataset.v=='house'));render();scrollTo(0,0)});
-$('dongs').addEventListener('click',e=>{const b=e.target.closest('.dong');if(!b)return;if(view!='live'){view='live';document.querySelectorAll('.ni').forEach(x=>x.classList.toggle('on',x.dataset.v=='live'));render()}const el=document.getElementById('d-'+b.dataset.d);el&&el.scrollIntoView({behavior:'smooth'})});
-setInterval(()=>{since++;nextIn--;if(nextIn<=0){nextIn=5;if(sim<300)step();else{since=0;render()}}else chips();side()},1000);
-render();
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm = t => t ? t.slice(11, 16) : '';
+const hms = t => t ? t.slice(11, 19) : '';
+const ago = t => { const s = Math.max(0, Math.floor((Date.now() - new Date(String(t).slice(0, 23))) / 1000)); return Math.floor(s / 60) + '분 ' + String(s % 60).padStart(2, '0') + '초'; };
+
+let S = null, view = 'live', sel = 1, lastSync = 0;
+
+// ---------- 데이터 ----------
+async function api(method, path, body) {
+  const r = await fetch(path, {method, headers: body ? {'Content-Type': 'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
+  if (r.status === 204) return null;
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+let pending = null;
+function refresh() {
+  clearTimeout(pending);
+  pending = setTimeout(async () => {
+    try { S = await api('GET', '/api/ops/snapshot'); lastSync = Date.now(); render(); }
+    catch (e) { toast('불러오기 실패: ' + e.message, true); }
+  }, 80);
+}
+function stream() {
+  const es = new EventSource('/api/ops/stream');
+  const ok = v => { $('conn').classList.toggle('bad', !v); $('conn').querySelector('span').textContent = v ? '실시간 연결됨' : '다시 연결 중'; };
+  es.addEventListener('hello', () => { ok(true); refresh(); });
+  es.addEventListener('change', refresh);
+  es.addEventListener('ping', () => ok(true));
+  es.onerror = () => ok(false);
+}
+
+// ---------- 화면 ----------
+const STEPS = ['AI 안부전화', '가족 확인', '당번 확인', '확인 끝'];
+const STAGE_AT = {FAMILY: 1, HELPER_REQUESTED: 2, HELPER_ACCEPTED: 2, HELPER_ARRIVED: 2, CLOSED: 3};
+function steps(c) {
+  if (c.stage === 'EMERGENCY') return `<div class="steps"><div class="done">${esc(c.kindLabel)}</div><div class="sos">119 요청</div><div>관제 마감</div></div>`;
+  const at = STAGE_AT[c.stage] ?? 0;
+  return `<div class="steps">${STEPS.map((s, i) => `<div class="${i < at ? 'done' : i === at ? 'now' : ''}">${s}${i === 2 && at === 2 ? ' · ' + esc(c.stageLabel) : ''}</div>`).join('')}</div>`;
+}
+function caseCard(c) {
+  const fam = c.family.length ? c.family.map(f => {
+    const hot = f.answer === 'TRYING', bad = f.answer === 'CANT' || f.answer === 'NOT_REACHED';
+    return `<div class="r ${hot ? 'hot' : bad ? 'bad' : ''}"><b>${esc(f.name)} <small>${esc(f.role)}</small></b><span>${esc(f.answerLabel)}</span></div>`;
+  }).join('') : '';
+  const helperOn = ['HELPER_REQUESTED','HELPER_ACCEPTED','HELPER_ARRIVED','EMERGENCY'].includes(c.stage);
+  const helper = helperOn ? `<div class="r ${c.stage === 'HELPER_REQUESTED' ? '' : 'hot'}"><b>당번 ${esc(c.helper.name)} <small>${esc(c.helper.role)}</small></b><span>${c.stage === 'EMERGENCY' ? '알림 받음' : esc(c.stageLabel)}</span></div>` : '';
+  const warn = c.helperDeclined && c.stage === 'HELPER_REQUESTED';
+  const tl = c.timeline.slice(-4).map(e => `<div><time>${hm(e.at)}</time><em>${esc(e.actor)}</em><span>${esc(e.text)}</span></div>`).join('');
+  return `<article class="case ${c.stage === 'EMERGENCY' ? 'EMERGENCY' : warn ? 'warn' : ''}">
+    <div>
+      <h3>${esc(c.householdName)} <span class="badge ${c.stage === 'EMERGENCY' ? 's-EMERGENCY' : 's-NEED_CHECK'}">${esc(c.kindLabel)}</span></h3>
+      <div class="meta">${esc(c.address)} · 확인 건 #${c.id} · <span class="el" data-since="${esc(c.openedAt)}">${ago(c.openedAt)}</span> 경과</div>
+      ${steps(c)}
+      <div class="tl">${tl}</div>
+    </div>
+    <div class="who">
+      ${c.tryingBy ? `<div class="alert" style="background:var(--pri2);color:var(--pri)">${esc(c.tryingBy)} 님이 직접 확인 중 · 다른 가족에게 중복 연락 막음</div>` : ''}
+      ${warn ? `<div class="alert">당번이 지금 못 감 → 관제가 직접 연락 필요</div>` : ''}
+      ${fam}${helper}
+      ${c.helperReport ? `<div class="r"><b>당번 보고</b><span style="color:var(--ink)">${esc(c.helperReport)}</span></div>` : ''}
+      <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px">
+        <button class="btn" data-house="${c.householdId}">기록 보기</button>
+        <button class="btn ${c.stage === 'EMERGENCY' || warn ? 'pri' : ''}" data-close="${c.id}">관제 마감</button>
+      </div>
+    </div>
+  </article>`;
+}
+function hhCard(h) {
+  const call = h.lastCall;
+  const line = !call ? `오늘 ${esc(h.callTime)} 안부전화 예정`
+    : call.answered ? `${hm(call.at)} 통화 · ${esc(call.summary || '특이사항 없음')}` : `${hm(call.at)} 안부전화 무응답`;
+  const sig = call && call.signals && call.signals.length ? `<div class="c sig">이상 신호: ${esc(call.signals.join(', '))}</div>` : '';
+  return `<button class="hh" data-house="${h.id}"><div class="t">${esc(h.name)}<span class="badge s-${h.state}">${esc(h.stateLabel)}</span></div>
+    <div class="m">${esc(h.address)} · 자녀 ${h.guardians.length}명 · 당번 ${esc(h.helper.name)}(${esc(h.helper.role)})</div>
+    <div class="c">${line}</div>${sig}</button>`;
+}
+function logRows(list) {
+  return list.length ? `<div class="log">${list.map(e => `<div><time>${hms(e.at)}</time><em>${esc(e.actor)}</em><span>${esc(e.text)}</span></div>`).join('')}</div>` : '<div class="empty">기록 없음</div>';
+}
+function live() {
+  const open = S.openCases;
+  return `<section class="panel"><div class="ph"><h2>지금 확인 중</h2><small>무응답 → 가족 → 당번 순서 · 119 건은 맨 위</small></div>
+      <div class="cases">${open.length ? [...open].sort((a, b) => (b.stage === 'EMERGENCY') - (a.stage === 'EMERGENCY')).map(caseCard).join('') : '<div class="empty">진행 중인 확인 건 없음</div>'}</div></section>
+    <section class="panel"><div class="ph"><h2>관할 가구</h2><small>장비 없는 독거 어르신 · AI 안부전화 대상</small></div>
+      <div class="grid">${S.households.map(hhCard).join('')}</div></section>
+    <section class="panel"><div class="ph"><h2>최근 기록</h2><small>앱·AI 전화·규칙에서 들어온 순서</small></div>${logRows(S.log.slice(0, 15))}</section>`;
+}
+async function house() {
+  const h = S.households.find(x => x.id === sel) || S.households[0];
+  let rows = [];
+  try { rows = await api('GET', `/api/ops/households/${h.id}/log`); } catch (e) {}
+  const call = h.lastCall;
+  return `<section class="panel"><div class="sel">${S.households.map(x => `<button data-pick="${x.id}" class="${x.id === h.id ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>
+      <div class="ph"><h2>${esc(h.name)}</h2><span class="badge s-${h.state}">${esc(h.stateLabel)}</span><small>${esc(h.address)} · 안부전화 ${esc(h.callTime)}</small></div>
+      <div class="grid" style="margin-bottom:14px">
+        <div class="hh"><div class="m">마지막 안부전화</div><div class="c">${!call ? '아직 없음' : call.answered ? `${hm(call.at)} · ${esc(call.summary || '특이사항 없음')}` : `${hm(call.at)} · 무응답`}</div>${call && call.signals.length ? `<div class="c sig">이상 신호: ${esc(call.signals.join(', '))}</div>` : ''}</div>
+        <div class="hh"><div class="m">자녀</div><div class="c">${h.guardians.map(g => esc(g.name) + ' (' + esc(g.role) + ')').join(', ')}</div></div>
+        <div class="hh"><div class="m">당번</div><div class="c">${esc(h.helper.name)} (${esc(h.helper.role)}) · 주소와 확인 요청만 공유</div></div>
+      </div>
+      <div class="ph"><h2 style="font-size:16px">전체 기록</h2></div>${logRows(rows)}</section>`;
+}
+// 시연 제어: 버튼마다 앱이 부를 API를 그대로 부른다
+function demo() {
+  const h = S.households.find(x => x.id === sel) || S.households[0];
+  const c = S.openCases.find(x => x.householdId === h.id);
+  const A = (label, method, path, body) => `<button class="act" data-m="${method}" data-p="${esc(path)}" data-b='${body ? esc(JSON.stringify(body)) : ''}'><span>${label}</span><code>${method} ${esc(path.replace(/\d+/g, n => n))}</code></button>`;
+  const call = `/api/calls/${h.id}/result`;
+  const fam = c ? h.guardians.map(g => `<p style="margin:8px 0 4px;color:var(--ink)">${esc(g.name)} (${esc(g.role)})</p>
+      ${A('직접 걸어 볼게요', 'POST', `/api/guardian/cases/${c.id}/answer`, {guardianId: g.id, answer: 'TRYING'})}
+      ${A('통화 완료', 'POST', `/api/guardian/cases/${c.id}/answer`, {guardianId: g.id, answer: 'REACHED'})}
+      ${A('걸었지만 안 받으심', 'POST', `/api/guardian/cases/${c.id}/answer`, {guardianId: g.id, answer: 'NOT_REACHED'})}
+      ${A('지금 못 해요', 'POST', `/api/guardian/cases/${c.id}/answer`, {guardianId: g.id, answer: 'CANT'})}
+      ${A('외출·외박 중이세요', 'POST', `/api/guardian/cases/${c.id}/answer`, {guardianId: g.id, answer: 'OUTING'})}`).join('') : '<div class="empty">진행 중인 확인 건이 생기면 나타남</div>';
+  const hp = `/api/helper/${h.helper.id}/cases/${c ? c.id : 0}`;
+  const helper = c ? `${A('수락하기', 'POST', hp + '/accept')}${A('지금 못 가요', 'POST', hp + '/decline')}${A('도착했어요', 'POST', hp + '/arrive')}
+      ${A('괜찮으세요', 'POST', hp + '/result', {result: 'OK'})}${A('안 계세요', 'POST', hp + '/result', {result: 'ABSENT'})}${A('도움 필요 (119)', 'POST', hp + '/result', {result: 'NEED_HELP'})}
+      <textarea id="report" rows="2" placeholder="음성 보고 받아 적은 글">보일러가 고장 나서 집이 추움, 기침하심</textarea>
+      <button class="act" id="sendReport"><span>가족에게 보내기</span><code>POST ${esc(hp)}/report</code></button>` : '<div class="empty">가족이 모두 못 하면 확인 요청이 옴</div>';
+  return `<section class="panel"><div class="ph"><h2>시연 제어</h2><small>앱 화면의 버튼과 같은 API를 부름 · 팀원 앱이 연결되면 앱에서 눌러도 똑같이 반영</small></div>
+    <div class="sel">${S.households.map(x => `<button data-pick="${x.id}" class="${x.id === h.id ? 'on' : ''}">${esc(x.name)} · ${esc(x.stateLabel)}</button>`).join('')}
+      <button data-reset style="margin-left:auto">처음 상태로</button></div>
+    <div class="ctl">
+      <div class="box"><h4>AI 안부전화</h4><p>실제 전화는 .env 의 DEMO_PARENT_PHONE 으로 감 · 통화가 끝나면 결과가 자동으로 들어옴 · 아래 버튼은 결과만 흉내</p><div class="acts">
+        ${A('실제로 전화 걸기 (한국AI통신)', 'POST', `/api/guardian/parents/${h.id}/calls`)}
+        ${A('정상 통화', 'POST', call, {answered: true, transcript: '응 잘 지내, 밥도 먹었어', summary: '식사함, 특이사항 없음', signals: []})}
+        ${A('이상 신호 (식사 거름)', 'POST', call, {answered: true, transcript: '요즘 입맛이 없어서 하루 한 끼 먹어', summary: '식사를 자주 거르심', signals: ['식사 거름']})}
+        ${A('받지 않음', 'POST', call, {answered: false})}
+        ${A('통화 중 "넘어졌어"', 'POST', call, {answered: true, transcript: '아까 화장실에서 넘어졌는데 못 일어나겠어', summary: '화장실에서 넘어짐', signals: []})}
+        <textarea id="tr" rows="2" placeholder="통화 전사 직접 입력 (사고 징후 규칙 확인용)"></textarea>
+        <button class="act" id="sendTr"><span>이 전사로 통화 완료 보내기</span><code>POST ${esc(call)}</code></button>
+      </div></div>
+      <div class="box"><h4>부모님 앱</h4><p>홈 버튼</p><div class="acts">
+        ${A('저 괜찮아요', 'POST', `/api/senior/${h.id}/ok`)}
+        ${A('오늘 외출해요', 'POST', `/api/senior/${h.id}/outing`)}
+        ${A('도와주세요 (5초 뒤)', 'POST', `/api/senior/${h.id}/sos`)}
+      </div></div>
+      <div class="box"><h4>자녀 앱</h4><p>무응답 확인 화면 ${c ? '· 확인 건 #' + c.id : ''}</p><div class="acts">${fam}</div></div>
+      <div class="box"><h4>당번 앱 · ${esc(h.helper.name)}</h4><p>확인 요청 → 수락 → 도착 → 결과 → 보고</p><div class="acts">${helper}</div></div>
+    </div></section>`;
+}
+async function render() {
+  if (!S) return;
+  const m = S.summary;
+  $('kpis').innerHTML = [['관할 가구', m.households], ['오늘 통화', m.calledToday], ['평소와 같음', m.normal], ['살펴볼 점', m.concern, 'w'], ['확인 필요', m.needCheck, 'w'], ['당번 출동', m.helperOut, 'w'], ['119', m.emergency, 'd']]
+    .map(([k, v, c]) => `<span class="kpi ${v && c ? c : ''}">${k}<b>${v}</b></span>`).join('');
+  const byD = {};
+  S.households.forEach(h => (byD[h.dong] = byD[h.dong] || []).push(h));
+  const rank = {EMERGENCY: 3, NEED_CHECK: 2, CONCERN: 1};
+  $('dongs').innerHTML = Object.entries(byD).map(([d, a]) => {
+    const top = a.reduce((m, h) => Math.max(m, rank[h.state] || 0), 0);
+    const st = ['NORMAL', 'CONCERN', 'NEED_CHECK', 'EMERGENCY'][top];
+    return `<button class="dong" data-house="${a[0].id}"><b>${d}</b><span class="badge s-${st}">${top ? {1: '살펴볼 점', 2: '확인 필요', 3: '119'}[top] : a.length + '가구'}</span></button>`;
+  }).join('');
+  const html = view === 'live' ? live() : view === 'house' ? await house() : demo();
+  const keepTr = $('tr')?.value, keepRep = $('report')?.value;
+  $('view').innerHTML = html;
+  if (keepTr != null && $('tr')) $('tr').value = keepTr;
+  if (keepRep != null && $('report')) $('report').value = keepRep;
+}
+function go(v) { view = v; document.querySelectorAll('.ni').forEach(b => b.classList.toggle('on', b.dataset.v === v)); render(); }
+let tt;
+function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : ''); clearTimeout(tt); tt = setTimeout(() => t.className = 'toast', 2600); }
+
+// ---------- 이벤트 ----------
+document.querySelectorAll('.ni').forEach(b => b.addEventListener('click', () => go(b.dataset.v)));
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.house) { sel = +t.dataset.house; go('house'); scrollTo(0, 0); return; }
+  if (t.dataset.pick) { sel = +t.dataset.pick; render(); return; }
+  try {
+    if ('reset' in t.dataset) { await api('POST', '/api/ops/reset'); toast('처음 상태로 되돌림'); return; }
+    if (t.dataset.close) { await api('POST', `/api/ops/cases/${t.dataset.close}/close`, {note: '관제 확인'}); toast('확인 건 마감'); return; }
+    if (t.id === 'sendTr') { const tr = $('tr').value.trim(); await api('POST', `/api/calls/${sel}/result`, {answered: true, transcript: tr, summary: tr.slice(0, 40), signals: []}); toast('통화 결과 보냄'); return; }
+    if (t.id === 'sendReport') { const c = S.openCases.find(x => x.householdId === sel); const h = S.households.find(x => x.id === sel);
+      await api('POST', `/api/helper/${h.helper.id}/cases/${c.id}/report`, {text: $('report').value}); toast('보고 보냄'); return; }
+    if (t.dataset.m) { await api(t.dataset.m, t.dataset.p, t.dataset.b ? JSON.parse(t.dataset.b) : undefined); toast(t.querySelector('span').textContent + ' → 보냄'); }
+  } catch (err) { toast(err.message, true); }
+});
+setInterval(() => {
+  const n = new Date();
+  $('clk').textContent = n.toTimeString().slice(0, 8);
+  $('date').textContent = n.toLocaleDateString('ko-KR', {year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'});
+  document.querySelectorAll('[data-since]').forEach(el => el.textContent = ago(el.dataset.since));
+  $('synced').textContent = lastSync ? Math.floor((Date.now() - lastSync) / 1000) + '초 전 갱신' : '';
+}, 1000);
+stream();
+refresh();
 }
 </script>
 </body>

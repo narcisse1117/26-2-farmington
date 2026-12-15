@@ -1,0 +1,30 @@
+package com.meonjeobom.care;
+
+import java.util.List;
+
+/**
+ * 시연용 가구. 이름·주소는 지어낸 값이다 (실제 어르신 정보 아님).
+ * 가입 API가 생기면 이 파일 대신 가입 데이터로 채운다.
+ */
+final class DemoSeed {
+    private DemoSeed() {}
+
+    static List<Household> households() {
+        return List.of(
+                new Household(1, "김순자 어머님", "다산동", "다산동 3통", List.of(
+                        new Person(101, "김민지", "딸"), new Person(102, "김민수", "아들")),
+                        new Person(201, "박영철", "통장"), "19:00"),
+                new Household(2, "이복남 어머님", "약수동", "약수동 7통", List.of(
+                        new Person(103, "이정훈", "아들")),
+                        new Person(202, "최은숙", "이웃"), "19:00"),
+                new Household(3, "정말순 어머님", "황학동", "황학동 2통", List.of(
+                        new Person(104, "정유진", "딸"), new Person(105, "정우성", "아들"), new Person(106, "정다은", "딸")),
+                        new Person(203, "한상호", "통장"), "19:30"),
+                new Household(4, "최영수 아버님", "신당동", "신당동 5통", List.of(
+                        new Person(107, "최지훈", "아들")),
+                        new Person(204, "오미경", "이웃"), "19:30"),
+                new Household(5, "박금례 어머님", "청구동", "청구동 1통", List.of(
+                        new Person(108, "박서연", "딸")),
+                        new Person(205, "윤재석", "통장"), "20:00"));
+    }
+}

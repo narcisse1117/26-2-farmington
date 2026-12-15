@@ -2,6 +2,11 @@ package com.meonjeobom.api;
 
 import com.meonjeobom.agent.CheckAgent;
 import com.meonjeobom.agent.CheckAgent.CallView;
+import com.meonjeobom.care.CareService;
+import com.meonjeobom.care.FamilyAnswer;
+import com.meonjeobom.care.TimelineEntry;
+import com.meonjeobom.care.Views;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -12,20 +17,35 @@ import java.util.Map;
 /** 자녀 앱 */
 @RestController
 @RequestMapping("/api/guardian")
+@RequiredArgsConstructor
 public class GuardianController {
-
+    private final CareService care;
     private final CheckAgent checkAgent;
 
-    public GuardianController(CheckAgent checkAgent) {
-        this.checkAgent = checkAgent;
+    /** 홈 '오늘 상태 카드'. 앱 ParentStatus(seniorId, name, status, updatedAt) 모양 유지 */
+    @GetMapping("/parents/{seniorId}/status")
+    public Views.ParentStatusView status(@PathVariable long seniorId) { return care.parentStatus(seniorId); }
+
+    /** 무응답 확인 화면: 진행 중인 확인 건 (없으면 204) */
+    @GetMapping("/parents/{seniorId}/case")
+    public ResponseEntity<Views.CaseView> openCase(@PathVariable long seniorId) {
+        return care.openCaseOf(seniorId).map(ResponseEntity::ok).orElse(ResponseEntity.noContent().build());
     }
 
-    /** 부모 상태 */
-    @GetMapping("/parents/{seniorId}/status")
-    public Map<String, Object> status(@PathVariable Long seniorId) {
-        // TODO: 기획 확정 후 실제 상태 항목으로 교체
-        return Map.of("seniorId", seniorId, "name", "어머니", "status", "확인 전", "updatedAt", java.time.LocalDateTime.now().toString());
+    /** 확인 기록 (AI 전화·가족·당번·규칙이 남긴 줄, 최신순) */
+    @GetMapping("/parents/{seniorId}/log")
+    public List<TimelineEntry> log(@PathVariable long seniorId) { return care.householdLog(seniorId); }
+
+    /**
+     * 무응답 확인 화면 버튼.
+     * answer: TRYING(직접 걸어 볼게요) · REACHED(통화 완료) · NOT_REACHED(걸었지만 안 받으심) · CANT(지금 못 해요) · OUTING(외출·외박 중)
+     */
+    @PostMapping("/cases/{caseId}/answer")
+    public Views.CaseView answer(@PathVariable long caseId, @RequestBody AnswerRequest req) {
+        return care.familyAnswer(caseId, req.guardianId(), req.answer());
     }
+
+    public record AnswerRequest(long guardianId, FamilyAnswer answer) {}
 
     /** 통화 기록 (최신순) */
     @GetMapping("/parents/{seniorId}/calls")
@@ -41,16 +61,17 @@ public class GuardianController {
 
     @ExceptionHandler(CheckAgent.TooSoon.class)
     public ResponseEntity<Map<String, String>> tooSoon(CheckAgent.TooSoon e) {
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("message", e.getMessage()));
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("message", e.getMessage(), "error", e.getMessage()));
     }
 
     @ExceptionHandler(CheckAgent.NotReady.class)
     public ResponseEntity<Map<String, String>> notReady(CheckAgent.NotReady e) {
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", e.getMessage()));
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", e.getMessage(), "error", e.getMessage()));
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, String>> callFailed(IllegalStateException e) {
-        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("message", "전화 서비스 오류: " + e.getMessage()));
+        String m = "전화 서비스 오류: " + e.getMessage();
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("message", m, "error", m));
     }
 }

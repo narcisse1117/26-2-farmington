@@ -1,9 +1,12 @@
 package com.meonjeobom.agent;
 
+import com.meonjeobom.care.AccidentRule;
+import com.meonjeobom.care.CareService;
 import com.meonjeobom.external.VoiceCallPort;
 import com.meonjeobom.external.VoiceCallPort.CallResult;
 import com.meonjeobom.external.VoiceCallPort.Line;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -19,7 +22,8 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 /**
  * AI 안부전화를 걸고 결과를 모은다.
  * 지금은 시연용: 부모님 1명(.env 의 DEMO_PARENT_PHONE), 기록은 메모리(서버를 끄면 사라짐).
- * TODO: 21시·07시 자동 발신, DB 저장, 위급 감지 시 119·자녀 알림·관제 연결
+ * 통화가 끝나면 결과를 {@link CareService#callResult}로 넘긴다 → 무응답·위급이면 확인 건이 열리고 관제 대시보드에 바로 뜬다.
+ * TODO: 21시·07시 자동 발신, DB 저장
  */
 @Component
 public class CheckAgent {
@@ -29,20 +33,22 @@ public class CheckAgent {
     private static final int KEEP = 20;
 
     /** 부모님 말에 이 표현이 있으면 위급으로 표시한다 (AI 판단 없이 규칙으로) */
-    static final List<String> EMERGENCY_WORDS = List.of(
-            "넘어졌", "넘어져서", "쓰러졌", "못 일어나", "못일어나", "숨이 차", "숨을 못", "가슴이 아파", "살려");
+    static final List<String> EMERGENCY_WORDS = AccidentRule.WORDS; // 관제 119 규칙과 같은 목록
 
     private static final Set<String> FINAL = Set.of("completed", "no-answer", "busy", "rejected", "failed", "canceled");
 
     private final VoiceCallPort voice;
     private final CallSummarizer summarizer;
     private final String parentPhone;
+    private final CareService care;
     private final Deque<Record> records = new ConcurrentLinkedDeque<>();
 
-    public CheckAgent(VoiceCallPort voice, CallSummarizer summarizer, @Value("${demo.parent-phone:}") String parentPhone) {
+    public CheckAgent(VoiceCallPort voice, CallSummarizer summarizer, @Value("${demo.parent-phone:}") String parentPhone,
+                      CareService care) {
         this.voice = voice;
         this.summarizer = summarizer;
         this.parentPhone = parentPhone;
+        this.care = care;
     }
 
     /** 부모님께 지금 안부전화를 건다 */
@@ -75,6 +81,41 @@ public class CheckAgent {
         return out;
     }
 
+    /**
+     * 앱이 통화 기록을 열지 않아도 결과가 관제로 가도록 5초마다 끝나지 않은 통화를 확인한다.
+     * - 안 받음·거절 등: 바로 무응답으로 넘김
+     * - 받은 통화: 부모님 말에 위급 표현이 있으면 요약을 기다리지 않고 바로 넘김 (119 규칙이 먼저),
+     *   아니면 요약까지 끝난 뒤 넘김 (살펴볼 점 = followUps)
+     */
+    @Scheduled(fixedDelay = 5_000)
+    void poll() {
+        for (Record r : records) {
+            if (r.reported) continue;
+            if (!r.done()) {
+                try { r.result = voice.fetch(r.callId); } catch (RuntimeException ignored) { continue; }
+                summarizeOnce(r);
+            }
+            report(r);
+        }
+    }
+
+    private void report(Record r) {
+        CallResult res = r.result;
+        if (r.reported || res == null || !FINAL.contains(res.status())) return;
+        CallView v = r.view();
+        boolean answered = "completed".equals(res.status());
+        if (answered && !v.emergency() && !v.done()) return; // 요약을 더 기다린다
+        r.reported = true;
+        // 규칙은 부모님 말만 본다 (AI의 "넘어지신 적 있으세요?" 같은 질문에 걸리지 않게)
+        String parentSaid = String.join(" ", v.transcript().stream().filter(l -> "부모님".equals(l.who())).map(CallView.Line::text).toList());
+        String summary = answered ? v.summary() : v.statusLabel();
+        try {
+            care.callResult(r.seniorId, answered, parentSaid, summary, answered ? v.followUps() : List.of());
+        } catch (RuntimeException e) {
+            r.reported = false; // 다음 확인 때 다시
+        }
+    }
+
     /** 대화 기록이 생기면 한 번만 항목별 요약을 만든다 (Claude 키가 없으면 건너뜀) */
     private void summarizeOnce(Record r) {
         CallResult res = r.result;
@@ -97,6 +138,7 @@ public class CheckAgent {
         volatile boolean summarized;   // 요약을 시작했는지
         volatile boolean summaryDone;  // 요약이 끝났는지 (실패 포함)
         volatile CallSummarizer.CheckSummary mine;
+        volatile boolean reported;     // 관제(CareService)로 넘겼는지
 
         Record(long seniorId, String callId, Instant startedAt) {
             this.seniorId = seniorId;
@@ -131,7 +173,7 @@ public class CheckAgent {
             List<String> found = new ArrayList<>();
             for (CallView.Line l : lines) {
                 if (!"부모님".equals(l.who())) continue;
-                for (String w : EMERGENCY_WORDS) if (l.text().contains(w) && !found.contains(w)) found.add(w);
+                AccidentRule.match(l.text()).filter(w -> !found.contains(w)).ifPresent(found::add);
             }
             var kat = res == null ? null : res.summary();
             var m = mine;
