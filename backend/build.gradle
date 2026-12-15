@@ -20,13 +20,18 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.flywaydb:flyway-core'
     implementation 'org.flywaydb:flyway-database-postgresql'
-    // TODO: LLM 붙일 때 Spring AI 1.1.x 추가 (Boot 3.5 호환. 2.0은 Boot 4 전용)
+    // Spring AI 1.1.x (Boot 3.5 호환. 2.x는 Boot 4 전용). Gemini는 Google GenAI 모듈, API 키 방식
+    implementation 'org.springframework.ai:spring-ai-starter-model-google-genai'
     runtimeOnly 'org.postgresql:postgresql'
     runtimeOnly 'com.h2database:h2'
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+dependencyManagement {
+    imports { mavenBom 'org.springframework.ai:spring-ai-bom:1.1.8' }
 }
 
 tasks.named('test') { useJUnitPlatform() }

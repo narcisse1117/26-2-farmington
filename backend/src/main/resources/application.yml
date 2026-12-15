@@ -41,3 +41,11 @@ safe182:
 gemini:
   api-key: ${GEMINI_API_KEY:}
   model: ${GEMINI_MODEL:gemini-3.5-flash}
+
+# 에이전트용 Spring AI (같은 GEMINI_API_KEY·GEMINI_MODEL 사용). 1.1.x는 설정 키에 .options 가 들어간다
+# 키가 비어도 서버는 뜨게 Gemini 클라이언트는 agent/AiConfig 에서 직접 만든다 (호출만 실패)
+spring.ai:
+  model.chat: google-genai
+  google.genai:
+    api-key: ${GEMINI_API_KEY:}
+    chat.options.model: ${GEMINI_MODEL:gemini-3.5-flash}
