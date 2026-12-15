@@ -128,6 +128,15 @@ Parent: `{seniorId, name, dong, address, relation, linked, linkCode, inviteCode,
 snapshot에 `weather`가 붙고, 가구(HouseholdView)와 확인 건(CaseView)에 `focus`(오늘 집중 확인), `risk`가 붙는다. 가구에는 `vulnerable`(예: "한랭 취약(난방비 부담)"), `missedCalls`, `lastActivity`도 있다.
 진행 중인 확인 건은 119 → 위험 점수 높은 순 → 최근 순으로 온다.
 
+## 관제 지도 (서울 전체)
+
+| 메서드 | 경로 | 설명 |
+| --- | --- | --- |
+| GET | /api/map/live | 5분 캐시. `er`: 병원 id(hpid) → `{name, er, ward, surgery, updated}` (응급실·입원실·수술실 가용병상, 0 이하 = 없음), `missing`: `{total, dementia, dementiaSeoul, checked}` (실종경보 건수만, 개인정보 없음), `errors` |
+| GET | /data/{name}.json | 고정 레이어. `dementia` 치매안심센터, `er` 응급실 위치, `fire119` 119안전센터, `police` 지구대·파출소, `ltc` 장기요양기관, `shelter` 한파쉼터, `oldman_spots` 보행노인 사고 다발지역 — 모두 `{title, source, items:[{name, lat, lng, gu, …}]}`. `dong` 행정동 GeoJSON (properties: `alone` 독거노인, `pop65`, `solo65` 65세+ 1인가구, `iso65` 외출·소통 모두 적은 65세+) |
+
+고정 레이어는 `data-test/build_layers.py`가 원본(다운로드 파일 폴더)과 공공 API로 만든다. 원본이 바뀌면 다시 돌려 `static/data/`에 복사.
+
 ## 한파·폭염 (분석 → 안부 → 판단 → 대응)
 
 1. **분석** `WeatherWatch`: 10분마다 기상청 특보 현황(`DATA_GO_KR_KEY`)에서 서울이 든 한파·폭염 주의보·경보를 찾는다. 바뀌면 해당 날씨 취약 가구를 오늘 집중 확인 대상으로 올린다.
