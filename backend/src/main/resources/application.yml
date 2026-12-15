@@ -18,4 +18,4 @@ demo:
 # 통화 요약 (Google Gemini). 키가 없으면 한국AI통신 기본 요약을 쓴다.
 gemini:
   api-key: ${GEMINI_API_KEY:}
-  model: ${GEMINI_MODEL:gemini-2.5-flash}
+  model: ${GEMINI_MODEL:gemini-3.5-flash}

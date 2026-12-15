@@ -61,7 +61,7 @@ public class CallSummarizer {
 
     public CallSummarizer(ObjectMapper json,
                           @Value("${gemini.api-key:}") String apiKey,
-                          @Value("${gemini.model:gemini-2.5-flash}") String model) {
+                          @Value("${gemini.model:gemini-3.5-flash}") String model) {
         this.json = json;
         this.apiKey = apiKey;
         this.model = model;
