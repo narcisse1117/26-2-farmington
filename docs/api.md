@@ -3,6 +3,223 @@
 앱·대시보드·서버가 이 문서를 기준으로 맞춘다. 가입 정보는 DB에 남고, 확인 건·기록은 메모리라 서버를 다시 켜면 처음 상태가 된다.
 틀린 순서로 부르면 `400 {"error": "이유"}`.
 
+## 사고 대응 (v2 메인 기능, 명세 · 구현 전)
+
+> 기획 v2: 부모님이 다치거나 일이 생기면, 흩어진 자녀들이 무엇을·누가·언제까지 할지 한 화면에서 같이 정한다.
+> 아래 JSON의 이름·금액·병원은 모두 예시 값. '당번 앱', '한파·폭염', 위험 점수는 이전 기획이라 정리 예정. 가족 연결(가입)·부모님 앱 SOS·AI 안부전화는 그대로 쓴다.
+
+### 흐름
+
+```
+(평소) 등록 → 어머님 동의(항목별) → 보험 캡처 등록
+(사고) 입구(부모님 SOS · 자녀 '사고 났어요' · 안부전화 무응답) → 사고 건(Incident) 열림
+     → 첫 칸(응급실 · 112 · 검진 예약 · 연락 사다리)
+     → 비용 · 행정 · 치료회복 에이전트 동시 실행 → 중재 에이전트가 역할 카드 · 결정 카드 생성
+     → 자녀 수락·투표 → (퇴원 통보 오면 다시 계획) → 돈 · 마감 → 예방(다음 입구로)
+```
+
+### 사고 종류 `type`
+
+| 값 | 이름 | 입원형 | 첫 칸 |
+| --- | --- | --- | --- |
+| `FRACTURE` | 외상골절 (메인 시연) | O | 응급실 병상 · 가까운 병원 |
+| `ACUTE` | 급성통증 (뇌졸중·심근경색 등) | O | 응급실 병상 |
+| `MISSING` | 안전실종 | X | 112 신고 · 가까운 지구대 |
+| `COGNITIVE` | 인지장애 | X | 치매안심센터 검진 예약 |
+| `ISOLATION` | 심리고립 | X | 연락 사다리 (자녀 알림 → 주민센터 → 119) |
+
+비입원형도 입원·요양으로 넘어가면 `admitted: true`가 되고 입원형과 같은 흐름을 탄다.
+
+### 에이전트 `agent`
+
+`CARE` 치료·회복 · `COST` 비용 · `ADMIN` 행정 · `MEDIATOR` 중재 · `PREVENT` 예방. 사고마다 해당 없는 단계는 `SKIPPED` (예: 실종은 `COST` 생략).
+
+### 1. 어머님 동의 (부모님 앱)
+
+| 화면 | 메서드 | 경로 | 본문 → 응답 |
+| --- | --- | --- | --- |
+| 동의 화면 열기 | GET | /api/senior/{seniorId}/consent | → Consent |
+| 동의 저장 | PUT | /api/senior/{seniorId}/consent | `{"health":true,"insurance":true,"callSummary":false}` → Consent |
+| 자녀 앱에서 보기 | GET | /api/guardian/parents/{seniorId}/consent | → Consent (읽기만) |
+
+```json
+// Consent
+{"basic": true,            // 주소·연락처·자녀 연결. 필수 (끌 수 없음)
+ "health": true,           // 복용약·지병·알레르기 → 119 신고·약 카드
+ "insurance": true,        // 보험 캡처 → 청구 가능 항목 계산
+ "callSummary": false,     // AI 안부전화 내용 요약
+ "notice": "보험 정보로 자녀들이 병원비·간병비를 계산하고 나눕니다. 그 의논은 어머님 화면에는 나오지 않습니다.",
+ "updatedAt": "2026-12-16T10:00:00"}
+```
+
+- 동의 안 한 항목은 서버가 쓰지 않는다 (예: `insurance:false`면 보험 업로드 400, 비용 에이전트는 보험 없이 계산).
+- `notice`는 동의 화면에 그대로 보여 준다 (무엇을 숨기는지가 아니라 숨긴다는 사실을 알림).
+
+### 2. 건강 정보 (자녀 앱, `health` 동의 필요)
+
+| 화면 | 메서드 | 경로 | 본문 |
+| --- | --- | --- | --- |
+| 약·지병 보기 | GET | /api/guardian/parents/{seniorId}/health | |
+| 약·지병 저장 | PUT | /api/guardian/parents/{seniorId}/health | `{"medicines":["아모디핀 5mg 아침"],"conditions":["고혈압"],"allergies":["페니실린"]}` |
+
+### 3. 보험 등록 (평소 한 번)
+
+| 화면 | 메서드 | 경로 | 본문 → 응답 |
+| --- | --- | --- | --- |
+| 보험 캡처 올리기 (부모님 폰) | POST | /api/senior/{seniorId}/insurance/images | multipart `images` (스크롤 캡처 1장 또는 여러 장) → `{"jobId":"ins-1","state":"PROCESSING"}` |
+| 보험 캡처 올리기 (자녀 폰) | POST | /api/guardian/parents/{seniorId}/insurance/images | 위와 같음. `guardianId` 폼 필드 추가 |
+| 처리 상태 | GET | /api/insurance/jobs/{jobId} | → `{"state":"DONE","policies":[Policy]}` (`PROCESSING`이면 3초 뒤 다시) |
+| 등록된 보험 | GET | /api/guardian/parents/{seniorId}/insurance | → `[Policy]` |
+
+```json
+// Policy
+{"policyId": 1,
+ "insurer": "삼성화재",
+ "product": "무배당 삼성화재 다이렉트 실손의료비보험",
+ "version": "2207.2",                 // 상품명 괄호 안 판매 버전 → 약관 버전 매칭
+ "kind": "SILSON",                    // SILSON 실손 · FIXED 정액(진단비·수술비·일당)
+ "silsonGeneration": 4,               // 실손만. 가입 시기로 판단
+ "period": {"from": "2023-02-06", "to": "2028-02-06"},
+ "active": true,
+ "coverages": [                       // 정액형만. 캡처에서 읽은 그대로
+   {"name": "질병 입원 간병인 사용일당(1일이상)(요양병원 제외)", "amount": 20000, "unit": "DAY"},
+   {"name": "질병 입원 수술비Ⅳ(당일입원 제외)(백내장, 대장양성종양 제외)", "amount": 200000, "unit": "ONCE"}],
+ "source": "캡처 2026-12-16"}
+```
+
+- 캡처는 서버가 겹치게 잘라 Gemini로 읽고 중복을 지운다. 이름·주민번호·증권번호는 저장하지 않는다.
+- 목록 화면 한 장만 올려도 된다 (그때는 `coverages: []`, 사고 때 확인 질문 카드가 뜸).
+
+### 4. 사고 열기
+
+| 누가 | 메서드 | 경로 | 본문 → 응답 |
+| --- | --- | --- | --- |
+| 자녀 '사고 났어요' | POST | /api/guardian/parents/{seniorId}/incidents | `{"guardianId":101,"type":"FRACTURE","note":"이웃이 계단에서 넘어지셨다고 연락","hospital":"국립중앙의료원"}` → Incident |
+| 부모님 '도와주세요' | POST | /api/senior/{seniorId}/sos | (기존 그대로) → 사고 건이 `ACUTE`로 열림. 자녀가 종류를 바꿀 수 있음 |
+| 종류 바꾸기 | PUT | /api/guardian/incidents/{incidentId}/type | `{"guardianId":101,"type":"FRACTURE"}` |
+| 진행 중인 사고 | GET | /api/guardian/parents/{seniorId}/incident | 없으면 204 |
+
+- `hospital`은 비워도 된다 (첫 칸에서 가까운 응급실을 찾음).
+- 이미 열린 사고가 있으면 409 `{"error":"진행 중인 사고가 있습니다","incidentId":7}`.
+- 심리고립은 사람이 열지 않는다: 안부전화 무응답이 이어지면 서버가 연다.
+
+### 5. 사고 화면 (자녀 앱)
+
+| 화면 | 메서드 | 경로 | 설명 |
+| --- | --- | --- | --- |
+| 사고 화면 | GET | /api/guardian/incidents/{incidentId}?guardianId=101 | → Incident (자녀용, 돈 포함) |
+| 실시간 갱신 | GET | /api/incidents/{incidentId}/stream | SSE. `change` 오면 다시 읽기. 앱은 3초 폴링으로 대신해도 됨 |
+
+```json
+// Incident (자녀용)
+{"incidentId": 7, "seniorId": 1, "seniorName": "김순자 어머님",
+ "type": "FRACTURE", "typeLabel": "외상골절", "admitted": true,
+ "stage": "PLANNING",     // FIRST(첫 칸) · PLANNING(에이전트 실행) · DECIDING(자녀 결정 대기) · CARE(입원 중) · DISCHARGE(퇴원 준비) · CLOSED
+ "openedAt": "2026-12-18T21:03:00", "openedBy": "김민지 (딸)",
+ "first": {"title": "가까운 응급실", "items": [
+   {"name": "국립중앙의료원", "detail": "응급실 병상 4 · 2.1km", "lat": 37.567, "lng": 127.005,
+    "source": {"label": "응급의료포털 실시간 병상", "at": "2026-12-18T21:02:00"}}]},
+ "agents": [
+   {"agent": "COST", "label": "비용", "state": "DONE",       // WAITING · RUNNING · DONE · SKIPPED
+    "headline": "보험에서 하루 2만원 간병 일당 · 실손 4세대",
+    "findings": [{"text": "질병 입원 간병인 사용일당 (요양병원 제외) 1일 20,000원",
+                  "source": {"label": "보험 캡처 · 삼성화재 약관 2306", "at": null}}]}],
+ "roles": [RoleCard],
+ "decisions": [DecisionCard],
+ "deadlines": [{"title": "실손 보험금 청구", "due": "2029-12-18", "owner": 102, "ownerName": "김민수", "done": false,
+                "source": {"label": "상법 보험금 청구 3년", "at": null}}],
+ "money": Money,           // 자녀용에만 있음
+ "timeline": [{"at": "2026-12-18T21:03:10", "who": "COST", "text": "보험 담보 81개 중 이번 사고 해당 5개"}]}
+```
+
+**역할 카드** (중재 에이전트가 만든다)
+
+| 버튼 | 메서드 | 경로 | 본문 |
+| --- | --- | --- | --- |
+| 제가 할게요 | POST | /api/guardian/incidents/{incidentId}/roles/{roleId}/accept | `{"guardianId":102}` |
+| 못 해요 | POST | /api/guardian/incidents/{incidentId}/roles/{roleId}/decline | `{"guardianId":102,"reason":"출장"}` |
+| 했어요 | POST | /api/guardian/incidents/{incidentId}/roles/{roleId}/done | `{"guardianId":102}` |
+
+```json
+// RoleCard
+{"roleId": 3, "title": "병원 가서 입원 수속", "detail": "신분증·복용약 목록 챙기기",
+ "due": "2026-12-18T23:00:00", "suggested": 101,   // 에이전트 추천 (가까운 사람 등), 강제 아님
+ "assignee": null, "state": "OPEN"}                 // OPEN · ACCEPTED · DONE
+```
+
+- 다른 자녀가 이미 수락한 카드는 400 "OO 님이 맡았습니다".
+- 모두 '못 해요'면 중재 에이전트가 다시 제안 (예: 유료 동행 서비스).
+
+**결정 카드** (에이전트 결과가 부딪히거나 가족이 골라야 할 때)
+
+| 버튼 | 메서드 | 경로 | 본문 |
+| --- | --- | --- | --- |
+| A안 / B안 고르기 | POST | /api/guardian/incidents/{incidentId}/decisions/{decisionId}/vote | `{"guardianId":101,"option":"A"}` |
+
+```json
+// DecisionCard
+{"decisionId": 1, "question": "퇴원 후 어디서 회복하실까요?",
+ "why": "치료회복은 요양병원을 권하지만, 간병인 일당 담보가 요양병원 제외라 비용이 달라집니다",
+ "options": [
+   {"key": "A", "title": "요양병원 4주", "burden": 2480000, "burdenLabel": "실부담 약 248만원",
+    "notes": ["간병인 일당 보장 안 됨"], "sources": [{"label": "삼성화재 약관 2306 간병인 사용일당", "at": null}]},
+   {"key": "B", "title": "집 + 간병인 2주 + 방문요양", "burden": 960000, "burdenLabel": "실부담 약 96만원",
+    "notes": ["장기요양 등급 신청 필요"], "sources": []}],
+ "votes": {"101": "B", "102": null, "103": null},
+ "state": "OPEN", "decided": null}   // 모두 같은 안을 고르면 DECIDED
+```
+
+**퇴원 통보** → 다섯 에이전트가 다시 계획
+
+| 버튼 | 메서드 | 경로 | 본문 |
+| --- | --- | --- | --- |
+| 퇴원 통보 받았어요 | POST | /api/guardian/incidents/{incidentId}/discharge | `{"guardianId":101,"date":"2026-12-22"}` |
+
+### 6. 돈 (자녀 앱만)
+
+| 화면 | 메서드 | 경로 | 본문 |
+| --- | --- | --- | --- |
+| 분담안 요청 | POST | /api/guardian/incidents/{incidentId}/money/split | `{"guardianId":101}` (요청 전엔 분담안 없음) |
+| 기여 기록 | POST | /api/guardian/incidents/{incidentId}/money/contributions | `{"guardianId":102,"kind":"CARE_DAY","days":2}` · `PAID` + `amount` · `VISIT` |
+| 분담안 동의 | POST | /api/guardian/incidents/{incidentId}/money/split/agree | `{"guardianId":101}` (전원 동의해야 확정) |
+
+```json
+// Money
+{"facts": {
+   "estimate": 4200000,                 // 예상 총비용 (코드 계산)
+   "insurance": [{"policyId": 1, "coverage": "실손 입원", "amount": 2100000}],
+   "support": [{"name": "퇴원환자 단기 돌봄", "amount": 300000, "source": {"label": "보건복지부", "at": null}}],
+   "net": 1800000},                     // 실부담 = 총비용 − 보험 − 지원
+ "contributions": [{"guardianId": 102, "kind": "CARE_DAY", "days": 2, "worth": 300000}],  // 몸으로 한 일도 금액으로
+ "split": null,                         // 요청하면 {"plan":[{"guardianId":101,"amount":500000}],"agreed":[101],"state":"PROPOSED"}
+ "note": "숫자는 서버 코드가 계산하고, AI는 설명만 씁니다"}
+```
+
+### 7. 부모님 화면 (부모님 앱, 큰 글씨)
+
+| 화면 | 메서드 | 경로 |
+| --- | --- | --- |
+| 지금 상황 | GET | /api/senior/{seniorId}/incident (없으면 204) |
+
+```json
+{"incidentId": 7, "headline": "자녀들이 병원과 간병을 정리하고 있어요",
+ "who": [{"name": "김민지", "doing": "병원 수속"}, {"name": "김민수", "doing": "보험 청구"}],
+ "insurance": [{"text": "보험에서 약 210만원이 나와요", "docs": ["진료비 영수증", "진료비 세부내역서"]}],
+ "moneyLine": "병원비는 자녀들이 정리했어요"}
+```
+
+- 보험금은 어머님 돈이라 어머님도 본다. 자녀끼리 나누는 금액·투표는 보내지 않는다.
+
+### 8. 관제 대시보드 (구청 통합돌봄 담당자)
+
+| 메서드 | 경로 | 설명 |
+| --- | --- | --- |
+| GET | /api/ops/incidents | 진행 중 사고 목록 (가구, 종류, 단계, 퇴원 예정일, 통합돌봄 연계 필요 여부). 돈은 빠짐 |
+| GET | /api/ops/incidents/{incidentId}/agents | 에이전트 레인: 단계별 상태·시각·주고받은 결과 (시연 화면용) |
+| POST | /api/ops/demo/replay | `{"scenario":"FRACTURE"}` DEMO_MODE: 저장해 둔 실행을 같은 속도로 다시 재생 (네트워크·LLM 없이) |
+
+`/api/ops/stream`에 `incident` 이벤트가 추가된다 (지도는 그 집으로 이동).
+
 ## 가족 연결 (가입)
 
 DB(H2 파일, `backend/data/`)에 저장돼서 서버를 다시 켜도 남는다. 문자 인증은 없다 (해커톤). 잘못된 값은 `400 {"error": "이유"}`.
