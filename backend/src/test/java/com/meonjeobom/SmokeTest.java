@@ -19,6 +19,7 @@ class SmokeTest {
     void 서버가_뜨고_기본_API가_응답한다() throws Exception {
         mvc.perform(post("/api/senior/1/sos")).andExpect(status().isOk());
         mvc.perform(get("/api/guardian/parents/1/status")).andExpect(status().isOk());
+        mvc.perform(get("/api/guardian/parents/1/calls")).andExpect(status().isOk()); // 전화는 걸지 않는다
         mvc.perform(get("/api/ops/households")).andExpect(status().isOk());
     }
 }
