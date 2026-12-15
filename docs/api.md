@@ -135,7 +135,9 @@ snapshot에 `weather`가 붙고, 가구(HouseholdView)와 확인 건(CaseView)�
 | GET | /api/map/live | 5분 캐시. `er`: 병원 id(hpid) → `{name, er, ward, surgery, updated}` (응급실·입원실·수술실 가용병상, 0 이하 = 없음), `missing`: `{total, dementia, dementiaSeoul, checked}` (실종경보 건수만, 개인정보 없음), `errors` |
 | GET | /data/{name}.json | 고정 레이어. `dementia` 치매안심센터, `er` 응급실 위치, `fire119` 119안전센터, `police` 지구대·파출소, `ltc` 장기요양기관, `shelter` 한파쉼터, `oldman_spots` 보행노인 사고 다발지역 — 모두 `{title, source, items:[{name, lat, lng, gu, …}]}`. `dong` 행정동 GeoJSON (properties: `alone` 독거노인, `pop65`, `solo65` 65세+ 1인가구, `iso65` 외출·소통 모두 적은 65세+) |
 
-고정 레이어는 `data-test/build_layers.py`가 원본(다운로드 파일 폴더)과 공공 API로 만든다. 원본이 바뀌면 다시 돌려 `static/data/`에 복사.
+고정 레이어는 `data-tools/build_layers.py`가 원본(다운로드 파일 폴더)과 공공 API로 만든다. 원본이 바뀌면 다시 돌리면 `static/data/`에 바로 쓴다. 건물은 `data-tools/build_buildings.py` → `static/data/buildings/{시군구코드}.json.gz`.
+
+부모님 등록(`POST /api/accounts/guardians/{gid}/parents`)에 `address`(도로명·지번 주소)를 넣으면 서버가 카카오로 좌표와 행정동을 찾는다. `dong`은 비워도 된다(주소로 찾음). 가구(HouseholdView)·확인 건(CaseView)에 `lat`, `lng`가 붙고, 관제 지도는 확인 건이 생기면 그 집으로 옮겨 가까운 응급실(병상 있는 곳) 3곳·치매안심센터·(한파 특보 때) 한파쉼터를 잇는다. 시연 가구 좌표는 동 한가운데 근처 값.
 
 ## 한파·폭염 (분석 → 안부 → 판단 → 대응)
 

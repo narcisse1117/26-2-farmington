@@ -4,6 +4,7 @@ import com.meonjeobom.care.CareException;
 import com.meonjeobom.care.CareService;
 import com.meonjeobom.care.Household;
 import com.meonjeobom.care.Person;
+import com.meonjeobom.external.KakaoGeo;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class AccountService {
     private final AccountRepo accounts;
     private final FamilyRepo family;
     private final CareService care;
+    private final KakaoGeo geo;
     private final SecureRandom rnd = new SecureRandom();
 
     /** 서버가 켜지면 DB의 가입 가구를 관제에 올린다. 시연 초기화 때도 이 목록을 다시 읽는다 */
@@ -59,14 +61,21 @@ public class AccountService {
         if (using == Senior.Using.EQUIPMENT) {
             throw new CareException("응급안전안심 장비가 있는 가구는 그 서비스가 확인해요 (먼저봄 대상 아님)");
         }
-        String dong = required(req.dong(), "사시는 동");
+        // 주소가 있으면 카카오로 좌표와 행정동을 찾는다 (관제 지도·가까운 응급실). 못 찾아도 가입은 된다
+        java.util.Optional<KakaoGeo.Place> place = req.address() == null || req.address().isBlank()
+                ? java.util.Optional.empty() : geo.find(req.address());
+        String dong = req.dong() != null && !req.dong().isBlank() ? req.dong().strip()
+                : place.map(KakaoGeo.Place::dong).orElseThrow(() -> new CareException("사시는 동이나 집 주소를 넣어 주세요"));
         String address = req.address() == null || req.address().isBlank() ? dong : req.address().strip();
         String name = required(req.name(), "부모님 이름") + (req.title() == null || req.title().isBlank() ? "" : " " + req.title().strip());
-        Senior s = seniors.save(new Senior(name, phone(req.phone()), dong, address, using, newLinkCode(), newInviteCode()));
+        Senior fresh = new Senior(name, phone(req.phone()), dong, address, using, newLinkCode(), newInviteCode());
+        place.ifPresent(p -> fresh.locate(p.lat(), p.lng()));
+        Senior s = seniors.save(fresh);
         String relation = req.relation() == null || req.relation().isBlank() ? "자녀" : req.relation().strip();
         family.save(new FamilyLink(s.getId(), g.getId(), relation));
         care.register(s.getId(), s.getName(), s.getDong(), s.getAddress(), s.getPhone(),
-                List.of(new Person(g.getId(), g.getName(), relation)), helperFor(dong).orElse(null), List.of());
+                List.of(new Person(g.getId(), g.getName(), relation)), helperFor(dong).orElse(null), List.of(),
+                s.getLat(), s.getLng());
         return parentView(s, relation);
     }
 
@@ -122,7 +131,7 @@ public class AccountService {
                             .map(a -> new Person(a.getId(), a.getName(), f.getRelation())).orElse(null))
                     .filter(java.util.Objects::nonNull).toList();
             return new Household(s.getId(), s.getName(), s.getDong(), s.getAddress(), gs,
-                    helperFor(s.getDong()).orElse(null), s.getCallTimes()).withPhone(s.getPhone());
+                    helperFor(s.getDong()).orElse(null), s.getCallTimes()).withPhone(s.getPhone()).at(s.getLat(), s.getLng());
         }).toList();
     }
 

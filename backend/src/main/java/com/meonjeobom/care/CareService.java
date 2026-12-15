@@ -488,7 +488,7 @@ public class CareService {
         return new Views.HouseholdView(h.getId(), h.getName(), h.getDong(), h.getAddress(), h.state.name(), h.state.label,
                 h.getCallTime(), h.lastCall, h.getGuardians(), h.getHelper(),
                 openCase(h.getId()).map(CheckCase::getId).orElse(null), h.updatedAt,
-                vul, h.focus(weather), risk(h), h.missedCalls, h.lastActivity);
+                vul, h.focus(weather), risk(h), h.missedCalls, h.lastActivity, h.getLat(), h.getLng());
     }
 
     private Views.CaseView view(CheckCase c) {
@@ -503,7 +503,7 @@ public class CareService {
                 c.getKind().name(), c.getKind().label, c.stage.name(), c.stage.label,
                 c.result == null ? null : c.result.name(), c.result == null ? null : c.result.label,
                 c.getOpenedAt(), c.closedAt, fam, trying, h.getHelper(), c.helperReport, c.helperDeclined, tl,
-                risk(h), h.focus(weather));
+                risk(h), h.focus(weather), h.getLat(), h.getLng());
     }
 
     private void load() {
@@ -532,9 +532,10 @@ public class CareService {
 
     /** 새로 가입한 가구를 관제에 올린다 */
     public synchronized Views.HouseholdView register(long id, String name, String dong, String address, String phone,
-                                                     List<Person> guardians, Person helper, List<String> callTimes) {
+                                                     List<Person> guardians, Person helper, List<String> callTimes,
+                                                     Double lat, Double lng) {
         if (households.containsKey(id)) throw new CareException("이미 있는 가구: " + id);
-        Household h = new Household(id, name, dong, address, guardians, helper, String.join(",", callTimes)).withPhone(phone);
+        Household h = new Household(id, name, dong, address, guardians, helper, String.join(",", callTimes)).withPhone(phone).at(lat, lng);
         households.put(id, h);
         add(h, null, "가입", "자녀 앱에서 부모님 등록 · 당번 " + (h.hasHelper() ? h.getHelper().name() : "미배정"));
         return done(h);

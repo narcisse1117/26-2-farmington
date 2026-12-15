@@ -20,6 +20,9 @@ public class Senior {
     private String phone;
     private String dong;
     private String address;
+    /** 주소를 카카오로 바꾼 좌표. 못 찾으면 null */
+    private Double lat;
+    private Double lng;
     @Enumerated(EnumType.STRING)
     private Using careService;
     private String linkCode;
@@ -48,6 +51,11 @@ public class Senior {
     }
 
     void markLinked() { this.linked = true; }
+
+    void locate(Double lat, Double lng) {
+        this.lat = lat;
+        this.lng = lng;
+    }
 
     void setCallTimes(String callTimes) { this.callTimes = callTimes; }
 }

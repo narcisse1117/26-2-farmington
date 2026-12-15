@@ -28,6 +28,10 @@ care:
 public-data:
   key: ${DATA_GO_KR_KEY:}
 
+# 카카오 로컬: 부모님 주소 → 좌표 (관제 지도)
+kakao:
+  rest-key: ${KAKAO_REST_KEY:}
+
 # 경찰청 안전Dream 실종경보 (관제 지도에 건수만)
 safe182:
   esntl-id: ${SAFE182_ESNTL_ID:}

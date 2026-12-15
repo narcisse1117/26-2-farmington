@@ -112,6 +112,21 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
 /* 지도 */
 #mapview{display:none;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
 #mapview.on{display:grid}
+#mapview.compact{grid-template-columns:minmax(0,1fr)}
+#mapview.compact .mside{display:none}
+#mapview.compact #mapbox{height:400px;min-height:0}
+#mapwrap{position:relative}
+#mfocus{position:absolute;right:12px;top:12px;z-index:800;width:300px;max-width:calc(100% - 24px);background:rgba(20,24,29,.92);color:#e4e7ec;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;display:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#mfocus.on{display:block}
+#mfocus h4{margin:0 0 2px;font-size:15px;color:#fff}
+#mfocus .k{color:#98a2b3;font-size:12px;margin:8px 0 2px}
+#mfocus ol{margin:0;padding-left:18px}
+#mfocus li span{color:#98a2b3}
+#mfocus .x{position:absolute;right:8px;top:6px;border:0;background:none;color:#98a2b3;font-size:16px}
+.hm{width:30px;height:30px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.hm b{transform:rotate(45deg);color:#fff;font-size:13px}
+.hm.ring{animation:ring 1.2s ease-out infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(240,68,56,.7)}100%{box-shadow:0 0 0 18px rgba(240,68,56,0)}}
 @media(max-width:1100px){#mapview.on{grid-template-columns:minmax(0,1fr)}}
 #mapbox{height:calc(100vh - 210px);min-height:560px;border-radius:16px;overflow:hidden;background:#1b1f24}
 #mapbox .leaflet-control-attribution{background:rgba(20,24,29,.7);color:#98A2B3}#mapbox .leaflet-control-attribution a{color:#cbd5e1}
@@ -157,7 +172,6 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
     <div><h1>서울 먼저봄 관제</h1><div class="kpis" id="kpis"></div></div>
     <div class="clock"><span id="date"></span><b id="clk">--:--:--</b></div>
   </section>
-  <div id="view"></div>
   <div id="mapview">
     <div class="mside">
       <div class="mcard"><h3>지금 (5분마다 갱신)</h3><div class="live" id="mlive"><div>응급실 병상 있음<b>-</b></div><div>치매 실종경보 (서울)<b>-</b></div></div><p class="src" id="mlivenote"></p></div>
@@ -166,8 +180,9 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
       <div class="mcard"><h3>건물</h3><div id="mbld"></div></div>
       <div class="mcard"><p class="src" id="msrc"></p></div>
     </div>
-    <div id="mapbox"></div>
+    <div id="mapwrap"><div id="mapbox"></div><div id="mfocus"></div></div>
   </div>
+  <div id="view"></div>
   <p class="note">이름·주소는 시연용으로 지어낸 값. 실제 신고·문자는 보내지 않음.</p>
 </main>
 </div>
@@ -238,6 +253,7 @@ function caseCard(c) {
       ${fam}${helper}
       ${c.helperReport ? `<div class="r"><b>당번 보고</b><span style="color:var(--ink)">${esc(c.helperReport)}</span></div>` : ''}
       <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px">
+        ${c.lat != null ? `<button class="btn" data-focus="${c.householdId}">지도</button>` : ''}
         <button class="btn" data-house="${c.householdId}">기록 보기</button>
         <button class="btn ${c.stage === 'EMERGENCY' || warn ? 'pri' : ''}" data-close="${c.id}">관제 마감</button>
       </div>
@@ -350,8 +366,12 @@ async function render() {
     return `<button class="dong" data-house="${a[0].id}"><b>${d}</b><span class="badge s-${st}">${top ? {1: '살펴볼 점', 2: '확인 필요', 3: '119'}[top] : a.length + '가구'}</span></button>`;
   }).join('');
   $('view').style.display = view === 'map' ? 'none' : '';
-  $('mapview').classList.toggle('on', view === 'map');
-  if (view === 'map') { MAP.show(); return; }
+  const withMap = view === 'map' || view === 'live';
+  $('mapview').classList.toggle('on', withMap);
+  $('mapview').classList.toggle('compact', view === 'live');
+  if (withMap) MAP.show();
+  MAP.update(S);
+  if (view === 'map') return;
   const html = view === 'live' ? live() : view === 'house' ? await house() : demo();
   const keepTr = $('tr')?.value, keepRep = $('report')?.value;
   $('view').innerHTML = html;
@@ -369,6 +389,7 @@ document.addEventListener('click', async e => {
   if (!t) return;
   if (t.dataset.house) { sel = +t.dataset.house; go('house'); scrollTo(0, 0); return; }
   if (t.dataset.pick) { sel = +t.dataset.pick; render(); return; }
+  if (t.dataset.focus) { if (view !== 'live' && view !== 'map') go('live'); MAP.focus(+t.dataset.focus, true); scrollTo({top: 0, behavior: 'smooth'}); return; }
   try {
     if ('reset' in t.dataset) { await api('POST', '/api/ops/reset'); toast('처음 상태로 되돌림'); return; }
     if (t.dataset.close) { await api('POST', `/api/ops/cases/${t.dataset.close}/close`, {note: '관제 확인'}); toast('확인 건 마감'); return; }
@@ -418,6 +439,77 @@ const MAP = (() => {
   const BLD_ZOOM = 15;
   let map, data = {}, groups = {}, dongLayer, fill = 'alone', live = null, liveTimer;
   let bldLayer, bldMode = 'floors', guBox = {}, bld = {}, bldLoading = {};
+  let ready = null, S = null, homeLayer, focusLayer, seen = null, focusedId = null;
+  const STATE_COLOR = {EMERGENCY: '#F04438', NEED_CHECK: '#F79009', CONCERN: '#EAAA08', NORMAL: '#12B76A', OUTING: '#2E90FA', WAITING: '#667085'};
+  const RANK = {EMERGENCY: 3, NEED_CHECK: 2, CONCERN: 1};
+
+  function km(a, b) {
+    const R = 6371, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function nearest(items, home, n, ok = () => true) {
+    return (items || []).filter(ok).map(x => ({x, d: km(home, [x.lat, x.lng])})).sort((a, b) => a.d - b.d).slice(0, n);
+  }
+
+  function drawHomes() {
+    if (!map || !S) return;
+    homeLayer.clearLayers();
+    const open = new Set(S.openCases.map(c => c.householdId));
+    for (const h of S.households) {
+      if (h.lat == null) continue;
+      const col = STATE_COLOR[h.state] || '#667085';
+      const icon = window.L.divIcon({className: '', iconSize: [30, 30], iconAnchor: [15, 30],
+        html: `<div class="hm ${h.state === 'EMERGENCY' ? 'ring' : ''}" style="background:${col}"><b>⌂</b></div>`});
+      const m = window.L.marker([h.lat, h.lng], {icon, pane: 'home', zIndexOffset: (RANK[h.state] || 0) * 100});
+      m.bindTooltip(`<b>${esc(h.name)}</b> · ${esc(h.stateLabel)}<br><small>${esc(h.dong)} · 시연용 위치</small>`, {direction: 'top', offset: [0, -28]});
+      m.on('click', () => focus(h.id, true));
+      homeLayer.addLayer(m);
+    }
+  }
+
+  // 확인 건이 생기거나 119로 바뀐 가구로 지도를 옮기고, 가까운 응급실(병상 있는 곳)·치매안심센터·쉼터를 잇는다
+  function focus(id, manual) {
+    const h = S?.households.find(x => x.id === id);
+    if (!map || !h || h.lat == null) return;
+    focusedId = id;
+    const home = [h.lat, h.lng];
+    focusLayer.clearLayers();
+    const bedsOf = x => live?.er?.[x.id]?.er;
+    const hasLive = live?.er && Object.keys(live.er).length;
+    const ers = nearest(data.er?.items, home, 3, x => !hasLive || (bedsOf(x) ?? 0) > 0);
+    const dem = nearest(data.dementia?.items, home, 1);
+    const cold = S.weather?.active && S.weather.kind === 'COLD';
+    const shel = cold ? nearest(data.shelter?.items, home, 1) : [];
+    const line = (p, color) => window.L.polyline([home, [p.x.lat, p.x.lng]], {pane: 'key', color, weight: 2.5, opacity: .9, dashArray: '6 6'}).addTo(focusLayer);
+    ers.forEach(p => line(p, '#32D583'));
+    dem.forEach(p => line(p, '#B692F6'));
+    shel.forEach(p => line(p, '#22CCEE'));
+    const pts = [home, ...[...ers, ...dem, ...shel].map(p => [p.x.lat, p.x.lng])];
+    map.flyToBounds(window.L.latLngBounds(pts).pad(.25), {maxZoom: 16, duration: manual ? .8 : 1.4});
+    const c = S.openCases.find(x => x.householdId === id);
+    $('mfocus').innerHTML = `<button class="x" data-unfocus>×</button>
+      <h4>${esc(h.name)}</h4><div>${esc(h.dong)} · ${esc(c ? c.kindLabel + ' · ' + c.stageLabel : h.stateLabel)}</div>
+      <div class="k">가까운 응급실 ${hasLive ? '(지금 병상 있는 곳)' : '(병상 정보 없음)'}</div>
+      <ol>${ers.map(p => `<li>${esc(p.x.name)} <span>${p.d.toFixed(1)}km${hasLive ? ' · 병상 ' + bedsOf(p.x) : ''}</span></li>`).join('') || '<li>없음</li>'}</ol>
+      ${dem.length ? `<div class="k">치매안심센터</div><div>${esc(dem[0].x.name)} <span style="color:#98a2b3">${dem[0].d.toFixed(1)}km · ☎ ${esc(dem[0].x.tel)}</span></div>` : ''}
+      ${shel.length ? `<div class="k">한파쉼터 (특보 중)</div><div>${esc(shel[0].x.name)} <span style="color:#98a2b3">${shel[0].d.toFixed(1)}km</span></div>` : ''}`;
+    $('mfocus').classList.add('on');
+  }
+
+  async function update(snap) {
+    S = snap;
+    if (!ready) return;
+    await ready;
+    drawHomes();
+    const keys = new Map(S.openCases.map(c => [c.id + ':' + (c.stage === 'EMERGENCY' ? 'E' : 'O'), c]));
+    if (seen) {
+      const fresh = [...keys].filter(([k]) => !seen.has(k)).map(([, c]) => c)
+        .sort((a, b) => (b.stage === 'EMERGENCY') - (a.stage === 'EMERGENCY'));
+      if (fresh.length) focus(fresh[0].householdId, false);
+    }
+    seen = new Set(keys.keys());
+  }
 
   async function load(f) { const r = await fetch(`/data/${f}.json`); if (!r.ok) throw new Error(f); return r.json(); }
 
@@ -468,9 +560,10 @@ const MAP = (() => {
   function dongStyle(f) {
     const v = f.properties[fill];
     const close = map.getZoom() >= BLD_ZOOM;
+    const soft = $('mapview').classList.contains('compact') ? .5 : 1; // 관제 화면에서는 집·선이 잘 보이게 옅게
     let op = 0;
     if (fill !== 'none' && v != null) { const i = br.findIndex(b => v <= b); op = STEPS[i < 0 ? STEPS.length - 1 : i]; }
-    return {color: FILL_COLOR, weight: close ? 1.6 : .6, opacity: close ? .8 : .45, fillColor: FILL_COLOR, fillOpacity: close ? op * .45 : op};
+    return {color: FILL_COLOR, weight: close ? 1.6 : .6, opacity: close ? .8 : .45, fillColor: FILL_COLOR, fillOpacity: (close ? op * .45 : op) * soft};
   }
   function drawFill() {
     const feats = data.dong?.features || [];
@@ -579,6 +672,7 @@ const MAP = (() => {
     map.createPane('bld').style.zIndex = 390;
     map.createPane('low').style.zIndex = 420;
     map.createPane('key').style.zIndex = 450;
+    map.createPane('home').style.zIndex = 620;
     map.createPane('labels').style.zIndex = 460;
     map.getPane('labels').style.pointerEvents = 'none';
     const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
@@ -591,6 +685,8 @@ const MAP = (() => {
     drawFill();
     drawSide();
     bldLayer = new BldLayer({pane: 'bld', minZoom: BLD_ZOOM, maxZoom: 18}).addTo(map);
+    homeLayer = window.L.layerGroup().addTo(map);
+    focusLayer = window.L.layerGroup().addTo(map);
     map.on('zoomend moveend', applyZoom);
     applyZoom();
     fetchLive();
@@ -606,15 +702,21 @@ const MAP = (() => {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-fill]');
     if (b) { fill = b.dataset.fill; drawFill(); return; }
+    if (e.target.closest('[data-unfocus]')) { $('mfocus').classList.remove('on'); focusLayer?.clearLayers(); focusedId = null; return; }
     const m = e.target.closest('[data-bmode]');
     if (m) { bldMode = m.dataset.bmode; drawSide(); applyZoom(); bldLayer.redraw(); }
   });
 
   return {
     show() {
-      if (!map) init().catch(err => { $('mapbox').innerHTML = '<p style="padding:20px;color:#fff">지도를 불러오지 못함: ' + esc(err.message) + '</p>'; });
-      else setTimeout(() => map.invalidateSize(), 0);
-    }
+      if (!ready) {
+        ready = init().catch(err => { $('mapbox').innerHTML = '<p style="padding:20px;color:#fff">지도를 불러오지 못함: ' + esc(err.message) + '</p>'; });
+        ready.then(() => S && update(S));
+      }
+      else setTimeout(() => { if (map) { map.invalidateSize(); dongLayer?.setStyle(dongStyle); } }, 0);
+    },
+    update,
+    focus: async (id, manual) => { if (ready) { await ready; focus(id, manual); } }
   };
 })();
 </script>

@@ -21,6 +21,9 @@ public class Household {
     private Person helper;
     /** 안부전화 받을 번호. null이면 시연 번호(DEMO_PARENT_PHONE) */
     private String phone;
+    /** 집 위치 (자녀가 넣은 주소를 카카오로 바꾼 좌표). 모르면 null. 관제 지도에만 쓴다 */
+    private Double lat;
+    private Double lng;
     /** 안부전화 시각 ("07:00", "21:00"). 자녀 앱 설정에서 바꾼다 */
     private List<String> callTimes;
 
@@ -83,6 +86,12 @@ public class Household {
     public boolean hasHelper() { return helper.id() != NO_HELPER.id(); }
 
     public String getPhone() { return phone; }
+
+    public Household at(Double lat, Double lng) {
+        this.lat = lat;
+        this.lng = lng;
+        return this;
+    }
 
     public Household withPhone(String phone) {
         this.phone = phone;

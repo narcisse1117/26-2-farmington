@@ -12,7 +12,7 @@ public final class Views {
                                 CallRecord lastCall, List<Person> guardians, Person helper,
                                 Long openCaseId, LocalDateTime updatedAt,
                                 List<String> vulnerable, boolean focus, RiskRule.Risk risk,
-                                int missedCalls, LocalDateTime lastActivity) {}
+                                int missedCalls, LocalDateTime lastActivity, Double lat, Double lng) {}
 
     public record FamilyView(long guardianId, String name, String role, String answer, String answerLabel) {}
 
@@ -20,7 +20,7 @@ public final class Views {
                            String kind, String kindLabel, String stage, String stageLabel,
                            String result, String resultLabel, LocalDateTime openedAt, LocalDateTime closedAt,
                            List<FamilyView> family, String tryingBy, Person helper, String helperReport, boolean helperDeclined,
-                           List<TimelineEntry> timeline, RiskRule.Risk risk, boolean focus) {}
+                           List<TimelineEntry> timeline, RiskRule.Risk risk, boolean focus, Double lat, Double lng) {}
 
     /** 자녀 앱 ParentStatus와 같은 모양 (seniorId, name, status, updatedAt) + 추가 항목 */
     public record ParentStatusView(long seniorId, String name, String status, String updatedAt,
