@@ -1,5 +1,6 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:meonjeobom;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+    # 파일로 저장: 서버를 다시 켜도 가입 정보가 남는다 (backend/data/, git에는 안 올라감)
+    url: ${H2_URL:jdbc:h2:file:./data/meonjeobom;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE}
     username: sa
   h2.console.enabled: true

@@ -3,6 +3,7 @@ package com.meonjeobom.care;
 import lombok.Getter;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -14,8 +15,12 @@ public class Household {
     private final String name;
     private final String dong;
     private final String address;
+    /** 다자녀: 형제가 초대 번호로 들어오면 늘어난다 */
     private final List<Person> guardians;
-    private final Person helper;
+    /** 맡은 동의 당번. 아직 없으면 {@link #NO_HELPER} */
+    private Person helper;
+    /** 안부전화 받을 번호. null이면 시연 번호(DEMO_PARENT_PHONE) */
+    private String phone;
     /** 안부전화 시각 ("07:00", "21:00"). 자녀 앱 설정에서 바꾼다 */
     private List<String> callTimes;
 
@@ -36,8 +41,8 @@ public class Household {
         this.name = name;
         this.dong = dong;
         this.address = address;
-        this.guardians = List.copyOf(guardians);
-        this.helper = helper;
+        this.guardians = new ArrayList<>(guardians);
+        this.helper = helper == null ? NO_HELPER : helper;
         this.callTimes = callTime == null || callTime.isBlank() ? List.of() : List.of(callTime.split(","));
     }
 
@@ -67,6 +72,28 @@ public class Household {
                 .map(e -> e.getKey().label + (e.getValue() == null ? "" : "(" + e.getValue() + ")"))
                 .findFirst().orElse("");
     }
+
+    /** 당번이 아직 없는 동 */
+    public static final Person NO_HELPER = new Person(0, "미배정", "당번 없음");
+
+    public List<Person> getGuardians() { return List.copyOf(guardians); }
+
+    public Person getHelper() { return helper; }
+
+    public boolean hasHelper() { return helper.id() != NO_HELPER.id(); }
+
+    public String getPhone() { return phone; }
+
+    public Household withPhone(String phone) {
+        this.phone = phone;
+        return this;
+    }
+
+    void addGuardian(Person p) {
+        if (guardians.stream().noneMatch(g -> g.id() == p.id())) guardians.add(p);
+    }
+
+    void setHelper(Person p) { this.helper = p == null ? NO_HELPER : p; }
 
     Person guardian(long guardianId) {
         return guardians.stream().filter(g -> g.id() == guardianId).findFirst()

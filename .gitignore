@@ -8,6 +8,7 @@ out/
 # backend (Gradle)
 backend/.gradle/
 backend/build/
+backend/data/
 
 # android
 android/.gradle/

@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 자녀 앱에서 정한 시각(서울 시간)에 AI 안부전화를 건다.
- * 실제 전화는 시연 가구 하나(demo.parent-id, 번호는 DEMO_PARENT_PHONE)에만 간다.
+ * 실제 전화는 번호를 등록한 가입 가구와 시연 가구 하나(demo.parent-id, 번호는 DEMO_PARENT_PHONE)에 간다.
  * 걸 때마다 발신 시간이 든다: 끄려면 자녀 앱에서 시간을 모두 지우거나 .env 에 CARE_AUTO_CALL=false.
  */
 @Component
@@ -45,14 +45,21 @@ public class CallScheduler {
     /** 테스트에서 시각을 넣어 부른다 */
     void tick(LocalDateTime now) {
         String hhmm = now.format(HHMM);
-        if (!care.callTimes(parentId).contains(hhmm)) return;
         String slot = now.toLocalDate() + " " + hhmm;
-        if (slot.equals(lastSlot.getAndSet(slot))) return;
-        try {
-            agent.call(parentId);
-            care.note(parentId, "AI 안부전화", hhmm + " 정해진 안부전화 거는 중");
-        } catch (RuntimeException e) {
-            care.note(parentId, "AI 안부전화", hhmm + " 정해진 안부전화를 못 걸었어요 · " + e.getMessage());
+        if (slot.equals(lastSlot.get())) return;
+        boolean any = false;
+        for (long id : care.householdIds()) {
+            // 실제 전화는 번호를 등록한 가입 가구와 시연 가구 하나(parentId)에만 간다
+            if (id != parentId && care.phoneOf(id).isEmpty()) continue;
+            if (!care.callTimes(id).contains(hhmm)) continue;
+            any = true;
+            try {
+                agent.call(id);
+                care.note(id, "AI 안부전화", hhmm + " 정해진 안부전화 거는 중");
+            } catch (RuntimeException e) {
+                care.note(id, "AI 안부전화", hhmm + " 정해진 안부전화를 못 걸었어요 · " + e.getMessage());
+            }
         }
+        if (any) lastSlot.set(slot);
     }
 }

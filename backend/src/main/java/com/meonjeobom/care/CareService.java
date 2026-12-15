@@ -313,6 +313,7 @@ public class CareService {
             if (!HHMM.matcher(t).matches()) throw new CareException("시각은 HH:mm (예: 07:00): " + t);
         }
         h.setCallTimes(sorted);
+        callTimesListener.accept(id, sorted);
         add(h, null, "자녀 앱", sorted.isEmpty() ? "자동 안부전화 끔" : "안부전화 시간 " + String.join(", ", sorted) + "로 정함");
         done(h);
         return sorted;
@@ -357,6 +358,11 @@ public class CareService {
 
     private void toHelper(Household h, CheckCase c, String why) {
         c.stage = CaseStage.HELPER_REQUESTED;
+        if (!h.hasHelper()) {
+            c.helperDeclined = true; // 대시보드에 '관제가 직접 연락 필요'로 뜬다
+            add(h, c, "규칙", why + " → " + h.getDong() + " 당번이 아직 없음 → 관제가 직접 연락 필요");
+            return;
+        }
         Person p = h.getHelper();
         add(h, c, "규칙", why + " → 당번 " + p.name() + "(" + p.role() + ")에게 확인 요청 (주소와 요청만 공유)");
     }
@@ -506,7 +512,66 @@ public class CareService {
         log.clear();
         caseSeq.set(0);
         DemoSeed.households().forEach(h -> households.put(h.getId(), h));
+        registeredSource.get().forEach(h -> households.put(h.getId(), h));
     }
+
+    // ---------- 가입한 가구 (account 패키지가 DB에서 읽어 넣음) ----------
+
+    /** 가입 가구를 주는 곳. 시연 초기화(reset) 때도 다시 읽어 시연 가구 뒤에 붙인다 */
+    private java.util.function.Supplier<List<Household>> registeredSource = List::of;
+    /** 안부전화 시간이 바뀌면 DB에 저장하게 알려 준다 */
+    private java.util.function.BiConsumer<Long, List<String>> callTimesListener = (id, t) -> {};
+
+    public synchronized void useRegistered(java.util.function.Supplier<List<Household>> source,
+                                           java.util.function.BiConsumer<Long, List<String>> onCallTimes) {
+        this.registeredSource = source;
+        this.callTimesListener = onCallTimes;
+        source.get().forEach(h -> households.put(h.getId(), h));
+        sse.broadcast("change", Map.of("registered", true));
+    }
+
+    /** 새로 가입한 가구를 관제에 올린다 */
+    public synchronized Views.HouseholdView register(long id, String name, String dong, String address, String phone,
+                                                     List<Person> guardians, Person helper, List<String> callTimes) {
+        if (households.containsKey(id)) throw new CareException("이미 있는 가구: " + id);
+        Household h = new Household(id, name, dong, address, guardians, helper, String.join(",", callTimes)).withPhone(phone);
+        households.put(id, h);
+        add(h, null, "가입", "자녀 앱에서 부모님 등록 · 당번 " + (h.hasHelper() ? h.getHelper().name() : "미배정"));
+        return done(h);
+    }
+
+    /** 형제가 초대 번호로 들어옴 */
+    public synchronized void addGuardian(long householdId, Person guardian) {
+        Household h = h(householdId);
+        h.addGuardian(guardian);
+        add(h, null, "가입", guardian.name() + "(" + guardian.role() + ") 가족으로 참여");
+        done(h);
+    }
+
+    /** 부모님 앱이 연결 번호로 연결됨 */
+    public synchronized void parentLinked(long householdId) {
+        Household h = h(householdId);
+        add(h, null, "가입", "부모님 앱 연결 완료");
+        done(h);
+    }
+
+    /** 당번이 가입하면 그 동에서 당번이 없는 가구를 맡는다. 맡은 가구 수를 돌려준다 */
+    public synchronized int assignHelper(String dong, Person helper) {
+        int n = 0;
+        for (Household h : households.values()) {
+            if (!h.getDong().equals(dong) || h.hasHelper()) continue;
+            h.setHelper(helper);
+            add(h, null, "가입", "당번 " + helper.name() + "(" + helper.role() + ") 배정");
+            done(h);
+            n++;
+        }
+        return n;
+    }
+
+    public synchronized List<Long> householdIds() { return List.copyOf(households.keySet()); }
+
+    /** 안부전화 받을 번호. 시연 가구는 비어 있음 (전화 모듈이 시연 번호를 씀) */
+    public synchronized Optional<String> phoneOf(long id) { return Optional.ofNullable(h(id).getPhone()); }
 
     private static boolean isBlank(String s) { return s == null || s.isBlank(); }
 

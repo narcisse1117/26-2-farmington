@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 
 /**
  * AI 안부전화를 걸고 결과를 모은다.
- * 지금은 시연용: 부모님 1명(.env 의 DEMO_PARENT_PHONE), 기록은 메모리(서버를 끄면 사라짐).
+ * 가입한 가구는 등록한 번호로, 시연 가구는 .env 의 DEMO_PARENT_PHONE 으로 건다. 통화 기록은 메모리(서버를 끄면 사라짐).
  * 통화가 끝나면 결과를 {@link CareService#callResult}로 넘긴다 → 무응답·위급이면 확인 건이 열리고 관제 대시보드에 바로 뜬다.
  * 한파·폭염 특보 날 집중 확인 가구는 특보용 대본으로 걸고, 안 받으면 {@code care.retry-minutes}분 뒤 한 번 더 건다.
  * TODO: 21시·07시 자동 발신, DB 저장
@@ -73,15 +73,18 @@ public class CheckAgent {
     }
 
     private synchronized CallView start(long seniorId, boolean retry) {
-        if (!voice.ready() || parentPhone.isBlank()) {
+        // 가입한 가구는 등록한 번호로, 시연 가구는 시연 번호(DEMO_PARENT_PHONE)로 건다
+        String to = care.phoneOf(seniorId).orElse(parentPhone);
+        if (!voice.ready() || to.isBlank()) {
             throw new NotReady("전화 설정이 비어 있습니다 (.env 의 KAT_*, DEMO_PARENT_PHONE)");
         }
-        Record last = records.peekFirst();
+        // 같은 부모님께 연달아 거는 것만 막는다 (다른 가구는 각자 건다)
+        Record last = records.stream().filter(r -> r.seniorId == seniorId).findFirst().orElse(null);
         if (last != null && Duration.between(last.startedAt, Instant.now()).compareTo(COOLDOWN) < 0) {
             throw new TooSoon("방금 전화를 걸었어요. 1분 뒤에 다시 걸 수 있어요.");
         }
         Script script = script(seniorId);
-        String callId = voice.startCall(parentPhone, script);
+        String callId = voice.startCall(to, script);
         Record r = new Record(seniorId, callId, Instant.now(), script, retry);
         records.addFirst(r);
         while (records.size() > KEEP) records.pollLast();

@@ -1,7 +1,28 @@
 # API
 
-앱·대시보드·서버가 이 문서를 기준으로 맞춘다. 서버를 다시 켜면 시연 가구 5곳으로 초기화된다 (메모리 저장).
+앱·대시보드·서버가 이 문서를 기준으로 맞춘다. 가입 정보는 DB에 남고, 확인 건·기록은 메모리라 서버를 다시 켜면 처음 상태가 된다.
 틀린 순서로 부르면 `400 {"error": "이유"}`.
+
+## 가족 연결 (가입)
+
+DB(H2 파일, `backend/data/`)에 저장돼서 서버를 다시 켜도 남는다. 문자 인증은 없다 (해커톤). 잘못된 값은 `400 {"error": "이유"}`.
+
+| 앱 화면 | 메서드 | 경로 | 본문 → 응답 |
+| --- | --- | --- | --- |
+| 자녀 로그인(가입) | POST | /api/accounts/guardians | `{"name","phone"}` → `{guardianId, name, parents:[Parent]}`. 같은 번호면 기존 계정 |
+| 자녀 앱 다시 열 때 | GET | /api/accounts/guardians/{guardianId} | 위와 같음 |
+| 부모님 연결 | POST | /api/accounts/guardians/{guardianId}/parents | `{"name":"김순자","title":"어머님","phone":"010-…","dong":"필동","address":"필동 2통","relation":"딸","careService":"NONE"}` → Parent |
+| 형제 참여 | POST | /api/accounts/guardians/{guardianId}/join | `{"inviteCode":"LFP8N6","relation":"아들"}` → Parent |
+| 부모님 앱 번호 네 자리 | POST | /api/accounts/seniors/link | `{"code":"3165"}` → `{seniorId, name}` |
+| 당번 가입 | POST | /api/accounts/helpers | `{"name","phone","dong":"필동","role":"통장"}` → `{helperId, name, role, dong, households}` |
+
+Parent: `{seniorId, name, dong, address, relation, linked, linkCode, inviteCode, careService, callTimes, status}`
+
+- 앱은 여기서 받은 `seniorId`·`guardianId`·`helperId`로 아래 API들을 부른다 (지금 앱의 `seniorId = 1` 고정 대신).
+- `careService`: `NONE` 없음 · `CUSTOM_CARE` 노인맞춤돌봄 · `EQUIPMENT` 응급안전안심 장비 → 400 (대상 아님)
+- 등록하면 관제에 바로 뜬다. 그 동에 당번이 없으면 '미배정'이고, 가족이 모두 못 하면 관제가 직접 연락하는 건으로 뜬다. 당번이 가입하면 그 동 가구를 맡는다.
+- AI 안부전화는 등록한 부모님 번호로 간다 (시연 가구 1~5는 `DEMO_PARENT_PHONE`). 자녀 앱에서 정한 안부전화 시간도 저장된다.
+- 번호: 부모님 1001부터, 자녀·당번 10001부터 (시연 가구와 안 겹침)
 
 ## 부모님 앱
 
