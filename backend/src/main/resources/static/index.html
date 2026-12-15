@@ -113,14 +113,15 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
 #mapview{display:none;grid-template-columns:300px minmax(0,1fr);gap:16px;align-items:start}
 #mapview.on{display:grid}
 @media(max-width:1100px){#mapview.on{grid-template-columns:minmax(0,1fr)}}
-#mapbox{height:calc(100vh - 210px);min-height:520px;border-radius:16px;overflow:hidden;background:#dfe6ea}
+#mapbox{height:calc(100vh - 210px);min-height:560px;border-radius:16px;overflow:hidden;background:#1b1f24}
+#mapbox .leaflet-control-attribution{background:rgba(20,24,29,.7);color:#98A2B3}#mapbox .leaflet-control-attribution a{color:#cbd5e1}
 .mside{display:grid;gap:12px}
 .mcard{background:var(--card);border-radius:16px;padding:14px 16px}
 .mcard h3{margin:0 0 8px;font-size:14px}
 .lay{display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:13.5px;cursor:pointer}
 .lay input{margin:0;accent-color:var(--pri)}
 .lay i{width:11px;height:11px;border-radius:50%;flex:none;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
-.lay span{flex:1}.lay em{font-style:normal;color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+.lay span{flex:1}.lay small{color:var(--dim);font-size:11.5px}.lay em{font-style:normal;color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{border:1px solid var(--line);background:#fff;border-radius:20px;padding:4px 10px;font-size:12.5px}
 .chips button.on{background:var(--pri);border-color:var(--pri);color:#fff}
@@ -162,6 +163,7 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
       <div class="mcard"><h3>지금 (5분마다 갱신)</h3><div class="live" id="mlive"><div>응급실 병상 있음<b>-</b></div><div>치매 실종경보 (서울)<b>-</b></div></div><p class="src" id="mlivenote"></p></div>
       <div class="mcard"><h3>동별 색칠</h3><div class="chips" id="mfill"></div><div id="mlegend"></div></div>
       <div class="mcard"><h3>시설 레이어</h3><div id="mlayers"></div></div>
+      <div class="mcard"><h3>건물</h3><div id="mbld"></div></div>
       <div class="mcard"><p class="src" id="msrc"></p></div>
     </div>
     <div id="mapbox"></div>
@@ -394,15 +396,15 @@ const MAP = (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmt = n => n == null ? '-' : Number(n).toLocaleString('ko-KR');
-  // 점 레이어: 파일, 색, 크기, 처음에 켤지
+  // 점 레이어. minZoom 보다 멀리서 보면 숨김 (점이 너무 많아서)
   const LAYERS = [
-    {id: 'er', file: 'er', color: '#B42318', r: 7, on: true, pop: x => `${x.kind}<br>${esc(x.addr)}<br>☎ ${esc(x.tel)}`},
-    {id: 'dementia', file: 'dementia', color: '#7A3EB1', r: 7, on: true, pop: x => `${esc(x.addr)}<br>☎ ${esc(x.tel)}`},
-    {id: 'fire119', file: 'fire119', color: '#E0661B', r: 5, on: false, pop: x => `${esc(x.sub)}<br>${esc(x.addr)}<br>☎ ${esc(x.tel)}`},
-    {id: 'police', file: 'police', color: '#1F5FBF', r: 4.5, on: false, low: true, pop: x => `${esc(x.sub)}<br>${esc(x.addr)}`},
-    {id: 'shelter', file: 'shelter', color: '#0891B2', r: 3.5, on: false, low: true, pop: x => `${esc(x.addr)}<br>평일 ${esc(x.wkdy)} · 주말 ${esc(x.wknd)}${x.cap ? '<br>이용 가능 ' + x.cap + '명' : ''}`},
-    {id: 'ltc', file: 'ltc', color: '#DB2777', r: 3, on: false, low: true, pop: x => `${esc(x.kind)}<br>${esc(x.addr)}`},
-    {id: 'oldman', file: 'oldman_spots', color: '#C2410C', r: 8, on: false, pop: x => `사고 ${x.acc}건 · 사망 ${x.dead} · 중상 ${x.hurt}`},
+    {id: 'er', file: 'er', color: '#F04438', r: 7, on: true, pop: x => `${x.kind}<br>${esc(x.addr)}<br>☎ ${esc(x.tel)}`},
+    {id: 'dementia', file: 'dementia', color: '#B692F6', r: 7, on: true, pop: x => `${esc(x.addr)}<br>☎ ${esc(x.tel)}`},
+    {id: 'fire119', file: 'fire119', color: '#FB6514', r: 5, on: false, pop: x => `${esc(x.sub)}<br>${esc(x.addr)}<br>☎ ${esc(x.tel)}`},
+    {id: 'oldman', file: 'oldman_spots', color: '#FDB022', r: 7, on: false, pop: x => `사고 ${x.acc}건 · 사망 ${x.dead} · 중상 ${x.hurt}`},
+    {id: 'police', file: 'police', color: '#528BFF', r: 4.5, on: false, low: true, minZoom: 12, pop: x => `${esc(x.sub)}<br>${esc(x.addr)}`},
+    {id: 'shelter', file: 'shelter', color: '#22CCEE', r: 3.5, on: false, low: true, minZoom: 13, pop: x => `${esc(x.addr)}<br>평일 ${esc(x.wkdy)} · 주말 ${esc(x.wknd)}${x.cap ? '<br>이용 가능 ' + x.cap + '명' : ''}`},
+    {id: 'ltc', file: 'ltc', color: '#F670C7', r: 3, on: false, low: true, minZoom: 13, pop: x => `${esc(x.kind)}<br>${esc(x.addr)}`},
   ];
   const FILLS = [
     {id: 'none', name: '끄기'},
@@ -410,65 +412,148 @@ const MAP = (() => {
     {id: 'solo65', name: '65세+ 1인가구', unit: '가구'},
     {id: 'iso65', name: '외출·소통 모두 적은 65세+', unit: '명'},
   ];
-  const RAMP = ['#f2f0f7', '#dadaeb', '#bcbddc', '#9e9ac8', '#807dba', '#6a51a3', '#4a1486'];
-  let map, data = {}, groups = {}, dongLayer, fill = 'alone', live = null, ready = false, liveTimer;
+  const FILL_COLOR = '#FB923C';
+  const STEPS = [.03, .08, .13, .19, .26, .33, .42];
+  const GU_CODE = {'종로구':'11110','중구':'11140','용산구':'11170','성동구':'11200','광진구':'11215','동대문구':'11230','중랑구':'11260','성북구':'11290','강북구':'11305','도봉구':'11320','노원구':'11350','은평구':'11380','서대문구':'11410','마포구':'11440','양천구':'11470','강서구':'11500','구로구':'11530','금천구':'11545','영등포구':'11560','동작구':'11590','관악구':'11620','서초구':'11650','강남구':'11680','송파구':'11710','강동구':'11740'};
+  const BLD_ZOOM = 15;
+  let map, data = {}, groups = {}, dongLayer, fill = 'alone', live = null, liveTimer;
+  let bldLayer, bldMode = 'floors', guBox = {}, bld = {}, bldLoading = {};
 
   async function load(f) { const r = await fetch(`/data/${f}.json`); if (!r.ok) throw new Error(f); return r.json(); }
 
+  // ---------- 점 ----------
   function erColor(x) {
     const b = live?.er?.[x.id]?.er;
     if (b == null) return '#98A2B3';
-    return b >= 5 ? '#17643A' : b >= 1 ? '#B7791F' : '#B42318'; // 0 이하(과밀) = 없음
+    return b >= 5 ? '#32D583' : b >= 1 ? '#FDB022' : '#F04438'; // 0 이하(과밀) = 없음
   }
-
   function drawPoints(L) {
     const g = groups[L.id];
     g.clearLayers();
-    const items = data[L.id]?.items || [];
-    for (const x of items) {
-      const color = L.id === 'er' ? erColor(x) : L.color;
-      const m = window.L.circleMarker([x.lat, x.lng], {pane: L.low ? 'low' : 'key', radius: L.r, color: L.id === 'er' ? '#1d2b3a' : '#fff', weight: L.id === 'er' ? 1.6 : 1.2, fillColor: color, fillOpacity: .92});
+    for (const x of data[L.id]?.items || []) {
+      const isEr = L.id === 'er';
+      const m = window.L.circleMarker([x.lat, x.lng], {pane: L.low ? 'low' : 'key', radius: L.r,
+        color: isEr ? '#fff' : 'rgba(0,0,0,.55)', weight: isEr ? 2 : 1, fillColor: isEr ? erColor(x) : L.color, fillOpacity: .95});
       m.bindPopup(() => {
         let extra = '';
-        if (L.id === 'er') {
+        if (isEr) {
           const b = live?.er?.[x.id];
-          extra = b ? `<br><b style="color:${erColor(x)}">응급실 병상 ${fmt(b.er)}</b> · 입원실 ${fmt(b.ward)}<br><small>기준 ${b.updated ? b.updated.slice(8, 10) + ':' + b.updated.slice(10, 12) : '-'}</small>` : '<br><small>실시간 병상 정보 없음</small>';
+          extra = b ? `<br><b>응급실 병상 ${fmt(b.er)}</b> · 입원실 ${fmt(b.ward)}<br><small>기준 ${b.updated ? b.updated.slice(8, 10) + ':' + b.updated.slice(10, 12) : '-'}</small>` : '<br><small>실시간 병상 정보 없음</small>';
         }
         return `<b>${esc(x.name)}</b><br><small>${esc(data[L.id].title)}${x.gu ? ' · ' + esc(x.gu) : ''}</small><br>${L.pop(x)}${extra}`;
       });
       g.addLayer(m);
     }
   }
+  function wanted(L) { return document.querySelector(`input[data-lay="${L.id}"]`)?.checked ?? L.on; }
+  function applyZoom() {
+    const z = map.getZoom();
+    for (const L of LAYERS) {
+      const show = wanted(L) && (!L.minZoom || z >= L.minZoom);
+      show ? groups[L.id].addTo(map) : groups[L.id].remove();
+    }
+    document.querySelectorAll('[data-zoomhint]').forEach(el => el.style.display = z >= +el.dataset.zoomhint ? 'none' : '');
+    $('mbldhint').textContent = z >= BLD_ZOOM ? '' : `건물은 더 확대하면 보임`;
+    dongLayer?.setStyle(dongStyle);
+    loadVisibleBuildings();
+  }
 
+  // ---------- 행정동 ----------
   function breaks(vals) {
     const v = vals.filter(n => n != null).sort((a, b) => a - b);
     if (!v.length) return [];
-    return RAMP.map((_, i) => v[Math.min(v.length - 1, Math.floor(v.length * (i + 1) / RAMP.length))]);
+    return STEPS.map((_, i) => v[Math.min(v.length - 1, Math.floor(v.length * (i + 1) / STEPS.length))]);
   }
-
+  let br = [];
+  function dongStyle(f) {
+    const v = f.properties[fill];
+    const close = map.getZoom() >= BLD_ZOOM;
+    let op = 0;
+    if (fill !== 'none' && v != null) { const i = br.findIndex(b => v <= b); op = STEPS[i < 0 ? STEPS.length - 1 : i]; }
+    return {color: FILL_COLOR, weight: close ? 1.6 : .6, opacity: close ? .8 : .45, fillColor: FILL_COLOR, fillOpacity: close ? op * .45 : op};
+  }
   function drawFill() {
-    if (dongLayer) dongLayer.remove();
     const feats = data.dong?.features || [];
     const F = FILLS.find(f => f.id === fill);
-    const br = fill === 'none' ? [] : breaks(feats.map(f => f.properties[fill]));
-    const colorOf = v => { if (v == null) return '#e4e7ec'; const i = br.findIndex(b => v <= b); return RAMP[i < 0 ? RAMP.length - 1 : i]; };
-    dongLayer = window.L.geoJSON(data.dong, {
-      style: f => ({color: '#8a94a6', weight: .6, fillColor: fill === 'none' ? '#000' : colorOf(f.properties[fill]), fillOpacity: fill === 'none' ? 0 : .62}),
-      onEachFeature: (f, l) => {
+    br = fill === 'none' ? [] : breaks(feats.map(f => f.properties[fill]));
+    if (!dongLayer) {
+      dongLayer = window.L.geoJSON(data.dong, {pane: 'dong', style: dongStyle, onEachFeature: (f, l) => {
         const p = f.properties;
         l.bindTooltip(`<b>${esc(p.gu)} ${esc(p.dong)}</b><br>독거노인 ${fmt(p.alone)}명 · 65세+ 1인가구 ${fmt(p.solo65)}<br>외출·소통 모두 적은 65세+ ${fmt(p.iso65)}명`, {sticky: true});
-      }
-    }).addTo(map);
-    dongLayer.bringToBack();
+      }}).addTo(map);
+      // 구 범위 (건물 파일 고르는 데 씀)
+      dongLayer.eachLayer(l => { const g = l.feature.properties.gu; guBox[g] = guBox[g] ? guBox[g].extend(l.getBounds()) : window.L.latLngBounds(l.getBounds().getSouthWest(), l.getBounds().getNorthEast()); });
+    } else dongLayer.setStyle(dongStyle);
     $('mfill').innerHTML = FILLS.map(f => `<button data-fill="${f.id}" class="${f.id === fill ? 'on' : ''}">${f.name}</button>`).join('');
+    const vals = feats.map(f => f.properties[fill]).filter(n => n != null);
     $('mlegend').innerHTML = fill === 'none' || !br.length ? '' :
-      `<div class="ramp">${RAMP.map(c => `<i style="background:${c}"></i>`).join('')}</div><div class="rampl"><span>${fmt(Math.min(...feats.map(f => f.properties[fill]).filter(n => n != null)))}</span><span>행정동별 ${F.name} (${F.unit})</span><span>${fmt(br[br.length - 1])}</span></div>`;
+      `<div class="ramp">${STEPS.map(o => `<i style="background:${FILL_COLOR};opacity:${Math.min(1, o * 2.2)}"></i>`).join('')}</div><div class="rampl"><span>${fmt(Math.min(...vals))}</span><span>행정동별 ${F.name} (${F.unit})</span><span>${fmt(br[br.length - 1])}</span></div>`;
   }
 
+  // ---------- 건물 (구별 파일, 확대했을 때만) ----------
+  function bldColor(fl, yr) {
+    if (bldMode === 'old') return yr && yr <= 1996 ? '#FEF0C7' : yr ? '#475467' : '#344054';
+    return fl >= 10 ? '#38BDF8' : fl >= 4 ? '#64748B' : '#3B4A5E';
+  }
+  async function loadGu(code) {
+    if (bld[code] || bldLoading[code]) return;
+    bldLoading[code] = true;
+    try {
+      const r = await fetch(`/data/buildings/${code}.json.gz`);
+      if (!r.ok) throw new Error(r.status);
+      const buf = new Uint8Array(await r.arrayBuffer());
+      let text;
+      if (buf[0] === 0x1f && buf[1] === 0x8b) text = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+      else text = new TextDecoder().decode(buf);
+      const j = JSON.parse(text);
+      bld[code] = j.b.map(row => {
+        const pts = []; let x = row[2], y = row[3];
+        pts.push([y / 1e5, x / 1e5]);
+        let s = y, w = x, n = y, e = x;
+        for (let i = 4; i < row.length; i += 2) { x += row[i]; y += row[i + 1]; pts.push([y / 1e5, x / 1e5]); if (y < s) s = y; if (y > n) n = y; if (x < w) w = x; if (x > e) e = x; }
+        return {fl: row[0], yr: row[1], pts, bb: [s / 1e5, w / 1e5, n / 1e5, e / 1e5]};
+      });
+      bldLayer.redraw();
+    } catch (e) { bld[code] = []; }
+    finally { delete bldLoading[code]; }
+  }
+  function loadVisibleBuildings() {
+    if (!map || map.getZoom() < BLD_ZOOM || !document.querySelector('input[data-lay="bld"]')?.checked) return;
+    const v = map.getBounds();
+    for (const [gu, b] of Object.entries(guBox)) if (b.intersects(v) && GU_CODE[gu]) loadGu(GU_CODE[gu]);
+  }
+  const BldLayer = window.L.GridLayer.extend({
+    createTile(coords) {
+      const c = document.createElement('canvas');
+      const size = this.getTileSize();
+      c.width = size.x; c.height = size.y;
+      if (coords.z < BLD_ZOOM) return c;
+      const ctx = c.getContext('2d');
+      const nw = coords.scaleBy(size);
+      const tl = map.unproject(nw, coords.z), br2 = map.unproject(nw.add(size), coords.z);
+      const S = br2.lat, N = tl.lat, W = tl.lng, E = br2.lng;
+      ctx.lineWidth = .6;
+      for (const list of Object.values(bld)) for (const b of list) {
+        if (b.bb[2] < S || b.bb[0] > N || b.bb[3] < W || b.bb[1] > E) continue;
+        ctx.beginPath();
+        b.pts.forEach((p, i) => { const q = map.project(p, coords.z).subtract(nw); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
+        ctx.closePath();
+        const col = bldColor(b.fl, b.yr);
+        ctx.fillStyle = col; ctx.globalAlpha = .78; ctx.fill();
+        ctx.strokeStyle = col; ctx.globalAlpha = 1; ctx.stroke();
+      }
+      return c;
+    }
+  });
+
+  // ---------- 옆 패널 ----------
   function drawSide() {
-    $('mlayers').innerHTML = LAYERS.map(L => `<label class="lay"><input type="checkbox" data-lay="${L.id}" ${map.hasLayer(groups[L.id]) ? 'checked' : ''}><i style="background:${L.color}"></i><span>${esc(data[L.id]?.title || L.id)}</span><em>${fmt(data[L.id]?.items.length)}</em></label>`).join('') +
-      `<p class="src" style="margin-top:6px">응급실(검은 테두리) 색: <b style="color:#17643A">●</b> 병상 5개 이상 <b style="color:#B7791F">●</b> 1~4개 <b style="color:#B42318">●</b> 없음 <b style="color:#98A2B3">●</b> 정보 없음</p>`;
-    $('msrc').innerHTML = '출처: ' + [...LAYERS.map(L => data[L.id]?.source), data.dong?.source].filter(Boolean).map(esc).join(' · ');
+    $('mlayers').innerHTML = LAYERS.map(L => `<label class="lay"><input type="checkbox" data-lay="${L.id}" ${L.on ? 'checked' : ''}><i style="background:${L.color}"></i><span>${esc(data[L.id]?.title || L.id)}${L.minZoom ? `<small data-zoomhint="${L.minZoom}"> · 확대하면 보임</small>` : ''}</span><em>${fmt(data[L.id]?.items.length)}</em></label>`).join('') +
+      `<p class="src" style="margin-top:6px">응급실 색: <b style="color:#32D583">●</b> 병상 5개 이상 <b style="color:#FDB022">●</b> 1~4개 <b style="color:#F04438">●</b> 없음 <b style="color:#98A2B3">●</b> 정보 없음</p>`;
+    $('mbld').innerHTML = `<label class="lay"><input type="checkbox" data-lay="bld" checked><i style="background:#38BDF8;border-radius:3px"></i><span>건물 64만 동</span><em id="mbldhint"></em></label>
+      <div class="chips" style="margin-top:6px"><button data-bmode="floors" class="${bldMode === 'floors' ? 'on' : ''}">층수</button><button data-bmode="old" class="${bldMode === 'old' ? 'on' : ''}">노후 (1996년 이전 사용승인)</button></div>
+      <p class="src" style="margin-top:6px">${bldMode === 'floors' ? '<b style="color:#38BDF8">■</b> 10층 이상 <b style="color:#64748B">■</b> 4~9층 <b style="color:#3B4A5E">■</b> 3층 이하' : '<b style="color:#E9D7A6">■</b> 30년 넘은 건물 <b style="color:#475467">■</b> 그 외'}</p>`;
+    $('msrc').innerHTML = '출처: ' + [...LAYERS.map(L => data[L.id]?.source), data.dong?.source, '국가공간정보포털 GIS건물통합정보(서울)'].filter(Boolean).map(esc).join(' · ');
   }
 
   function drawLive() {
@@ -482,7 +567,6 @@ const MAP = (() => {
     $('mlivenote').textContent = (live.missing ? `경찰청 실종경보 전국 ${live.missing.total}건 중 치매질환자 ${live.missing.dementia}건, 그중 서울 발생. 이름·사진·장소는 표시 안 함. ` : '') +
       (t ? t + ' 기준. ' : '') + (live.errors?.length ? '일부 못 받음: ' + live.errors.join(', ') : '');
   }
-
   async function fetchLive() {
     try { live = await (await fetch('/api/map/live')).json(); } catch (e) { live = {errors: ['서버 연결 실패']}; }
     drawLive();
@@ -490,36 +574,45 @@ const MAP = (() => {
   }
 
   async function init() {
-    map = window.L.map('mapbox', {preferCanvas: true, zoomControl: true}).setView([37.5636, 126.99], 11);
+    map = window.L.map('mapbox', {preferCanvas: true, zoomControl: true, maxZoom: 18}).setView([37.5636, 126.99], 11);
+    map.createPane('dong').style.zIndex = 380;
+    map.createPane('bld').style.zIndex = 390;
     map.createPane('low').style.zIndex = 420;
     map.createPane('key').style.zIndex = 450;
-    window.L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
+    map.createPane('labels').style.zIndex = 460;
+    map.getPane('labels').style.pointerEvents = 'none';
+    const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+    window.L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16, maxZoom: 18, attribution: 'Esri, HERE, Garmin, © OpenStreetMap'}).addTo(map);
+    window.L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16, maxZoom: 18, pane: 'labels', opacity: .8}).addTo(map);
     const files = [...LAYERS.map(L => [L.id, L.file]), ['dong', 'dong']];
     const got = await Promise.allSettled(files.map(([, f]) => load(f)));
     got.forEach((g, i) => { if (g.status === 'fulfilled') data[files[i][0]] = g.value; });
-    for (const L of LAYERS) { groups[L.id] = window.L.layerGroup(); if (data[L.id]) { drawPoints(L); if (L.on) groups[L.id].addTo(map); } }
+    for (const L of LAYERS) { groups[L.id] = window.L.layerGroup(); if (data[L.id]) drawPoints(L); }
     drawFill();
     drawSide();
-    ready = true;
+    bldLayer = new BldLayer({pane: 'bld', minZoom: BLD_ZOOM, maxZoom: 18}).addTo(map);
+    map.on('zoomend moveend', applyZoom);
+    applyZoom();
     fetchLive();
     liveTimer = setInterval(fetchLive, 5 * 60 * 1000);
   }
 
   document.addEventListener('change', e => {
     const id = e.target.dataset?.lay;
-    if (!id) return;
-    e.target.checked ? groups[id].addTo(map) : groups[id].remove();
+    if (!id || !map) return;
+    if (id === 'bld') { e.target.checked ? bldLayer.addTo(map) : bldLayer.remove(); loadVisibleBuildings(); return; }
+    applyZoom();
   });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-fill]');
-    if (!b) return;
-    fill = b.dataset.fill; drawFill();
+    if (b) { fill = b.dataset.fill; drawFill(); return; }
+    const m = e.target.closest('[data-bmode]');
+    if (m) { bldMode = m.dataset.bmode; drawSide(); applyZoom(); bldLayer.redraw(); }
   });
 
   return {
     show() {
-      if (!map) init().catch(err => { $('mapbox').innerHTML = '<p style="padding:20px">지도를 불러오지 못함: ' + esc(err.message) + '</p>'; });
+      if (!map) init().catch(err => { $('mapbox').innerHTML = '<p style="padding:20px;color:#fff">지도를 불러오지 못함: ' + esc(err.message) + '</p>'; });
       else setTimeout(() => map.invalidateSize(), 0);
     }
   };
