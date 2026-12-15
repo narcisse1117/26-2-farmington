@@ -1,0 +1,23 @@
+# data-tools
+
+공공데이터 확인과 관제 지도 레이어 만들기. 키는 레포 루트 `.env`를 읽는다 (값을 화면에 찍지 않음).
+
+원본 파일은 GitHub에 올리지 않는다. 팀 구글 드라이브의 `다운로드 파일` 폴더를 받아서
+`C:\Dev\Farming\다운로드 파일` (레포 옆)에 두거나, 다른 곳이면 `RAW_DIR` 환경변수로 경로를 알려 준다.
+
+```
+conda activate farming
+pip install requests python-dotenv pandas openpyxl
+cd C:\Dev\Farming\meonjeobom\data-tools
+python check_new_apis.py      # 공공 API 키가 다 되는지
+python build_layers.py        # 지도 레이어 다시 만들기 → backend/src/main/resources/static/data/
+```
+
+| 파일 | 하는 일 |
+| --- | --- |
+| build_layers.py | 원본 + 공공 API → 서울 레이어 JSON 8개. 주소→좌표는 카카오, `.cache/`에 모아 둠 |
+| check_new_apis.py | 심평원, DUR, 응급실, 중앙부처복지, 생명보험, 실종검색, 한파쉼터 |
+| check_data.py | 응급실·기상·보행노인 API, 카카오, 다운로드 파일, 확인용 지도 (out/) |
+| check_extra.py | 서울 생활인구, 화재 |
+| check_seoul_welfare.py | 서울 복지서비스 상세 |
+| check_safe182.py | 안전Dream 실종경보 (건수와 항목 이름만 출력) |

@@ -23,3 +23,6 @@ google-services.json
 
 # 비밀 파일 (Firebase 서버 키 등)
 secrets/
+
+# data-tools: 주소→좌표 캐시
+data-tools/.cache/
