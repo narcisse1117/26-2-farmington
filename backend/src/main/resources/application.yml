@@ -2,4 +2,20 @@ spring:
   application.name: meonjeobom
   profiles.default: h2          # 처음엔 설치 없이 H2로 실행. Postgres는 --spring.profiles.active=postgres
   jpa.open-in-view: false
+  # 저장소 루트의 .env 를 읽는다 (backend 폴더에서 실행할 때 ../.env)
+  config.import: "optional:file:../.env[.properties],optional:file:.env[.properties]"
 server.port: 8080
+
+# AI 안부전화 (한국AI통신). 값은 .env 에만 둔다.
+kat:
+  api-key: ${KAT_API_KEY:}
+  account-id: ${KAT_ACCOUNT_ID:}
+  agent-id: ${KAT_AGENT_ID:}
+  from-number: ${KAT_FROM_NUMBER:}
+demo:
+  parent-phone: ${DEMO_PARENT_PHONE:}
+
+# 통화 요약 (Google Gemini). 키가 없으면 한국AI통신 기본 요약을 쓴다.
+gemini:
+  api-key: ${GEMINI_API_KEY:}
+  model: ${GEMINI_MODEL:gemini-2.5-flash}

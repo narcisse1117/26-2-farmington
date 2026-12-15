@@ -19,3 +19,6 @@ android/.cxx/
 *.apk
 *.keystore
 google-services.json
+
+# 비밀 파일 (Firebase 서버 키 등)
+secrets/

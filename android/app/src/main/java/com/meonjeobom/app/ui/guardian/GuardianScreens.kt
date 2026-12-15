@@ -106,7 +106,7 @@ fun GuardianShell(onBack: () -> Unit, onNoAnswer: () -> Unit, onLogout: () -> Un
                 ParentStatusCard()
                 SecondaryButton("무응답 확인 화면 보기 (임시)", onNoAnswer)
             }
-            1 -> PlaceholderBody("통화 기록", listOf("통화별 요약 카드", "이상 신호와 이미 한 조치", "지난 통화 목록"), m)
+            1 -> CallHistoryTab(m)
             2 -> PlaceholderBody("지원", listOf("받을 수 있는 지원 목록", "진행 단계: 신청 → 선정조사 → 계획 → 시군구 결정 → 제공"), m)
             else -> PlaceholderBody(
                 "설정",
