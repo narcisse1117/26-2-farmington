@@ -28,4 +28,4 @@ steps:
   - id: prevent
     agent: PREVENT
     needs: [mediate]
-    tools: [accidentSpots, nextEntrance]       # 배회 → 실종 입구
+    tools: [accidentSpots, coldShelter, nextEntrance]       # 배회 → 실종 입구

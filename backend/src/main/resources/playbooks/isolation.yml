@@ -23,4 +23,4 @@ steps:
   - id: prevent
     agent: PREVENT
     needs: [mediate]
-    tools: [nextEntrance]
+    tools: [coldShelter, nextEntrance]

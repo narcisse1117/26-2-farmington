@@ -58,6 +58,8 @@ public class ToolBox {
         tools.put("accidentSpots", this::accidentSpots);
         tools.put("nextEntrance", this::nextEntrance);
         tools.put("missingPrevent", this::missingPrevent);
+        tools.put("nearestFire", this::nearestFire);
+        tools.put("coldShelter", this::coldShelter);
     }
 
     public Map<String, Tool> all() { return Collections.unmodifiableMap(tools); }
@@ -161,6 +163,7 @@ public class ToolBox {
             state[i] = resolvedBy != null ? (s < step ? "DONE" : s == step ? "DONE" : "SKIPPED") : s < step ? "DONE" : s == step ? "NOW" : "NEXT";
         }
         String done = resolvedBy == null ? null : resolvedBy + " 연락이 닿았어요";
+        Place fire = geo.nearest("fire119", inc.senior.lat(), inc.senior.lng(), 1).stream().findFirst().orElse(null);
         return List.of(
                 new FirstItem("1단계 · 자녀 " + inc.family.size() + "명에게 동시에 알림",
                         step == 1 && done != null ? done : "먼저 연락해 본 사람이 '연락됐어요'를 눌러요", null, null, null, src, state[0]),
@@ -168,7 +171,9 @@ public class ToolBox {
                         step == 2 && done != null ? done : (office == null ? "" : office.km() + "km · ") + "자녀가 모두 연락이 안 되면 (시연: 실제 요청은 안 나가요)",
                         office == null ? null : office.lat(), office == null ? null : office.lng(), null,
                         office == null ? src : Source.of(geo.sourceOf("shelter")), state[1]),
-                new FirstItem("3단계 · 119 신고", step == 3 && done != null ? done : "주민센터도 확인이 안 되면 바로 신고해요", null, null, "119", src, state[2]));
+                new FirstItem("3단계 · 119 신고", step == 3 && done != null ? done
+                        : "주민센터도 확인이 안 되면 바로 신고해요" + (fire == null ? "" : " · 가까운 " + fire.name() + " " + fire.km() + "km"),
+                        null, null, "119", src, state[2]));
     }
 
     // =====================================================================
@@ -440,6 +445,28 @@ public class ToolBox {
             case ISOLATION -> "연락이 다시 끊기면 연락 사다리가 다시 돌아요 · 노인맞춤돌봄 신청으로 정기 안부를 늘려요";
         };
         return new Result("다시 일어나지 않게 할 일을 정리했어요", List.of(new Finding(text, Source.of("다음 입구 규칙"))));
+    }
+
+    /** 가장 가까운 119안전센터 (구급차가 어디서 오는지) */
+    Result nearestFire(Incident inc) {
+        Place p = geo.nearest("fire119", inc.senior.lat(), inc.senior.lng(), 1).stream().findFirst().orElse(null);
+        if (p == null) return Result.none();
+        inc.memo("nearFire", p.name());
+        return new Result(null, List.of(new Finding("가장 가까운 119안전센터 · " + p.name() + " " + p.km() + "km" + (p.tel() == null ? "" : " · " + p.tel()),
+                Source.of(geo.sourceOf("fire119")))));
+    }
+
+    /** 겨울(12~2월)에만: 집에서 가까운 한파쉼터 2곳과 운영 시간 */
+    Result coldShelter(Incident inc) {
+        int m = LocalDate.now().getMonthValue();
+        if (m > 2 && m < 12) return Result.none();
+        List<Finding> f = new ArrayList<>();
+        for (Place p : geo.nearest("shelter", inc.senior.lat(), inc.senior.lng(), 2)) {
+            String wk = p.raw().path("wkdy").asText("");
+            String hours = wk.matches("\\d{4}-\\d{4}") ? " · 평일 " + wk.substring(0, 2) + ":" + wk.substring(2, 4) + "~" + wk.substring(5, 7) + ":" + wk.substring(7) : "";
+            f.add(new Finding("한파쉼터 · " + p.name() + " " + p.km() + "km" + hours, Source.of(geo.sourceOf("shelter"))));
+        }
+        return new Result(null, f);
     }
 
     /**

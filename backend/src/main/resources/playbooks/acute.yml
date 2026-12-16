@@ -6,7 +6,7 @@ first: 지금 받을 수 있는 응급실
 steps:
   - id: first
     agent: CARE
-    tools: [nearestEr]
+    tools: [nearestEr, nearestFire]
     blocking: true
   # 급성통증은 행정이 비용보다 먼저: 산정특례(급여 본인부담 5%)를 찾아야 비용을 제대로 계산한다
   - id: admin

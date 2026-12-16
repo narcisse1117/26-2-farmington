@@ -18,7 +18,7 @@ first: 구급대가 갈 병원을 골라 주세요
 steps:
   - id: first
     agent: CARE
-    tools: [nearestEr]
+    tools: [nearestEr, nearestFire]
     blocking: true
   - id: cost
     agent: COST
