@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -134,6 +135,8 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
                 }
             }
         }
+
+        inc.orchestrator?.let { OrchestratorCard(it) }
 
         // 에이전트 레인
         SectionLabel(if (inc.running) "에이전트 · 동시에 진행 중" else "에이전트 · 이번 사고에 맞춰 움직였어요")
@@ -626,5 +629,45 @@ fun TimelineScreen(onBack: () -> Unit) {
             H("타임라인")
             TimelineRows(i)
         }
+    }
+}
+
+
+/** 종합 에이전트 카드: 시작 이유, 단계 흐름(의존 깊이별), 넘겨주는 것, 다시 짠 기록 */
+@Composable
+private fun OrchestratorCard(o: com.meonjeobom.app.data.Orchestrator) {
+    val byId = o.steps.associateBy { it.id }
+    val depth = HashMap<String, Int>()
+    fun d(s: com.meonjeobom.app.data.OrchStep): Int = depth.getOrPut(s.id) { if (s.needs.isEmpty()) 0 else 1 + s.needs.maxOf { n -> byId[n]?.let { d(it) } ?: 0 } }
+    o.steps.forEach { d(it) }
+    Card(color = C.BlueBg2, border = C.BlueLine) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("종합 에이전트", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(C.Blue).padding(horizontal = 8.dp, vertical = 3.dp))
+            Gap(8.dp)
+            Text(o.headline, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f), lineHeight = 20.sp)
+        }
+        P("시작 · " + o.trigger, 13)
+        o.steps.map { it.`when` }.distinct().forEach { w ->
+            val ss = o.steps.filter { it.`when` == w }
+            Text(ss.first().whenLabel, fontSize = 12.sp, color = C.Gray, modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                ss.map { depth[it.id] ?: 0 }.distinct().sorted().forEachIndexed { k, lv ->
+                    if (k > 0) Text("→", fontSize = 14.sp, color = C.Gray, modifier = Modifier.padding(horizontal = 4.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ss.filter { (depth[it.id] ?: 0) == lv }.forEach { s ->
+                            val (bg, fg) = when (s.state) {
+                                "DONE" -> C.GreenBg to C.GreenInk; "RUNNING" -> C.OrangeBg to C.OrangeInk
+                                "FAILED" -> C.RedBg to C.RedInk; else -> C.ChipBg to C.Gray
+                            }
+                            Text(s.agentLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = fg,
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(bg).padding(horizontal = 8.dp, vertical = 4.dp))
+                        }
+                    }
+                }
+            }
+        }
+        o.handoffs.take(5).forEach { h -> P("${h.fromLabel} → ${h.toLabel} · ${h.what}", 12, C.Sub) }
+        o.events.lastOrNull()?.let { P("최근 · $it", 12, C.Gray) }
     }
 }

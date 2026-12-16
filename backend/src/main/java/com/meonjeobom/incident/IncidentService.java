@@ -82,13 +82,15 @@ public class IncidentService {
 
     /** 자녀 '사고 났어요'. type 이 없으면 메모에서 사고 종류를 읽는다 (입구 버튼이 있으면 버튼이 우선) */
     public IncidentView open(long seniorId, long guardianId, IncidentType type, String note, String hospital) {
-        return view(openInternal(seniorId, guardianId, type != null ? type : classifier.classify(note), note, hospital));
+        if (type != null) return view(openInternal(seniorId, guardianId, type, note, hospital, "자녀가 '" + type.label + "' 입구를 골랐어요"));
+        var r = classifier.explain(note);
+        return view(openInternal(seniorId, guardianId, r.type(), note, hospital, "자녀가 남긴 메모를 " + r.how() + " 읽고 " + r.type().label + "(으)로 분류했어요"));
     }
 
     /** 부모님 '도와주세요' → ACUTE 로 열린다 (이미 열려 있으면 그대로). 자녀가 종류를 바꿀 수 있다 */
     public void openFromSos(long seniorId) {
         if (openOf(seniorId).isPresent()) return;
-        try { openInternal(seniorId, 0, IncidentType.ACUTE, "부모님이 '도와주세요'를 누르셨어요", null); }
+        try { openInternal(seniorId, 0, IncidentType.ACUTE, "부모님이 '도와주세요'를 누르셨어요", null, "부모님 '도와주세요' → 급성통증으로 먼저 시작 (가족이 종류를 바꿀 수 있어요)"); }
         catch (RuntimeException e) { /* 등록 안 된 가구 등: SOS 자체는 계속 */ }
     }
 
@@ -96,11 +98,11 @@ public class IncidentService {
     @org.springframework.context.event.EventListener
     public void onNoAnswer(com.meonjeobom.care.CareService.NoAnswerEvent e) {
         if (openOf(e.seniorId()).isPresent()) return;
-        try { openInternal(e.seniorId(), 0, IncidentType.ISOLATION, "AI 안부전화를 받지 않으세요", null); }
+        try { openInternal(e.seniorId(), 0, IncidentType.ISOLATION, "AI 안부전화를 받지 않으세요", null, "AI 안부전화 무응답 → 예방 신호로 심리고립 대응을 열었어요"); }
         catch (RuntimeException ex) { /* 등록 안 된 가구: 확인 건(v1)만 열린다 */ }
     }
 
-    private synchronized Incident openInternal(long seniorId, long guardianId, IncidentType type, String note, String hospital) {
+    private synchronized Incident openInternal(long seniorId, long guardianId, IncidentType type, String note, String hospital, String trigger) {
         Optional<Incident> open = openOf(seniorId);
         if (open.isPresent()) throw new IncidentException("진행 중인 사고가 있습니다", open.get().id);
         List<Guardian> family = profiles.family(seniorId);
@@ -109,12 +111,16 @@ public class IncidentService {
                 note == null ? "" : note, blankToNull(hospital), profiles.consent(seniorId), profiles.healthOrEmpty(seniorId), profiles.policiesOrEmpty(seniorId));
         incidents.put(inc.id, inc);
         inc.say(guardianId == 0 ? inc.openedBy : inc.nameOf(guardianId), type.label + " 사고 대응을 열었어요");
+        Orchestrator.trigger(inc, trigger);
         start(inc, Playbook.OPEN);
         return inc;
     }
 
     private void start(Incident inc, String event) {
         Playbook pb = Playbook.load(inc.type());
+        var steps = pb.stepsOn(event);
+        if (!steps.isEmpty()) Orchestrator.event(inc, Orchestrator.whenLabel(event) + " → " + pb.label() + " " + steps.size() + "단계 계획 · "
+                + String.join("·", steps.stream().map(s -> s.agent().label).distinct().toList()));
         inc.memo("firstTitle", pb.first());
         if (event.equals(Playbook.OPEN)) inc.stage(Stage.FIRST);
         CompletableFuture<Void> prev = running.getOrDefault(inc.id, CompletableFuture.completedFuture(null));
@@ -222,7 +228,7 @@ public class IncidentService {
     public List<IncidentView> allForOps() {
         return all().stream().map(v -> new IncidentView(v.incidentId(), v.seniorId(), v.seniorName(), v.type(), v.typeLabel(), v.admitted(), v.stage(),
                 v.running(), v.openedAt(), v.openedBy(), null, v.hospital(), v.dischargeDate(), v.first(), opsLanes(v.agents()), null, v.roles(), List.of(),
-                v.deadlines(), null, v.family(), v.timeline().stream().map(IncidentService::opsLine).toList())).toList();
+                v.deadlines(), null, v.family(), v.timeline().stream().map(IncidentService::opsLine).toList(), v.orchestrator())).toList();
     }
     public Map<String, Object> agentsForOps(long incidentId) {
         Incident i = inc(incidentId);
@@ -282,6 +288,8 @@ public class IncidentService {
         Incident inc = new Incident(old.id, type, old.senior, old.family, old.openedById, blankToNull(note) != null ? note : old.note,
                 blankToNull(hospital) != null ? hospital : old.hospital(), old.consent, old.health, old.policies);
         incidents.put(inc.id, inc);
+        Orchestrator.carry(old, inc);
+        Orchestrator.event(inc, "가족이 종류를 " + old.type().label + " → " + type.label + "(으)로 바꿈 · 앞 단계를 멈추고 새 순서로");
         inc.say(inc.nameOf(guardianId), "사고 종류를 " + type.label + "(으)로 바꿨어요");
         start(inc, Playbook.OPEN);
         return view(inc);
@@ -365,6 +373,7 @@ public class IncidentService {
             syncDeadlineOwners(inc);
             inc.say(g.name(), "'" + r.title() + "' 못 해요" + (reason == null || reason.isBlank() ? "" : " (" + reason + ")"));
             inc.say(AgentKind.MEDIATOR.name(), "다시 제안: " + note);
+            Orchestrator.event(inc, "역할 거절 → 중재 에이전트가 형제 사정을 보고 다시 나눔");
             if (next != null && mediatorAI.enabled()) askMediator(inc, roleId, g, List.copyOf(declined), reason, swapped);
         }
         changed(inc);

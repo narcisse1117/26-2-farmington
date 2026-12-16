@@ -13,15 +13,20 @@ public class TypeClassifier {
 
     public TypeClassifier(Explainer llm) { this.llm = llm; }
 
-    public IncidentType classify(String note) {
+    /** how: 어떻게 정했는지 (종합 에이전트 화면에 보인다) */
+    public record Result(IncidentType type, String how) {}
+
+    public IncidentType classify(String note) { return explain(note).type(); }
+
+    public Result explain(String note) {
         IncidentType byRule = byKeyword(note);
-        if (byRule != null) return byRule;
+        if (byRule != null) return new Result(byRule, "낱말 규칙으로");
         if (note != null && !note.isBlank()) {
             String answer = llm.ask("다음 메모는 어르신에게 생긴 일이다. FRACTURE(넘어짐·골절·다침), ACUTE(갑자기 많이 아픔), MISSING(어디 계신지 모름), "
                     + "COGNITIVE(기억·행동 이상), ISOLATION(오래 연락 안 됨) 중 하나만 영어 단어로 답하라.\n메모: " + note);
-            if (answer != null) for (IncidentType t : IncidentType.values()) if (answer.toUpperCase().contains(t.name())) return t;
+            if (answer != null) for (IncidentType t : IncidentType.values()) if (answer.toUpperCase().contains(t.name())) return new Result(t, "AI(Gemini)가");
         }
-        return IncidentType.ACUTE;
+        return new Result(IncidentType.ACUTE, "판단할 낱말이 없어 기본값으로");
     }
 
     static IncidentType byKeyword(String note) {

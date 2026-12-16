@@ -287,6 +287,15 @@
 | --- | --- | --- | --- |
 | 퇴원 통보 받았어요 | POST | /api/guardian/incidents/{incidentId}/discharge | `{"guardianId":101,"date":"2026-12-22"}` |
 
+### 5-0. 종합 에이전트 (`orchestrator`, 사고 화면·관제에 같이 옴)
+
+`{label:"종합", headline, trigger, playbook, steps:[{id, agent, agentLabel, when, whenLabel, needs:[stepId], state}], handoffs:[{from, fromLabel, to, toLabel, what}], events:["20:57 퇴원 통보가 오면 → 급성통증 4단계 계획 · …"]}`
+
+- `trigger`: 사고 종류를 무엇으로 정했는지 (부모님 '도와주세요' · 안부전화 무응답 · 자녀가 고른 입구 · 메모를 낱말 규칙/AI로 분류)
+- `steps`: 플레이북의 단계와 지금 상태 (`WAITING`·`RUNNING`·`DONE`·`SKIPPED`·`FAILED`). `needs`가 있는 단계는 그 단계 결과를 받아 움직인다
+- `handoffs`: 누구 결과가 누구 입력이 되는지 (예: 행정 → 비용 · 지원 제도·산정특례)
+- `events`: 다시 짠 기록 (퇴원 통보, 찾았어요, 종류 바꿈, 역할 거절 → 중재 다시)
+
 ### 5-1. 신청서 초안 (행정 에이전트)
 
 | 화면 | 메서드 | 경로 | 본문 → 응답 |

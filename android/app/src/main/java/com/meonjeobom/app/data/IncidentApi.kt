@@ -60,9 +60,15 @@ data class Incident(
     val dischargeDate: String?, val first: First?, val agents: List<AgentLane>, val medCard: String?,
     val roles: List<RoleCard>, val decisions: List<DecisionCard>, val deadlines: List<Deadline>,
     val money: Money?, val family: List<FamilyMember>, val timeline: List<TimelineItem>,
+    val orchestrator: Orchestrator? = null,
 ) {
     fun lane(agent: String): AgentLane? = agents.firstOrNull { it.agent == agent }
 }
+
+/** 종합 에이전트: 왜 이 순서인지, 누가 누구 결과를 받아 움직이는지, 다시 짠 기록 */
+data class OrchStep(val id: String, val agent: String, val agentLabel: String, val `when`: String, val whenLabel: String, val needs: List<String>, val state: String)
+data class OrchHandoff(val from: String, val fromLabel: String, val to: String, val toLabel: String, val what: String)
+data class Orchestrator(val label: String, val headline: String, val trigger: String, val playbook: String, val steps: List<OrchStep>, val handoffs: List<OrchHandoff>, val events: List<String>)
 
 data class Consent(val basic: Boolean, val health: Boolean, val insurance: Boolean, val callSummary: Boolean, val notice: String?)
 /** 지병·알레르기 찾기 결과. 지병은 code에 KCD-8 코드 */

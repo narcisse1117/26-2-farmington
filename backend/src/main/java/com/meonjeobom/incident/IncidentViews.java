@@ -20,7 +20,7 @@ public final class IncidentViews {
                                String stage, boolean running, LocalDateTime openedAt, String openedBy, String note, String hospital,
                                LocalDate dischargeDate, First first, List<AgentLane> agents, String medCard,
                                List<RoleCard> roles, List<DecisionCard> decisions, List<Deadline> deadlines,
-                               Money money, List<Guardian> family, List<TimelineItem> timeline) {}
+                               Money money, List<Guardian> family, List<TimelineItem> timeline, Orchestrator.View orchestrator) {}
 
     public record Who(String name, String doing) {}
     public record InsuranceLine(String text, List<String> docs) {}
@@ -34,7 +34,8 @@ public final class IncidentViews {
         Money money = facts == null ? null : new Money(facts, inc.contributions(), inc.split(), MONEY_NOTE);
         return new IncidentView(inc.id, inc.senior.id(), inc.senior.name(), inc.type().name(), inc.type().label, inc.admitted(),
                 inc.stage().name(), running, inc.openedAt, inc.openedBy, inc.note, inc.hospital(), inc.dischargeDate(), inc.first(),
-                inc.lanes(), inc.memoText("medCard"), inc.roles(), inc.decisions(), inc.deadlines(), money, inc.family, inc.timeline());
+                inc.lanes(), inc.memoText("medCard"), inc.roles(), inc.decisions(), inc.deadlines(), money, inc.family, inc.timeline(),
+                Orchestrator.view(inc, running));
     }
 
     public static SeniorIncidentView senior(Incident inc) {

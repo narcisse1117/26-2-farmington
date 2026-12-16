@@ -41,6 +41,18 @@ main{padding:20px 24px 48px;display:grid;gap:16px;align-content:start}
 .clock{margin-left:auto;text-align:right;color:var(--dim);font-size:12.5px}
 .clock b{display:block;font-size:24px;color:var(--ink);font-variant-numeric:tabular-nums}
 .panel{background:var(--card);border-radius:16px;padding:18px 20px}
+.orch{border:1.5px solid var(--pri);border-radius:14px;padding:12px 14px;margin:12px 0 0;background:#f3faf8}
+.orch .oh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.orch .oh b{font-size:15px}.orch .oh .tag{background:var(--pri);color:#fff;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700}
+.orch .trig{font-size:13px;color:var(--dim);margin:4px 0 8px}
+.dag{display:flex;align-items:stretch;gap:6px;overflow-x:auto;padding-bottom:4px}
+.dag .col{display:grid;gap:6px;align-content:center;min-width:92px}
+.dag .arrow{display:flex;align-items:center;color:var(--dim);font-size:18px}
+.dag .when{font-size:11px;color:var(--dim);writing-mode:vertical-rl;text-align:center;border-left:1px dashed var(--line);padding-left:6px;margin-left:4px}
+.node{border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:12.5px;font-weight:700;background:#fff;text-align:center}
+.node small{display:block;font-weight:400;color:var(--dim);font-size:11px}
+.node.DONE{border-color:#9fd3b4;background:#effaf3}.node.RUNNING{border-color:#e0a93b;background:#fffaf0}.node.WAITING{opacity:.55}.node.SKIPPED{opacity:.45;text-decoration:line-through}.node.FAILED{border-color:var(--dan)}
+.hand{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.hand span{font-size:12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 8px}
+.oev{font-size:12px;color:var(--dim);margin-top:6px}
 .lanes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0}
 @media(max-width:1100px){.lanes{grid-template-columns:minmax(0,1fr)}}
 .lane{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px;align-content:start;background:#fbfcfd}
@@ -260,6 +272,28 @@ function stream() {
 const A_LABEL = {DONE: '완료', RUNNING: '진행 중', WAITING: '대기', SKIPPED: '건너뜀', FAILED: '확인 못 함'};
 const STAGE = {FIRST: '첫 칸', PLANNING: '에이전트 실행 중', DECIDING: '가족 결정 대기', CARE: '입원 중', DISCHARGE: '퇴원 준비', CLOSED: '마침'};
 const ihm = t => String(t || '').slice(11, 16);
+// 종합 에이전트: 단계를 의존 깊이별 열로 그린다 (needs 가 있는 단계는 오른쪽 열)
+function orchView(i) {
+  const o = i.orchestrator;
+  if (!o) return '';
+  const byId = Object.fromEntries(o.steps.map(s => [s.id, s]));
+  const depth = {};
+  const d = s => depth[s.id] ?? (depth[s.id] = s.needs.length ? 1 + Math.max(...s.needs.map(n => byId[n] ? d(byId[n]) : 0)) : 0);
+  o.steps.forEach(d);
+  const groups = [...new Set(o.steps.map(s => s.when))];
+  const cols = groups.map(w => {
+    const ss = o.steps.filter(s => s.when === w);
+    const base = Math.min(...ss.map(s => depth[s.id]));
+    const levels = [...new Set(ss.map(s => depth[s.id]))].sort((a, b) => a - b);
+    return `<div class="when">${esc(ss[0].whenLabel)}</div>` + levels.map((lv, k) => (k ? '<div class="arrow">→</div>' : '') + `<div class="col">${ss.filter(s => depth[s.id] === lv)
+      .map(s => `<div class="node ${s.state}">${esc(s.agentLabel)}<small>${{DONE: '완료', RUNNING: '진행 중', WAITING: '대기', SKIPPED: '해당 없음', FAILED: '확인 못 함'}[s.state] || s.state}</small></div>`).join('')}</div>`).join('');
+  }).join('');
+  return `<div class="orch"><div class="oh"><span class="tag">종합 에이전트</span><b>${esc(o.headline)}</b></div>
+    <div class="trig">시작 · ${esc(o.trigger)}</div>
+    <div class="dag">${cols}</div>
+    <div class="hand">${o.handoffs.map(h => `<span>${esc(h.fromLabel)} → ${esc(h.toLabel)} · ${esc(h.what)}</span>`).join('')}</div>
+    ${o.events.length ? `<div class="oev">${o.events.slice(-3).map(esc).join(' &nbsp;·&nbsp; ')}</div>` : ''}</div>`;
+}
 function incidentCard(i) {
   const lanes = i.agents.map(a => `<div class="lane ${a.state}"><h3>${esc(a.label)}<span class="badge a-${a.state}">${A_LABEL[a.state] || a.state}</span></h3>
     <p>${esc(a.headline || (a.state === 'WAITING' ? '아직 차례가 아니에요' : ''))}</p>
@@ -278,7 +312,7 @@ function incidentCard(i) {
   return `<section class="panel"><div class="ph"><h2>${esc(i.seniorName)}</h2><span class="badge s-${i.stage === 'CLOSED' ? 'NORMAL' : 'NEED_CHECK'}">${esc(i.typeLabel)} · ${STAGE[i.stage] || i.stage}</span>
       ${i.dischargeDate ? `<span class="badge s-CONCERN">통합돌봄 연계 필요 · 퇴원 예정 ${esc(i.dischargeDate.slice(5).replace('-', '/'))}</span>` : ''}
       <small>${ihm(i.openedAt)} 신고 · ${esc(i.openedBy || '')}${i.hospital ? ' · ' + esc(i.hospital) : ''}${i.running ? ' · 에이전트 실행 중' : ''}</small></div>
-    ${first}<div class="lanes">${lanes}</div>
+    ${first}${orchView(i)}<div class="lanes">${lanes}</div>
     <div class="igrid"><div><h3 style="margin:0 0 4px;font-size:15px">역할 (가족이 정함)</h3>${roles}<h3 style="margin:14px 0 4px;font-size:15px">마감</h3>${dl}</div>
       <div><h3 style="margin:0;font-size:15px">진행 기록</h3><div class="tl">${tl}</div></div></div>
     <small style="color:var(--dim)">가족끼리 나누는 금액·투표·보험 내용은 관제 화면에 보내지 않습니다. 이름·병원·금액은 예시입니다.</small></section>`;
