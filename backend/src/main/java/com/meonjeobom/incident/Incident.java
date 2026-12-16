@@ -18,7 +18,7 @@ public class Incident {
     public final long id;
     public final SeniorInfo senior;
     public final List<Guardian> family;
-    public final LocalDateTime openedAt = LocalDateTime.now();
+    public final LocalDateTime openedAt;
     public final long openedById;
     public final String openedBy;
     public final String note;
@@ -54,6 +54,12 @@ public class Incident {
 
     public Incident(long id, IncidentType type, SeniorInfo senior, List<Guardian> family, long openedById, String note,
                     String hospital, Consent consent, Health health, List<Policy> policies) {
+        this(id, type, senior, family, openedById, note, hospital, consent, health, policies, LocalDateTime.now());
+    }
+
+    private Incident(long id, IncidentType type, SeniorInfo senior, List<Guardian> family, long openedById, String note,
+                     String hospital, Consent consent, Health health, List<Policy> policies, LocalDateTime openedAt) {
+        this.openedAt = openedAt;
         this.id = id;
         this.type = type;
         this.admitted = type.admitted;
@@ -71,6 +77,57 @@ public class Incident {
     }
 
     public long nextId() { return seq.incrementAndGet(); }
+
+    // ---------- 저장·복원 (서버를 다시 켜도 사고가 남게) ----------
+
+    /** DB 에 JSON 으로 저장하는 모양 */
+    public record Saved(long id, IncidentType type, boolean admitted, Stage stage, SeniorInfo senior, List<Guardian> family,
+                        LocalDateTime openedAt, long openedById, String note, String hospital, Consent consent, Health health,
+                        List<Policy> policies, First first, LocalDate dischargeDate, Facts facts, Split split, List<AgentLane> lanes,
+                        Map<String, RunState> steps, List<RoleCard> roles, List<DecisionCard> decisions, List<Deadline> deadlines,
+                        List<Contribution> contributions, List<TimelineItem> timeline, Map<String, Object> memo, long seq) {}
+
+    public synchronized Saved save() {
+        return new Saved(id, type, admitted, stage, senior, family, openedAt, openedById, note, hospital, consent, health, policies,
+                first, dischargeDate, facts, split, List.copyOf(lanes.values()), new LinkedHashMap<>(steps), List.copyOf(roles),
+                List.copyOf(decisions), List.copyOf(deadlines), List.copyOf(contributions), List.copyOf(timeline), new LinkedHashMap<>(memo), seq.get());
+    }
+
+    /** 메모에 넣는 값 중 모양이 있는 것 (나머지는 글자) */
+    private static final Map<String, com.fasterxml.jackson.core.type.TypeReference<?>> MEMO_TYPES = Map.of(
+            "optionFacts", new com.fasterxml.jackson.core.type.TypeReference<LinkedHashMap<String, Facts>>() {},
+            "support", new com.fasterxml.jackson.core.type.TypeReference<List<Support>>() {},
+            "ladderAt", new com.fasterxml.jackson.core.type.TypeReference<java.time.Instant>() {},
+            "bookedDate", new com.fasterxml.jackson.core.type.TypeReference<LocalDate>() {},
+            "bookedBy", new com.fasterxml.jackson.core.type.TypeReference<Long>() {},
+            "ladderStep", new com.fasterxml.jackson.core.type.TypeReference<Integer>() {},
+            "coverageCount", new com.fasterxml.jackson.core.type.TypeReference<Integer>() {},
+            "severeSpecial", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {});
+
+    public static Incident restore(Saved s, com.fasterxml.jackson.databind.ObjectMapper json) {
+        Incident i = new Incident(s.id(), s.type(), s.senior(), s.family(), s.openedById(), s.note(), s.hospital(), s.consent(),
+                s.health() == null ? Health.empty() : s.health(), s.policies() == null ? List.of() : s.policies(), s.openedAt());
+        i.admitted = s.admitted();
+        i.stage = s.stage();
+        i.first = s.first();
+        i.dischargeDate = s.dischargeDate();
+        i.facts = s.facts();
+        i.split = s.split();
+        if (s.lanes() != null) s.lanes().forEach(l -> i.lanes.put(l.agent(), l.state() == RunState.RUNNING
+                ? new AgentLane(l.agent(), l.label(), RunState.DONE, l.headline(), l.findings()) : l)); // 꺼질 때 돌던 단계는 끝난 것으로
+        if (s.steps() != null) i.steps.putAll(s.steps());
+        if (s.roles() != null) i.roles.addAll(s.roles());
+        if (s.decisions() != null) i.decisions.addAll(s.decisions());
+        if (s.deadlines() != null) i.deadlines.addAll(s.deadlines());
+        if (s.contributions() != null) i.contributions.addAll(s.contributions());
+        if (s.timeline() != null) i.timeline.addAll(s.timeline());
+        if (s.memo() != null) s.memo().forEach((k, v) -> {
+            var t = MEMO_TYPES.get(k);
+            i.memo.put(k, t == null ? v : json.convertValue(v, t));
+        });
+        i.seq.set(s.seq());
+        return i;
+    }
 
     public Optional<Guardian> guardian(long guardianId) { return family.stream().filter(g -> g.id() == guardianId).findFirst(); }
 

@@ -31,6 +31,7 @@ public class IncidentService {
     private final Map<Long, Incident> incidents = new ConcurrentHashMap<>();
     private final Map<Long, CompletableFuture<Void>> running = new ConcurrentHashMap<>();
     private final AtomicLong seq = new AtomicLong();
+    @org.springframework.beans.factory.annotation.Autowired private com.meonjeobom.state.StateStore store;
 
     public IncidentService(Profiles profiles, SseHub sse, ToolBox tools, Explainer explainer, TypeClassifier classifier,
                            com.meonjeobom.incident.llm.MediatorAI mediatorAI) {
@@ -42,7 +43,35 @@ public class IncidentService {
         this.runner = new PlaybookRunner(tools.all(), this::changed, explainer);
     }
 
-    private void changed(Incident inc) { sse.broadcast("change", Map.of("incidentId", inc.id, "seniorId", inc.senior.id())); }
+    private void changed(Incident inc) {
+        sse.broadcast("change", Map.of("incidentId", inc.id, "seniorId", inc.senior.id()));
+        if (store != null) store.mark("incidents", this::snapshot);
+    }
+
+    // ---------- 저장·복원 ----------
+
+    private List<Incident.Saved> snapshot() {
+        return incidents.values().stream().sorted(Comparator.comparingLong(i -> i.id)).map(Incident::save).toList();
+    }
+
+    /** 서버가 켜지면 저장해 둔 사고를 되살린다 (돌던 에이전트 단계는 끝난 것으로 본다) */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void restore() {
+        if (store == null) return;
+        store.load("incidents").ifPresent(node -> {
+            try {
+                List<Incident.Saved> list = store.json().convertValue(node, new com.fasterxml.jackson.core.type.TypeReference<List<Incident.Saved>>() {});
+                for (Incident.Saved s : list) {
+                    Incident inc = Incident.restore(s, store.json());
+                    incidents.put(inc.id, inc);
+                    seq.accumulateAndGet(inc.id, Math::max);
+                }
+                if (!list.isEmpty()) org.slf4j.LoggerFactory.getLogger(IncidentService.class).info("저장해 둔 사고 {}건을 되살렸어요", list.size());
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(IncidentService.class).warn("저장해 둔 사고를 되살리지 못함 → 빈 상태로 시작: {}", e.toString());
+            }
+        });
+    }
 
     // ---------- 열기 ----------
 
@@ -534,6 +563,7 @@ public class IncidentService {
         running.clear();
         profiles.resetDemo();
         sse.broadcast("change", Map.of("incidentReset", true));
+        if (store != null) store.mark("incidents", this::snapshot);
     }
 
     private static String blankToNull(String s) { return s == null || s.isBlank() ? null : s; }

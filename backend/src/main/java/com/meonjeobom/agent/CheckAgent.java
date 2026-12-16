@@ -48,6 +48,38 @@ public class CheckAgent {
     private final String parentPhone;
     private final CareService care;
     private final Deque<Record> records = new ConcurrentLinkedDeque<>();
+
+    // ---- 저장·복원: 서버를 다시 켜도 통화 기록이 남게 ----
+    @Autowired(required = false) private com.meonjeobom.state.StateStore store;
+
+    public record SavedCall(long seniorId, String callId, Instant startedAt, Script script, boolean retry,
+                            CallResult result, CallSummarizer.CheckSummary mine, boolean summaryDone, boolean reported) {}
+
+    private void changed() {
+        if (store != null) store.mark("calls", () -> records.stream()
+                .map(r -> new SavedCall(r.seniorId, r.callId, r.startedAt, r.script, r.retry, r.result, r.mine, r.summaryDone, r.reported)).toList());
+    }
+
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void restore() {
+        if (store == null) return;
+        store.load("calls").ifPresent(node -> {
+            try {
+                List<SavedCall> list = store.json().convertValue(node, new com.fasterxml.jackson.core.type.TypeReference<List<SavedCall>>() {});
+                for (SavedCall s : list) {
+                    Record r = new Record(s.seniorId(), s.callId(), s.startedAt(), s.script(), s.retry());
+                    r.result = s.result();
+                    r.mine = s.mine();
+                    r.summaryDone = s.summaryDone();
+                    r.summarized = s.summaryDone();
+                    r.reported = s.reported();
+                    records.addLast(r);
+                }
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(CheckAgent.class).warn("저장해 둔 통화 기록을 되살리지 못함: {}", e.toString());
+            }
+        });
+    }
     /** 무응답 뒤 다시 걸기 (0이면 안 함). 다시 걸 때도 발신 시간이 든다 */
     private final int retryMinutes;
     /** 가구 → 다시 걸 시각 */
@@ -98,6 +130,7 @@ public class CheckAgent {
         Record r = new Record(seniorId, callId, Instant.now(), script, retry);
         records.addFirst(r);
         while (records.size() > KEEP) records.pollLast();
+        changed();
         return r.view();
     }
 
@@ -132,6 +165,7 @@ public class CheckAgent {
             }
             report(r);
         }
+        if (records.stream().anyMatch(r -> !r.reported)) changed(); // 아직 끝나지 않은 통화가 있을 때만 저장
     }
 
     private void report(Record r) {
@@ -187,7 +221,7 @@ public class CheckAgent {
         if (!summarizer.ready()) { r.summaryDone = true; return; }
         // 몇 초 걸리므로 앱 요청을 붙잡지 않고 뒤에서 만든다
         CompletableFuture.runAsync(() -> {
-            try { r.mine = summarizer.summarize(r.lines(), r.script); } finally { r.summaryDone = true; }
+            try { r.mine = summarizer.summarize(r.lines(), r.script); } finally { r.summaryDone = true; changed(); }
         });
     }
 

@@ -41,6 +41,31 @@ public class Profiles {
         resetDemo();
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private com.meonjeobom.state.StateStore store;
+
+    /** 저장 모양: 가구별 동의·건강·보험 */
+    public record Saved(Map<Long, Consent> consents, Map<Long, Health> healths, Map<Long, List<Policy>> policies) {}
+
+    private void changed() {
+        if (store != null) store.mark("profiles", () -> new Saved(Map.copyOf(consents), Map.copyOf(healths), Map.copyOf(policies)));
+    }
+
+    /** 서버가 켜지면 저장해 둔 동의·건강·보험을 되살린다 (없으면 시연 가구 처음 값) */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void restore() {
+        if (store == null) return;
+        store.load("profiles").ifPresent(node -> {
+            try {
+                Saved s = store.json().convertValue(node, Saved.class);
+                if (s.consents() != null) consents.putAll(s.consents());
+                if (s.healths() != null) healths.putAll(s.healths());
+                if (s.policies() != null) policies.putAll(s.policies());
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(Profiles.class).warn("저장해 둔 동의·보험을 되살리지 못함: {}", e.toString());
+            }
+        });
+    }
+
     public JsonNode demo() { return demo; }
     public long demoSeniorId() { return demoSeniorId; }
 
@@ -52,6 +77,7 @@ public class Profiles {
         JsonNode h = demo.get("health");
         healths.put(demoSeniorId, new Health(texts(h.get("medicines")), texts(h.get("conditions")), texts(h.get("allergies")), h.path("hospital").asText(null)));
         policies.put(demoSeniorId, demoPolicies());
+        changed();
         for (JsonNode g : demo.get("guardians"))
             extraGuardians.put(g.get("id").asLong(), new Guardian(g.get("id").asLong(), g.get("name").asText(), g.get("relation").asText(),
                     g.path("lives").asText(null), g.get("lat").asDouble(), g.get("lng").asDouble()));
@@ -101,6 +127,7 @@ public class Profiles {
         Consent c = new Consent(true, health == null ? old.health() : health, insurance == null ? old.insurance() : insurance,
                 callSummary == null ? old.callSummary() : callSummary, Consent.NOTICE, LocalDateTime.now());
         consents.put(seniorId, c);
+        changed();
         return c;
     }
 
@@ -115,6 +142,7 @@ public class Profiles {
         Health clean = new Health(h.medicines() == null ? List.of() : h.medicines(), h.conditions() == null ? List.of() : h.conditions(),
                 h.allergies() == null ? List.of() : h.allergies(), h.hospital());
         healths.put(seniorId, clean);
+        changed();
         return clean;
     }
 
@@ -132,6 +160,7 @@ public class Profiles {
     public List<Policy> savePolicies(long seniorId, List<Policy> list) {
         if (!consent(seniorId).insurance()) throw new CareException("어머님이 보험 공유에 동의하지 않으셨어요");
         policies.put(seniorId, List.copyOf(list));
+        changed();
         return list;
     }
 
