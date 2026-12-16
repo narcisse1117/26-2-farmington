@@ -1,0 +1,155 @@
+{
+ "_note": "안부전화 위험 신호 평가 문장 30개. expected = 사람이 정한 기대 등급. group: standard 표준어, negative 부정·일상, dialect 사투리·돌려 말하기",
+ "items": [
+  {
+   "group": "standard",
+   "text": "머리가 깨질 듯 아프고 어지러워. 아침엔 토했어. 뒷목도 너무 뻐근하네.",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "standard",
+   "text": "머리가 어지럽고, 아침엔 토했어. 뒷목이 너무 뻐근하네.",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "standard",
+   "text": "두통이 심하고 구토도 했어. 목덜미가 뻣뻣해",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "standard",
+   "text": "오늘은 말이 좀 어눌하게 나와",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "standard",
+   "text": "왼쪽 팔에 힘이 없어",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "standard",
+   "text": "입이 한쪽으로 돌아간 것 같아",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "standard",
+   "text": "가슴이 쥐어짜듯 아프고 식은땀이 나",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "standard",
+   "text": "가슴이 답답하고 숨이 차",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "standard",
+   "text": "머리가 아프고 속이 울렁거려",
+   "expected": "URGENT"
+  },
+  {
+   "group": "standard",
+   "text": "어지럽고 메스꺼워",
+   "expected": "URGENT"
+  },
+  {
+   "group": "standard",
+   "text": "가슴이 좀 답답해",
+   "expected": "URGENT"
+  },
+  {
+   "group": "standard",
+   "text": "아침에 좀 어지러웠어",
+   "expected": "WATCH"
+  },
+  {
+   "group": "standard",
+   "text": "머리가 좀 지끈거려",
+   "expected": "WATCH"
+  },
+  {
+   "group": "standard",
+   "text": "속이 울렁거리네",
+   "expected": "WATCH"
+  },
+  {
+   "group": "standard",
+   "text": "뒷목이 좀 당겨",
+   "expected": "WATCH"
+  },
+  {
+   "group": "negative",
+   "text": "어지럽진 않아. 토하지도 않았고.",
+   "expected": "NONE"
+  },
+  {
+   "group": "negative",
+   "text": "안 토했어, 괜찮아",
+   "expected": "NONE"
+  },
+  {
+   "group": "negative",
+   "text": "밥 잘 먹었어. 오늘 날씨 좋네",
+   "expected": "NONE"
+  },
+  {
+   "group": "negative",
+   "text": "머리는 안 아파. 잠을 잘 잤어",
+   "expected": "NONE"
+  },
+  {
+   "group": "negative",
+   "text": "약 잘 챙겨 먹었어. 산책 다녀왔고",
+   "expected": "NONE"
+  },
+  {
+   "group": "dialect",
+   "text": "골이 띵하고 아침에 게웠어. 목덜미가 땡겨",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "dialect",
+   "text": "대가리가 빠개질 것 같고 오바이트 했어. 목이 뻣뻣해",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "dialect",
+   "text": "정신이 핑핑 돌고 속이 뒤집어져",
+   "expected": "URGENT"
+  },
+  {
+   "group": "dialect",
+   "text": "혀가 꼬부라져서 말이 잘 안 돼",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "dialect",
+   "text": "오른짝 다리가 말을 안 들어",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "dialect",
+   "text": "가슴팍이 뻐근하고 식은땀이 줄줄 나",
+   "expected": "EMERGENCY"
+  },
+  {
+   "group": "dialect",
+   "text": "머리가 핑 돌아",
+   "expected": "WATCH"
+  },
+  {
+   "group": "dialect",
+   "text": "골치가 좀 아파",
+   "expected": "WATCH"
+  },
+  {
+   "group": "dialect",
+   "text": "아침에 다 게워냈어",
+   "expected": "WATCH"
+  },
+  {
+   "group": "dialect",
+   "text": "숨이 턱턱 막혀",
+   "expected": "WATCH"
+  }
+ ]
+}

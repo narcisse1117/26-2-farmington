@@ -40,15 +40,15 @@ class CallWatchTest {
 
         Warning w = v.warning();
         assertThat(w.level()).isEqualTo("EMERGENCY");
-        assertThat(w.title()).isEqualTo("뇌출혈 전조일 수 있는 신호");
+        assertThat(w.title()).isEqualTo("뇌졸중·뇌출혈 의심 신호");
         assertThat(w.signs()).containsExactly("어지러움", "구토", "뒷목 뻐근함");
         assertThat(w.quotes()).containsExactly("어지럽", "토했", "뒷목이 너무 뻐근");
-        assertThat(w.action()).contains("응급실");
+        assertThat(w.action()).startsWith("지금 바로 119");
         assertThat(w.note()).isEqualTo("진단이 아니라 경고예요");
         assertThat(w.via()).isEqualTo("AI 안부전화");
 
         assertThat(v.orchestrator().trigger()).startsWith("AI 안부전화 → 응급 위험 신호 → 급성통증");
-        assertThat(v.timeline()).anyMatch(t -> t.who().equals("안부전화 에이전트") && t.text().contains("뇌출혈 전조일 수 있는 신호"));
+        assertThat(v.timeline()).anyMatch(t -> t.who().equals("안부전화 에이전트") && t.text().contains("뇌졸중·뇌출혈 의심 신호"));
 
         // 첫 칸(응급실)까지 플레이북이 그대로 돈다
         incidents.await(v.incidentId());
@@ -87,7 +87,7 @@ class CallWatchTest {
         long id = incidents.open(1, 101, IncidentType.ACUTE, "가슴이 아프다고 하세요", null).incidentId();
         watch.hear(1, SAID);
         assertThat(incidents.openOf(1).orElseThrow().id).isEqualTo(id);
-        assertThat(incidents.view(id).warning().title()).isEqualTo("뇌출혈 전조일 수 있는 신호");
+        assertThat(incidents.view(id).warning().title()).isEqualTo("뇌졸중·뇌출혈 의심 신호");
     }
 
     @Test

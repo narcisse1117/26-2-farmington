@@ -72,9 +72,39 @@ public class CallWatchAgent {
         return new Heard(seniorId, r.level(), r.title(), r.signs(), !r.aiSigns().isEmpty(), incidentId);
     }
 
+    /** 평가용: 사고를 열지 않고 판정만 (AI 보탬 포함 여부를 함께 돌려줌) */
+    public RedFlagRules.Result assess(long seniorId, String said, boolean useAi) {
+        List<Sign> ai = useAi && canAsk(seniorId) ? extract(said == null ? "" : said) : List.of();
+        return RedFlagRules.judge(said, ai);
+    }
+
+    public record EvalRow(String group, String text, String expected, String rules, String withAi, List<String> aiSigns) {}
+    public record EvalGroup(String group, int total, int rulesOk, int withAiOk) {}
+    public record Eval(boolean aiUsed, List<EvalGroup> groups, List<EvalRow> rows) {}
+
+    /** resources/eval/redflag_eval.json 문장들을 규칙만 / 규칙+AI 로 돌려 맞힌 수를 센다 (사고는 열지 않음) */
+    public Eval evaluate(long seniorId) {
+        JsonNode items;
+        try (var in = CallWatchAgent.class.getResourceAsStream("/eval/redflag_eval.json")) { items = json.readTree(in).path("items"); }
+        catch (Exception e) { throw new IllegalStateException(e); }
+        boolean ai = canAsk(seniorId);
+        List<EvalRow> rows = new ArrayList<>();
+        for (JsonNode it : items) {
+            String text = it.path("text").asText(), exp = it.path("expected").asText();
+            var r1 = RedFlagRules.judge(text);
+            var r2 = ai ? assess(seniorId, text, true) : r1;
+            rows.add(new EvalRow(it.path("group").asText(), text, exp, r1.level().name(), r2.level().name(), List.copyOf(r2.aiSigns())));
+        }
+        List<EvalGroup> groups = rows.stream().map(EvalRow::group).distinct().map(g -> new EvalGroup(g,
+                (int) rows.stream().filter(r -> r.group().equals(g)).count(),
+                (int) rows.stream().filter(r -> r.group().equals(g) && r.rules().equals(r.expected())).count(),
+                (int) rows.stream().filter(r -> r.group().equals(g) && r.withAi().equals(r.expected())).count())).toList();
+        return new Eval(ai, groups, rows);
+    }
+
     /** 가족에게 보이는 한 줄. 숫자가 없는 템플릿이라 키가 없어도 같다 */
     static String sentence(RedFlagRules.Result r) {
-        return "통화에서 들은 말: " + labels(r) + ". " + r.title() + "라서 응급실부터 찾았어요. " + r.note() + ". " + r.action();
+        return "통화에서 들은 말: " + labels(r) + ". " + r.title() + "라서 119를 먼저 안내하고 가족에게 알렸어요. 응급실 정보는 가족이 이어서 확인해요. " + r.note() + ".";
     }
 
     private static String labels(RedFlagRules.Result r) { return r.signs().stream().map(Sign::label).collect(Collectors.joining("·")); }

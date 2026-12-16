@@ -31,7 +31,7 @@ class CallWatchDemoTest {
     void 급성통증_대본은_안부전화_에이전트가_연다() {
         IncidentView v = replay.runNow("acute");
         assertThat(v.openedBy()).isEqualTo("안부전화 에이전트");
-        assertThat(v.warning().title()).isEqualTo("뇌출혈 전조일 수 있는 신호");
+        assertThat(v.warning().title()).isEqualTo("뇌졸중·뇌출혈 의심 신호");
         assertThat(v.orchestrator().trigger()).startsWith("AI 안부전화");
         assertThat(v.decisions().get(0).decided()).isEqualTo("B");
         IncidentView ops = incidents.allForOps().get(0);
@@ -44,7 +44,7 @@ class CallWatchDemoTest {
                         .content("{\"text\":\"머리가 어지럽고, 아침엔 토했어. 뒷목이 너무 뻐근하네.\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.level").value("EMERGENCY"))
-                .andExpect(jsonPath("$.title").value("뇌출혈 전조일 수 있는 신호"));
+                .andExpect(jsonPath("$.title").value("뇌졸중·뇌출혈 의심 신호"));
         assertThat(incidents.openOf(1)).isPresent();
     }
 }

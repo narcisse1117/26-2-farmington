@@ -233,6 +233,10 @@ public class IncidentController {
         return watch.hear(profiles.demoSeniorId(), b.text());
     }
 
+    /** 안부전화 위험 신호 평가: 문장 30개를 규칙만 / 규칙+Gemini 로 돌려 맞힌 수 (사고는 열지 않음) */
+    @GetMapping("/ops/eval/redflag")
+    public com.meonjeobom.incident.CallWatchAgent.Eval evalRedFlag() { return watch.evaluate(profiles.demoSeniorId()); }
+
     /** 사고 건을 모두 지우고 시연 가구를 처음 값으로 */
     @PostMapping("/ops/incidents/reset")
     public java.util.Map<String, Object> reset() {

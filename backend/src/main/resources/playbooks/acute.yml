@@ -2,7 +2,7 @@
 type: ACUTE
 label: 급성통증
 admitted: true
-first: 지금 받을 수 있는 응급실
+first: 119 먼저 · 구급대가 갈 수 있는 응급실
 steps:
   - id: first
     agent: CARE

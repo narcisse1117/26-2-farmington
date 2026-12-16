@@ -17,11 +17,11 @@ class RedFlagRulesTest {
         var r = RedFlagRules.judge("머리가 어지럽고, 아침엔 토했어. 뒷목이 너무 뻐근하네.");
         assertThat(r.level()).isEqualTo(Level.EMERGENCY);
         assertThat(r.pattern()).isEqualTo("BRAIN_BLEED");
-        assertThat(r.title()).isEqualTo("뇌출혈 전조일 수 있는 신호");
+        assertThat(r.title()).isEqualTo("뇌졸중·뇌출혈 의심 신호");
         assertThat(r.signs()).extracting(Sign::code).containsExactly("DIZZY", "VOMIT", "NECK");
         assertThat(r.signs()).extracting(Sign::label).containsExactly("어지러움", "구토", "뒷목 뻐근함");
         assertThat(r.signs()).extracting(Sign::quote).containsExactly("어지럽", "토했", "뒷목이 너무 뻐근");
-        assertThat(r.action()).contains("응급실").contains("119");
+        assertThat(r.action()).startsWith("지금 바로 119");
         assertThat(r.note()).isEqualTo("진단이 아니라 경고예요");
     }
 
