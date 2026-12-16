@@ -107,7 +107,8 @@ CADDY
 systemctl reload caddy || systemctl restart caddy
 
 echo "== 8. 확인"
-for i in $(seq 1 40); do curl -fsS -o /dev/null 127.0.0.1:8080/actuator/health && break; sleep 2; done
+echo "   서버가 켜지는 중 (1~3분)"
+for i in $(seq 1 90); do curl -fsS -o /dev/null 127.0.0.1:8080/actuator/health 2>/dev/null && break; sleep 2; done
 curl -fsS -o /dev/null 127.0.0.1:8080/actuator/health && echo "서버 OK" || { echo "서버가 안 뜸: journalctl -u meonjeobom -n 50"; exit 1; }
 echo
 echo "대시보드 : https://$DOMAIN"
