@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -92,21 +93,28 @@ private fun Segments(options: List<String>, selected: String, onSelect: (String)
     }
 }
 
-/** 01 시작 화면 */
+/** 01 시작 화면: 배경 영상(res/raw/start_video) 위에 제목, 아래에 시작하기 */
 @Composable
 fun StartScreen(onStart: () -> Unit, onInvited: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Beige).systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(64.dp))
-        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.meonjeobom.app.R.drawable.logo_wordmark), contentDescription = "함께이음", modifier = Modifier.height(56.dp))
-        Spacer(Modifier.height(12.dp))
-        Text("부모님께 일이 생긴 날\n형제가 함께 움직여요", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 39.sp, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(36.dp))
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0x66FFFFFF)), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.meonjeobom.app.R.drawable.logo), contentDescription = null, modifier = Modifier.size(180.dp))
-        }
-        Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Btn("시작하기", onStart)
-            Text("가족에게 초대받았어요", fontSize = 15.sp, color = C.Sub, textDecoration = TextDecoration.Underline, modifier = Modifier.clickable(onClick = onInvited).padding(6.dp))
+    Box(Modifier.fillMaxSize().background(Beige)) {
+        LoopVideo(com.meonjeobom.app.R.raw.start_video, Modifier.fillMaxSize())
+        // 글자가 영상 위에서도 읽히게 위·아래만 흰색으로 흐리게 덮는다
+        Box(Modifier.fillMaxWidth().height(260.dp).align(Alignment.TopCenter)
+            .background(Brush.verticalGradient(listOf(Color(0xEEFFFFFF), Color(0x00FFFFFF)))))
+        Box(Modifier.fillMaxWidth().height(300.dp).align(Alignment.BottomCenter)
+            .background(Brush.verticalGradient(listOf(Color(0x00FFFFFF), Color(0xF2FFFFFF)))))
+        Column(Modifier.fillMaxSize().systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(56.dp))
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.meonjeobom.app.R.drawable.logo_wordmark), contentDescription = "함께이음",
+                // 그림 왼쪽 여백(90px)이 오른쪽(30px)보다 넓어 글자가 오른쪽으로 쏠려 보인다 → 그 차이의 절반만큼 왼쪽으로
+                modifier = Modifier.height(56.dp).offset(x = (-4.4).dp))
+            Spacer(Modifier.height(12.dp))
+            Text("부모님께 일이 생긴 날\n형제가 함께 움직여요", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = C.Sub, lineHeight = 29.sp, textAlign = TextAlign.Center, modifier = Modifier.offset(x = 6.dp))
+            Spacer(Modifier.weight(1f))
+            Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Btn("시작하기", onStart)
+                Text("가족에게 초대받았어요", fontSize = 15.sp, color = C.Sub, textDecoration = TextDecoration.Underline, modifier = Modifier.clickable(onClick = onInvited).padding(6.dp))
+            }
         }
     }
 }
