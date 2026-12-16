@@ -165,6 +165,17 @@ class IncidentFlowTest {
     }
 
     @Test
+    void 급성통증_시연_대본도_끝까지_간다() {
+        IncidentView v = replay.runNow("acute");
+        assertThat(v.type()).isEqualTo("ACUTE"); // 부모님 '도와주세요' 그대로
+        assertThat(v.hospital()).isNotNull();
+        assertThat(v.timeline()).anyMatch(t -> t.text().contains("혈압약"));
+        assertThat(v.roles().get(1).assignee()).isEqualTo(103L);
+        assertThat(v.decisions().get(0).decided()).isEqualTo("B");
+        assertThat(v.money().split().agreed()).containsExactly(101L, 102L);
+    }
+
+    @Test
     void 동의하지_않은_항목은_서버가_쓰지_않는다() throws Exception {
         mvc.perform(put("/api/senior/1/consent").contentType(MediaType.APPLICATION_JSON).content("{\"insurance\":false,\"health\":false}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.basic").value(true)).andExpect(jsonPath("$.insurance").value(false));

@@ -1,0 +1,86 @@
+{
+  "_note": "급성통증 시연 대본 (발표 시연 영상용). 혈압약을 드시는 어머니가 '도와주세요'를 누르고, 떨어져 사는 삼 남매가 함께 대응한다. 이름·병원 상태·금액은 모두 지어낸 예시",
+  "scenario": "acute",
+  "script": [
+    {
+      "at": 0,
+      "do": "SOS"
+    },
+    {
+      "at": 4,
+      "do": "MESSAGE",
+      "by": 101,
+      "text": "엄마가 혈압약 드시는데 가슴이 답답하고 말이 어눌하다고 하세요. 119 불렀어요"
+    },
+    {
+      "at": 7,
+      "do": "PICK_HOSPITAL",
+      "by": 101
+    },
+    {
+      "at": 16,
+      "do": "ROLE_ACCEPT",
+      "by": 101,
+      "role": 1
+    },
+    {
+      "at": 21,
+      "do": "ROLE_DECLINE",
+      "by": 102,
+      "role": 2,
+      "reason": "평일엔 출장이라 못 가요. 주말 간병은 할 수 있어요"
+    },
+    {
+      "at": 26,
+      "do": "ROLE_ACCEPT",
+      "by": 103,
+      "role": 2
+    },
+    {
+      "at": 36,
+      "do": "DISCHARGE",
+      "by": 101,
+      "date": "+5d"
+    },
+    {
+      "at": 50,
+      "do": "VOTE",
+      "by": 101,
+      "option": "B"
+    },
+    {
+      "at": 52,
+      "do": "VOTE",
+      "by": 103,
+      "option": "B"
+    },
+    {
+      "at": 55,
+      "do": "VOTE",
+      "by": 102,
+      "option": "B"
+    },
+    {
+      "at": 62,
+      "do": "CONTRIBUTION",
+      "by": 102,
+      "kind": "CARE_DAY",
+      "days": 2
+    },
+    {
+      "at": 66,
+      "do": "SPLIT_REQUEST",
+      "by": 101
+    },
+    {
+      "at": 70,
+      "do": "SPLIT_AGREE",
+      "by": 101
+    },
+    {
+      "at": 72,
+      "do": "SPLIT_AGREE",
+      "by": 102
+    }
+  ]
+}

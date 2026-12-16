@@ -80,6 +80,7 @@ public class DemoReplay {
                     if (first != null && !first.items().isEmpty()) incidents.chooseFirst(id, by, first.items().get(0).name());
                 }
                 case "ROLE_ACCEPT" -> incidents.acceptRole(id, roleId(id, s), by);
+                case "MESSAGE" -> incidents.say(id, by, s.path("text").asText());
                 case "ROLE_DECLINE" -> {
                     incidents.declineRole(id, roleId(id, s), by, s.path("reason").asText(null));
                     incidents.awaitMediator(id); // 중재 AI 판단이 화면에 바뀌는 걸 보여 주고 다음으로
