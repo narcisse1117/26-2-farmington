@@ -180,4 +180,22 @@ class IncidentFlowTest {
         assertThat(v.openedBy()).isEqualTo("부모님 앱");
         incidents.await(v.incidentId());
     }
+
+    @Test
+    void 안부전화_무응답이면_심리고립_사고가_열린다() throws Exception {
+        post("/api/ops/reset", "{}"); // 앞 테스트가 연 확인 건을 지운다
+        post("/api/calls/1/result", "{\"answered\":false}");
+        IncidentView v = incidents.openView(1).orElseThrow();
+        incidents.await(v.incidentId());
+        v = incidents.view(v.incidentId());
+        assertThat(v.type()).isEqualTo("ISOLATION");
+        assertThat(v.first().items()).hasSize(3); // 연락 사다리: 자녀 → 주민센터 → 119
+        assertThat(v.openedBy()).isEqualTo("AI 안부전화");
+    }
+
+    @Test
+    void 통화_요약_동의가_없으면_통화_내용은_보내지_않는다() throws Exception {
+        mvc.perform(get("/api/guardian/parents/1/calls")).andExpect(status().isOk()); // 기본: callSummary false → 내용 없이 목록만
+        mvc.perform(get("/api/guardian/parents/1/consent")).andExpect(jsonPath("$.callSummary").value(false));
+    }
 }

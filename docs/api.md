@@ -105,7 +105,7 @@
 - `type`을 비우면 `note`에서 종류를 읽는다 (키워드 규칙 → 못 고르면 Gemini → 그래도 모르면 `ACUTE`). 버튼으로 고른 `type`이 있으면 그게 우선.
 - 종류를 바꾸면 새 플레이북으로 처음부터 다시 돈다 (`incidentId`는 그대로).
 - 이미 열린 사고가 있으면 409 `{"error":"진행 중인 사고가 있습니다","incidentId":7}`.
-- 심리고립은 사람이 열지 않는다: 안부전화 무응답이 이어지면 서버가 연다.
+- 심리고립은 사람이 열지 않는다: AI 안부전화를 받지 않으면 서버가 `ISOLATION`으로 연다 (`openedBy: "AI 안부전화"`). 이미 열린 사고가 있으면 그대로 둔다.
 
 ### 5. 사고 화면 (자녀 앱)
 
@@ -286,6 +286,8 @@ Parent: `{seniorId, name, dong, address, relation, linked, linkCode, inviteCode,
 
 ## 당번 앱
 
+> 이전 기획(v1 먼저봄) 기능. v2 앱에서는 쓰지 않고 서버에만 남아 있다.
+
 | 화면 버튼 | 메서드 | 경로 | 본문 |
 | --- | --- | --- | --- |
 | 확인 요청 목록 | GET | /api/helper/{helperId}/requests | |
@@ -296,6 +298,8 @@ Parent: `{seniorId, name, dong, address, relation, linked, linkCode, inviteCode,
 | 음성 보고 보내기 | POST | /api/helper/{helperId}/cases/{caseId}/report | `{"text":"받아 적은 글"}` |
 
 ## AI 안부전화
+
+> v2: `callSummary` 동의가 없으면 `GET /api/guardian/parents/{seniorId}/calls` 는 받았는지·시각·위급 여부만 보낸다 (`items`·`summary`·`followUps`·`transcript`는 비움).
 
 | 사용처 | 메서드 | 경로 | 설명 |
 | --- | --- | --- | --- |
@@ -377,6 +381,8 @@ snapshot에 `weather`가 붙고, 가구(HouseholdView)와 확인 건(CaseView)�
 부모님 등록(`POST /api/accounts/guardians/{gid}/parents`)에 `address`(도로명·지번 주소)를 넣으면 서버가 카카오로 좌표와 행정동을 찾는다. `dong`은 비워도 된다(주소로 찾음). 가구(HouseholdView)·확인 건(CaseView)에 `lat`, `lng`가 붙고, 관제 지도는 확인 건이 생기면 그 집으로 옮겨 가까운 응급실(병상 있는 곳) 3곳·치매안심센터·(한파 특보 때) 한파쉼터를 잇는다. 시연 가구 좌표는 동 한가운데 근처 값.
 
 ## 한파·폭염 (분석 → 안부 → 판단 → 대응)
+
+> 이전 기획(v1 먼저봄) 기능. v2 앱에서는 쓰지 않고 서버에만 남아 있다.
 
 1. **분석** `WeatherWatch`: 10분마다 기상청 특보 현황(`DATA_GO_KR_KEY`)에서 서울이 든 한파·폭염 주의보·경보를 찾는다. 바뀌면 해당 날씨 취약 가구를 오늘 집중 확인 대상으로 올린다.
 2. **안부** 집중 확인 가구에는 특보 대본(한국AI통신 `KAT_AGENT_ID_COLD`·`KAT_AGENT_ID_HEAT`)으로 건다. 한파는 난방부터, 폭염은 에어컨·선풍기·물부터 여쭌다. 요약 표의 '난방' 칸은 폭염 날 '더위 대비'.

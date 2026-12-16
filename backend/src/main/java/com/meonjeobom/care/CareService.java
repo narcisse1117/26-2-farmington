@@ -26,8 +26,17 @@ public class CareService {
     private final AtomicLong caseSeq = new AtomicLong();
     private Weather weather = Weather.none(null, "기상청");
 
-    public CareService(SseHub sse) {
+    /** 안부전화 무응답으로 확인 건이 열렸을 때 (v2: 심리고립 사고 건이 같이 열린다) */
+    public record NoAnswerEvent(long seniorId) {}
+
+    private final org.springframework.context.ApplicationEventPublisher events;
+
+    public CareService(SseHub sse) { this(sse, e -> {}); }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public CareService(SseHub sse, org.springframework.context.ApplicationEventPublisher events) {
         this.sse = sse;
+        this.events = events;
         load();
     }
 
@@ -354,6 +363,7 @@ public class CareService {
         }
         h.getGuardians().forEach(g -> c.family.put(g.id(), FamilyAnswer.NOTIFIED));
         add(h, c, "규칙", "자녀 " + h.getGuardians().size() + "명에게 동시에 확인 요청 알림");
+        events.publishEvent(new NoAnswerEvent(h.getId()));
     }
 
     private void toHelper(Household h, CheckCase c, String why) {

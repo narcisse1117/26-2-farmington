@@ -55,9 +55,12 @@ public class IncidentService {
         catch (RuntimeException e) { /* 등록 안 된 가구 등: SOS 자체는 계속 */ }
     }
 
-    /** 안부전화 무응답이 이어질 때 서버가 연다 */
-    public void openIsolation(long seniorId) {
-        if (openOf(seniorId).isEmpty()) openInternal(seniorId, 0, IncidentType.ISOLATION, "안부전화에 계속 응답이 없어요", null);
+    /** 안부전화 무응답이면 서버가 심리고립으로 연다 (사람이 열지 않는다). 이미 열린 사고가 있으면 그대로 둔다 */
+    @org.springframework.context.event.EventListener
+    public void onNoAnswer(com.meonjeobom.care.CareService.NoAnswerEvent e) {
+        if (openOf(e.seniorId()).isPresent()) return;
+        try { openInternal(e.seniorId(), 0, IncidentType.ISOLATION, "AI 안부전화를 받지 않으세요", null); }
+        catch (RuntimeException ex) { /* 등록 안 된 가구: 확인 건(v1)만 열린다 */ }
     }
 
     private synchronized Incident openInternal(long seniorId, long guardianId, IncidentType type, String note, String hospital) {
@@ -68,7 +71,7 @@ public class IncidentService {
         Incident inc = new Incident(seq.incrementAndGet(), type, profiles.senior(seniorId), family, guardianId,
                 note == null ? "" : note, blankToNull(hospital), profiles.consent(seniorId), profiles.healthOrEmpty(seniorId), profiles.policiesOrEmpty(seniorId));
         incidents.put(inc.id, inc);
-        inc.say(guardianId == 0 ? "부모님 앱" : inc.nameOf(guardianId), type.label + " 사고 대응을 열었어요");
+        inc.say(guardianId == 0 ? inc.openedBy : inc.nameOf(guardianId), type.label + " 사고 대응을 열었어요");
         start(inc, Playbook.OPEN);
         return inc;
     }

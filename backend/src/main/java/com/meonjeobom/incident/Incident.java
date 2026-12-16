@@ -59,7 +59,7 @@ public class Incident {
         this.family = List.copyOf(family);
         this.openedById = openedById;
         this.openedBy = family.stream().filter(g -> g.id() == openedById).findFirst()
-                .map(g -> g.name() + " (" + g.relation() + ")").orElse("부모님 앱");
+                .map(g -> g.name() + " (" + g.relation() + ")").orElse(type == IncidentType.ISOLATION ? "AI 안부전화" : "부모님 앱");
         this.note = note;
         this.hospital = hospital;
         this.consent = consent;

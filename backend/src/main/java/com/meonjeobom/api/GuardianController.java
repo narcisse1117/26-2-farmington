@@ -21,6 +21,7 @@ import java.util.Map;
 public class GuardianController {
     private final CareService care;
     private final CheckAgent checkAgent;
+    private final com.meonjeobom.incident.data.Profiles profiles;
 
     /** 홈 '오늘 상태 카드'. 앱 ParentStatus(seniorId, name, status, updatedAt) 모양 유지 */
     @GetMapping("/parents/{seniorId}/status")
@@ -62,7 +63,11 @@ public class GuardianController {
     /** 통화 기록 (최신순) */
     @GetMapping("/parents/{seniorId}/calls")
     public List<CallView> calls(@PathVariable Long seniorId) {
-        return checkAgent.recent(seniorId);
+        List<CallView> calls = checkAgent.recent(seniorId);
+        if (profiles.consent(seniorId).callSummary()) return calls;
+        // '안부전화 내용 요약' 동의가 없으면 받았는지·언제였는지·위급 여부만 보낸다 (내용·요약·대화는 빼고)
+        return calls.stream().map(c -> new CallView(c.callId(), c.startedAt(), c.status(), c.statusLabel(), c.durationSec(), List.of(),
+                null, List.of(), null, c.emergency(), List.of(), List.of(), c.done(), c.script(), c.retry())).toList();
     }
 
     /** 시연용: 지금 AI 안부전화 걸기. 전화는 서버가 건다. */
