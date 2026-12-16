@@ -167,6 +167,16 @@ public class IncidentService {
         return view(inc);
     }
 
+    /** 가족 피드에 한 줄 남기기 */
+    public IncidentView say(long incidentId, long guardianId, String text) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        if (text == null || text.isBlank()) throw new CareException("내용이 비어 있어요");
+        inc.say(g.name(), text.strip().length() > 200 ? text.strip().substring(0, 200) : text.strip());
+        changed(inc);
+        return view(inc);
+    }
+
     // ---------- 역할 카드 ----------
 
     public IncidentView acceptRole(long incidentId, long roleId, long guardianId) {

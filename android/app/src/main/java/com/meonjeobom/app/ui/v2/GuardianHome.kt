@@ -54,6 +54,8 @@ import com.meonjeobom.app.ui.theme.C
 class IncidentNav(
     val roles: () -> Unit, val decision: () -> Unit, val money: () -> Unit, val split: () -> Unit,
     val deadlines: () -> Unit, val prevent: () -> Unit, val timeline: () -> Unit, val report: () -> Unit,
+    /** 그 밖의 화면: calls · parentInfo · alerts · fall · rehab · homeCheck · costTable · claim · close · prevent */
+    val open: (String) -> Unit = {},
 )
 
 private val tabLabels = listOf("홈", "사고", "회복", "가족", "설정")
@@ -79,11 +81,11 @@ fun GuardianShell(startTab: Int, nav: IncidentNav, onAlarm: () -> Unit, onLogout
     Column(Modifier.fillMaxSize().background(C.Bg).statusBarsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
-                0 -> HomeTab(inc, onReport = nav.report, onIncident = { tab = 1 }, onCalls = { tab = 3 })
+                0 -> HomeTab(inc, onReport = nav.report, onIncident = { tab = 1 }, open = nav.open)
                 1 -> IncidentTab(inc, nav)
-                2 -> PreventBody(inc)
-                3 -> FamilyTab(inc)
-                else -> SettingsTab(onLogout)
+                2 -> RecoveryTab(inc, nav.open)
+                3 -> FeedTab(inc) { nav.open("calls") }
+                else -> SettingsTab(nav.open, onLogout)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(C.Line))
@@ -113,11 +115,11 @@ private fun TabColumn(content: @Composable () -> Unit) {
 
 /** 20 평소 홈 */
 @Composable
-private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit, onCalls: () -> Unit) {
+private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit, open: (String) -> Unit) {
     TabColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("어머니 (김순자 님)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
-            Text("가족 3명이 함께 봐요", fontSize = 14.sp, color = C.Gray)
+            Text("어머니 (김순자 님) ›", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f).clickable { open("parentInfo") })
+            Text("🔔 알림", fontSize = 14.sp, color = C.Gray, modifier = Modifier.clickable { open("alerts") }.padding(4.dp))
         }
         if (inc != null) {
             Card(color = C.Red, onClick = onIncident) {
@@ -160,7 +162,7 @@ private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit
             Spacer(Modifier.height(4.dp))
             Btn("상황 알리기", onReport, bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE), height = 52.dp, fontSize = 16)
         }
-        Card(onClick = onCalls) {
+        Card(onClick = { open("calls") }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     P("다음 AI 안부전화", 13)
@@ -177,40 +179,6 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B64DA)).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Text(label, fontSize = 12.sp, color = Color.White)
         Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-    }
-}
-
-/** 가족 탭: 사고 진행 기록 + AI 안부전화 기록 */
-@Composable
-private fun FamilyTab(inc: Incident?) {
-    Column(Modifier.fillMaxSize()) {
-        if (inc != null) {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                H("가족 피드", 20)
-                Card { TimelineRows(inc, 5) }
-            }
-        }
-        CallHistoryTab(Modifier.weight(1f))
-    }
-}
-
-/** 설정 탭: 이 폰이 누구인지 (시연에서 삼 남매를 바꿔 가며 본다) + 안부전화 시각 */
-@Composable
-private fun SettingsTab(onLogout: () -> Unit) {
-    val me by Session.guardianId.collectAsState()
-    TabColumn {
-        H("설정", 20)
-        Card {
-            H("이 폰은 누구인가요")
-            P("시연용: 고른 사람으로 수락·투표·동의가 나가요.")
-            RowGap {
-                listOf(101L to "김민지", 102L to "김민수", 103L to "김민서").forEach { (id, name) ->
-                    SmallBtn(name, { Session.guardianId.value = id }, Modifier.weight(1f), primary = me == id)
-                }
-            }
-        }
-        CallTimesCard()
-        GrayBtn("처음 화면으로", onLogout)
     }
 }
 

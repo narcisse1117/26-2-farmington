@@ -95,8 +95,6 @@ fun ParentConsentScreen(onDone: () -> Unit) {
             scope.launch {
                 runCatching {
                     IncidentStore.api.saveConsent(Session.seniorId, body("health" to health, "insurance" to insurance, "callSummary" to callSummary))
-                    // 해커톤 범위: 보험 캡처 대신 시연용 보험을 등록한다
-                    if (insurance) IncidentStore.api.demoInsurance(Session.seniorId)
                 }.onSuccess { onDone() }.onFailure { error = "저장하지 못했어요. 다시 눌러 주세요" }
             }
         }, height = 62.dp)
@@ -150,7 +148,7 @@ private fun seniorIncident(): SeniorIncident? {
 
 /** 19 평소 홈 */
 @Composable
-fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> Unit) {
+fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> Unit, onBuddy: () -> Unit = {}, onRecovery: () -> Unit = {}, onSettings: () -> Unit = {}) {
     val context = LocalContext.current
     val inc = seniorIncident()
     var okSaid by remember { mutableStateOf(false) }
@@ -159,9 +157,9 @@ fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> U
         P(today(), 15)
         Text("김순자 님,\n안녕하세요", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 40.sp)
         if (inc != null) {
-            Card(color = C.BlueBg2, border = C.BlueLine, onClick = onStatus) {
+            Card(color = C.BlueBg2, border = C.BlueLine, onClick = if (inc.recovering) onRecovery else onStatus) {
                 H(inc.headline, 18, C.Blue)
-                P("눌러서 지금 상황 보기 ›", 16, C.Sub)
+                P(if (inc.recovering) "눌러서 오늘 할 일 보기 ›" else "눌러서 지금 상황 보기 ›", 16, C.Sub)
             }
         } else {
             Card {
@@ -181,7 +179,7 @@ fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> U
             }
         }
         Btn(if (okSaid) "✓ 자녀에게 전했어요" else "✓ 괜찮아요", { okSaid = true }, bg = C.Green, height = 72.dp, fontSize = 24)
-        Card(color = C.BlueBg) {
+        Card(color = C.BlueBg, onClick = onBuddy) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).clip(CircleShape).background(C.Blue), contentAlignment = Alignment.Center) {
                     Text("봄", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -198,12 +196,13 @@ fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> U
             GrayBtn("내 의료 정보", onMedical, Modifier.weight(1f), height = 62.dp)
             GrayBtn("자녀에게 전화", { dial(context, "") }, Modifier.weight(1f), height = 62.dp)
         }
+        Text("처음 화면으로 (로그아웃)", fontSize = 14.sp, color = C.Dim, modifier = Modifier.clickable(onClick = onSettings).padding(vertical = 8.dp))
     }
 }
 
 /** 30 도와주세요 누른 뒤 (sent=false 면 '내 의료 정보'로만 연다) */
 @Composable
-fun ParentSosScreen(sent: Boolean, onBack: () -> Unit, onStatus: () -> Unit) {
+fun ParentSosScreen(sent: Boolean, onBack: () -> Unit, onStatus: () -> Unit, onLockCard: () -> Unit = {}) {
     val context = LocalContext.current
     val result by SosSender.result.collectAsState()
     var health by remember { mutableStateOf<Health?>(null) }
@@ -213,7 +212,7 @@ fun ParentSosScreen(sent: Boolean, onBack: () -> Unit, onStatus: () -> Unit) {
     }
     Page(bottom = {
         Btn("119 전화", { dial(context, "119") }, bg = C.Bg, fg = C.Ink, border = C.Line, height = 68.dp, fontSize = 22)
-        if (sent) GrayBtn("지금 상황 보기", onStatus, height = 62.dp)
+        if (sent) GrayBtn("지금 상황 보기", onStatus, height = 62.dp) else GrayBtn("잠금화면 카드 미리보기", onLockCard, height = 62.dp)
         GrayBtn(if (sent) "잘못 눌렀어요" else "돌아가기", onBack, height = 62.dp)
     }) {
         Spacer(Modifier.height(8.dp))

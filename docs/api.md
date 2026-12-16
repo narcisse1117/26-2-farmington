@@ -115,6 +115,7 @@
 | 실시간 갱신 | GET | /api/incidents/{incidentId}/stream | SSE. `change` (`{"incidentId":7,"seniorId":1}`) 오면 다시 읽기. 앱은 2초 폴링으로 대신해도 됨 |
 | 첫 칸에서 고르기 | POST | /api/guardian/incidents/{incidentId}/first/choose | `{"guardianId":101,"name":"국립중앙의료원"}` (입원형이면 `hospital`이 됨) |
 | 찾았어요 (실종만) | POST | /api/guardian/incidents/{incidentId}/found | `{"guardianId":101,"hurt":false}` → 예방 에이전트가 돈다 |
+| 가족 피드에 남기기 | POST | /api/guardian/incidents/{incidentId}/messages | `{"guardianId":101,"text":"토요일 간병은 제가 맡을게요"}` → `timeline`에 들어감 |
 | 마무리 | POST | /api/guardian/incidents/{incidentId}/close | `{"guardianId":101}` → `CLOSED` |
 
 ```json
@@ -224,7 +225,8 @@
 {"incidentId": 7, "typeLabel": "외상골절", "headline": "자녀들이 병원과 간병을 정리하고 있어요", "sub": "입원 1일째",
  "who": [{"name": "김민지", "doing": "병원 수속"}, {"name": "김민수", "doing": "보험 청구"}],
  "insurance": [{"text": "보험에서 약 210만원이 나와요", "docs": ["진료비 영수증", "진료비 세부내역서"]}],
- "moneyLine": "병원비는 자녀들이 정리했어요"}
+ "moneyLine": "병원비는 자녀들이 정리했어요",
+ "recovering": false}      // 퇴원 통보 뒤면 true → 부모님 앱이 '오늘 할 일' 화면을 보여 준다
 ```
 
 - 보험금은 어머님 돈이라 어머님도 본다. 자녀끼리 나누는 금액·투표는 보내지 않는다.

@@ -82,6 +82,12 @@ public class IncidentController {
     @PostMapping("/guardian/incidents/{id}/first/choose")
     public IncidentView choose(@PathVariable long id, @RequestBody ChooseBody b) { return incidents.chooseFirst(id, b.guardianId(), b.name()); }
 
+    public record MessageBody(long guardianId, String text) {}
+
+    /** 가족 피드에 남기기 → timeline 에 들어간다 */
+    @PostMapping("/guardian/incidents/{id}/messages")
+    public IncidentView message(@PathVariable long id, @RequestBody MessageBody b) { return incidents.say(id, b.guardianId(), b.text()); }
+
     public record DeclineBody(long guardianId, String reason) {}
 
     @PostMapping("/guardian/incidents/{id}/roles/{roleId}/accept")

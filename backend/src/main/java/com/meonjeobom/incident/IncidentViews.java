@@ -27,7 +27,7 @@ public final class IncidentViews {
 
     /** 부모님용: 형제 분담·투표는 넣지 않는다. 보험금은 어머님 돈이라 넣는다 */
     public record SeniorIncidentView(long incidentId, String typeLabel, String headline, String sub, List<Who> who,
-                                     List<InsuranceLine> insurance, String moneyLine) {}
+                                     List<InsuranceLine> insurance, String moneyLine, boolean recovering) {}
 
     public static IncidentView guardian(Incident inc, boolean running) {
         Facts facts = inc.facts();
@@ -54,6 +54,6 @@ public final class IncidentViews {
         String sub = inc.admitted() ? "입원 " + days + "일째" : days + "일째";
         Split s = inc.split();
         String moneyLine = f == null ? null : s != null && "AGREED".equals(s.state()) ? "병원비는 자녀들이 정리했어요" : "병원비는 자녀들이 챙기고 있어요";
-        return new SeniorIncidentView(inc.id, inc.type().label, headline, sub, List.copyOf(who), List.copyOf(ins), moneyLine);
+        return new SeniorIncidentView(inc.id, inc.type().label, headline, sub, List.copyOf(who), List.copyOf(ins), moneyLine, inc.dischargeDate() != null);
     }
 }

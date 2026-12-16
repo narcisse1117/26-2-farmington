@@ -6,6 +6,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.meonjeobom.app.data.Session
+import com.meonjeobom.app.ui.v2.*
 import com.meonjeobom.app.ui.v2.AlarmScreen
 import com.meonjeobom.app.ui.v2.DeadlinesScreen
 import com.meonjeobom.app.ui.v2.DecisionScreen
@@ -31,26 +33,52 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     fun ready() = nav.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
     val back: () -> Unit = { if (ready()) nav.popBackStack() }
     fun go(route: String) { if (ready()) nav.navigate(route) }
-    fun toStart() { nav.navigate(Routes.ROLE) { popUpTo(nav.graph.id) { inclusive = true } } }
+    fun toStart() { Session.signOut(); nav.navigate(Routes.START) { popUpTo(nav.graph.id) { inclusive = true } } }
+    /** 가입이 끝나면 홈으로: 가입 화면들은 기록에서 지운다 */
+    fun home(role: String, route: String) { Session.signIn(role); nav.navigate(route) { popUpTo(nav.graph.id) { inclusive = true } } }
     /** 사고가 열리면 사고 탭으로: 입구 화면들은 기록에서 지운다 */
-    fun toIncident() { nav.navigate(Routes.GUARDIAN_INCIDENT) { popUpTo(Routes.ROLE) } }
+    fun toIncident() { nav.navigate(Routes.GUARDIAN_INCIDENT) { popUpTo(Routes.GUARDIAN) } }
 
     val incidentNav = IncidentNav(
         roles = { go(Routes.ROLES) }, decision = { go(Routes.DECISION) }, money = { go(Routes.MONEY) }, split = { go(Routes.SPLIT) },
         deadlines = { go(Routes.DEADLINES) }, prevent = { go(Routes.PREVENT) }, timeline = { go(Routes.TIMELINE) }, report = { go(Routes.REPORT) },
+        open = { name -> if (name == "prevent") go(Routes.PREVENT) else go(Routes.EXTRA + "/" + name) },
     )
 
-    NavHost(navController = nav, startDestination = Routes.ROLE) {
-        composable(Routes.ROLE) { RoleScreen(onGuardian = { go(Routes.GUARDIAN) }, onParent = { go(Routes.PARENT_CONSENT) }) }
+    val start = when (Session.role()) { "guardian" -> Routes.GUARDIAN; "parent" -> Routes.PARENT; else -> Routes.START }
+
+    NavHost(navController = nav, startDestination = start) {
+        // 가입 (시연용 로그인)
+        composable(Routes.START) { StartScreen(onStart = { go(Routes.PERMISSION) }, onInvited = { go(Routes.PERMISSION) }) }
+        composable(Routes.PERMISSION) { PermissionScreen(onAllow = { go(Routes.PHONE) }) }
+        composable(Routes.PHONE) { PhoneScreen(onClose = back, onNext = { go(Routes.CODE) }) }
+        composable(Routes.CODE) { CodeScreen(onClose = back, onNext = { go(Routes.TERMS) }) }
+        composable(Routes.TERMS) { TermsScreen(onNext = { go(Routes.ROLE) }) }
+        composable(Routes.ROLE) { RoleScreen(onGuardian = { go(Routes.ME) }, onParent = { go(Routes.PARENT_CODE) }) }
+        composable(Routes.ME) { MeScreen(onNext = { go(Routes.WELCOME) }) }
+        composable(Routes.WELCOME) { WelcomeScreen(onNext = { go(Routes.INTRO) }) }
+        composable(Routes.INTRO) { IntroScreen(onNext = { go(Routes.ONBOARD_PARENT) }) }
+        composable(Routes.ONBOARD_PARENT) { OnboardParentScreen(onBack = back, onNext = { go(Routes.ONBOARD_HEALTH) }) }
+        composable(Routes.ONBOARD_HEALTH) { OnboardHealthScreen(onBack = back, onNext = { go(Routes.ONBOARD_FAMILY) }) }
+        composable(Routes.ONBOARD_FAMILY) { OnboardFamilyScreen(onBack = back, onNext = { go(Routes.ONBOARD_CONNECT) }) }
+        composable(Routes.ONBOARD_CONNECT) { OnboardConnectScreen(onBack = back, onDone = { home("guardian", Routes.GUARDIAN) }) }
 
         // 부모님
-        composable(Routes.PARENT_CONSENT) { ParentConsentScreen(onDone = { go(Routes.PARENT) }) }
+        composable(Routes.PARENT_CODE) { ParentCodeScreen(onNext = { go(Routes.PARENT_CONFIRM) }) }
+        composable(Routes.PARENT_CONFIRM) { ParentConfirmScreen(onYes = { go(Routes.PARENT_CONSENT) }, onNo = back) }
+        composable(Routes.PARENT_CONSENT) { ParentConsentScreen(onDone = { go(Routes.PARENT_HEALTH) }) }
+        composable(Routes.PARENT_HEALTH) { ParentHealthScreen(onNext = { go(Routes.PARENT_INSURANCE) }) }
+        composable(Routes.PARENT_INSURANCE) { ParentInsuranceScreen(onDone = { home("parent", Routes.PARENT) }) }
         composable(Routes.PARENT) {
-            ParentHomeScreen(onSos = { go(Routes.PARENT_SOS) }, onMedical = { go(Routes.PARENT_MEDICAL) }, onStatus = { go(Routes.PARENT_STATUS) })
+            ParentHomeScreen(onSos = { go(Routes.PARENT_SOS) }, onMedical = { go(Routes.PARENT_MEDICAL) }, onStatus = { go(Routes.PARENT_STATUS) },
+                onBuddy = { go(Routes.PARENT_BUDDY) }, onRecovery = { go(Routes.PARENT_RECOVERY) }, onSettings = { toStart() })
         }
         composable(Routes.PARENT_SOS) { ParentSosScreen(sent = true, onBack = back, onStatus = { go(Routes.PARENT_STATUS) }) }
-        composable(Routes.PARENT_MEDICAL) { ParentSosScreen(sent = false, onBack = back, onStatus = {}) }
+        composable(Routes.PARENT_MEDICAL) { ParentSosScreen(sent = false, onBack = back, onStatus = {}, onLockCard = { go(Routes.PARENT_LOCK) }) }
         composable(Routes.PARENT_STATUS) { ParentStatusScreen(onBack = back) }
+        composable(Routes.PARENT_BUDDY) { BuddyScreen(onBack = back) }
+        composable(Routes.PARENT_LOCK) { LockCardScreen(onBack = back) }
+        composable(Routes.PARENT_RECOVERY) { ParentRecoveryScreen(onBack = back, onSos = { go(Routes.PARENT_SOS) }, onStatus = { go(Routes.PARENT_STATUS) }) }
 
         // 자녀
         composable(Routes.GUARDIAN) { GuardianShell(startTab = 0, nav = incidentNav, onAlarm = { nav.navigate(Routes.ALARM) }, onLogout = { toStart() }) }
@@ -64,10 +92,23 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         }
         composable(Routes.ROLES) { RolesScreen(onBack = back) }
         composable(Routes.DECISION) { DecisionScreen(onBack = back) }
-        composable(Routes.MONEY) { MoneyScreen(onBack = back, onSplit = { go(Routes.SPLIT) }) }
+        composable(Routes.MONEY) { MoneyScreen(onBack = back, onSplit = { go(Routes.SPLIT) }, open = incidentNav.open) }
         composable(Routes.SPLIT) { SplitScreen(onBack = back) }
         composable(Routes.DEADLINES) { DeadlinesScreen(onBack = back) }
         composable(Routes.PREVENT) { PreventScreen(onBack = back) }
         composable(Routes.TIMELINE) { TimelineScreen(onBack = back) }
+        composable(Routes.EXTRA + "/{name}") { entry ->
+            when (entry.arguments?.getString("name")) {
+                "calls" -> CallLogScreen(onBack = back)
+                "parentInfo" -> ParentInfoScreen(onBack = back)
+                "alerts" -> AlertsScreen(onBack = back)
+                "fall" -> FallScreen(onBack = back, onConfirmed = { toIncident() })
+                "rehab" -> RehabScreen(onBack = back)
+                "homeCheck" -> HomeCheckScreen(onBack = back)
+                "costTable" -> CostTableScreen(onBack = back)
+                "claim" -> ClaimScreen(onBack = back)
+                else -> CloseScreen(onBack = back, onClosed = { nav.navigate(Routes.GUARDIAN) { popUpTo(nav.graph.id) { inclusive = true } } })
+            }
+        }
     }
 }

@@ -68,8 +68,9 @@ data class SeniorWho(val name: String, val doing: String)
 data class InsuranceLine(val text: String, val docs: List<String>)
 data class SeniorIncident(
     val incidentId: Long, val typeLabel: String, val headline: String, val sub: String?,
-    val who: List<SeniorWho>, val insurance: List<InsuranceLine>, val moneyLine: String?,
+    val who: List<SeniorWho>, val insurance: List<InsuranceLine>, val moneyLine: String?, val recovering: Boolean = false,
 )
+data class Policy(val insurer: String?, val product: String, val version: String?, val kind: String?, val silsonGeneration: Int?, val coverageCount: Int)
 
 private typealias Json = Map<String, @JvmSuppressWildcards Any>
 
@@ -124,7 +125,13 @@ interface IncidentService {
     suspend fun health(@Path("seniorId") seniorId: Long): Health
 
     @POST("api/senior/{seniorId}/insurance/demo")
-    suspend fun demoInsurance(@Path("seniorId") seniorId: Long): List<Map<String, Any>>
+    suspend fun demoInsurance(@Path("seniorId") seniorId: Long): List<Policy>
+
+    @GET("api/senior/{seniorId}/insurance")
+    suspend fun insurance(@Path("seniorId") seniorId: Long): List<Policy>
+
+    @POST("api/guardian/incidents/{id}/messages")
+    suspend fun message(@Path("id") id: Long, @Body body: Json): Incident
 }
 
 /** 이 폰이 누구인지. 시연 가구: 어머니 1, 자녀 101 민지 · 102 민수 · 103 민서 (설정 탭에서 바꾼다) */
@@ -133,6 +140,31 @@ object Session {
     val guardianId = MutableStateFlow(101L)
     /** 긴급 알림 화면을 이미 띄운 사고 */
     var alarmShownFor = 0L
+    /** 가입 화면에서 넣은 값 (시연: 서버에 보내지 않고 화면에만 쓴다) */
+    var phone = ""
+    var myName = "김민지"
+
+    private var prefs: android.content.SharedPreferences? = null
+
+    /** 앱을 다시 켜도 로그인한 역할로 바로 들어가게 폰에 적어 둔다 */
+    fun init(context: android.content.Context) {
+        val p = context.getSharedPreferences("session", android.content.Context.MODE_PRIVATE)
+        prefs = p
+        guardianId.value = p.getLong("guardianId", 101L)
+        myName = p.getString("name", "김민지") ?: "김민지"
+    }
+
+    /** "guardian" · "parent" · 아직 가입 전이면 null */
+    fun role(): String? = prefs?.getString("role", null)
+
+    fun signIn(role: String) { prefs?.edit()?.putString("role", role)?.putString("name", myName)?.apply() }
+
+    fun setGuardian(id: Long) {
+        guardianId.value = id
+        prefs?.edit()?.putLong("guardianId", id)?.apply()
+    }
+
+    fun signOut() { prefs?.edit()?.clear()?.apply() }
 }
 
 fun body(vararg pairs: Pair<String, Any?>): Map<String, Any> {

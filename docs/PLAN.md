@@ -1,7 +1,7 @@
 # 향덕 구현 계획 (해커톤 전 사전 코딩)
 
 > **진행 상황 (12/16)**: 0~7단계 구현 끝, 서버 테스트 46개 통과. 남은 것은 8단계(배포·리허설).
-> 계획과 다르게 한 것: ① 동의·건강·보험은 DB(V4) 대신 메모리 (`incident/data/Profiles`) ② 보험 캡처 읽기는 빼고 시연용 보험 등록 (`POST …/insurance/demo`) ③ 플레이북 키 `on` → `when` ④ 패키지는 `incident`(+ `engine`·`calc`·`data`·`tool`·`llm`), 컨트롤러는 `api/IncidentController` ⑤ 에이전트 상태에 `FAILED` 추가 ⑥ 앱은 SSE 대신 2초 폴링 ⑦ 앱 P1·P2 화면(가입·온보딩 등)은 아직 없음: 시작 화면이 '누가 쓰나요'이고 시연 가구(어머니 1, 자녀 101~103)에 바로 붙는다.
+> 계획과 다르게 한 것: ① 동의·건강·보험은 DB(V4) 대신 메모리 (`incident/data/Profiles`) ② 보험 캡처 읽기는 빼고 시연용 보험 등록 (`POST …/insurance/demo`) ③ 플레이북 키 `on` → `when` ④ 패키지는 `incident`(+ `engine`·`calc`·`data`·`tool`·`llm`), 컨트롤러는 `api/IncidentController` ⑤ 에이전트 상태에 `FAILED` 추가 ⑥ 앱은 SSE 대신 2초 폴링 ⑦ 앱은 49개 화면이 모두 이어진다. 로그인은 시연용(아무 번호·아무 숫자 6자리, 문자 안 나감)이고 가입 정보는 서버에 보내지 않는다: 누구로 들어오든 시연 가구(어머니 1, 자녀 101~103)에 붙는다. 워치 낙상·집 사진 점검·말벗·회복 리포트·알림 목록은 예시 값 화면.
 > 시연: 대시보드나 curl 로 `POST /api/ops/demo/replay?scenario=fracture&speed=5` (끝까지 약 20초), 처음으로는 `POST /api/ops/incidents/reset`.
 
 이 문서는 한 번에 끝까지 구현하기 위한 작업 순서다. 위에서부터 차례로 하고, 각 단계의 "완료 조건"을 확인한 뒤 다음으로 넘어간다.

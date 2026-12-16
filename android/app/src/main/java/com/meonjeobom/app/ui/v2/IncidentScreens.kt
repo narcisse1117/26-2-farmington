@@ -179,9 +179,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
             Divider()
             LinkRow("진행 기록", "${inc.timeline.size}건", nav.timeline)
         }
-        Text("사고 대응 마치기", fontSize = 14.sp, color = C.Dim, modifier = Modifier.clickable {
-            IncidentStore.act { api, me -> api.close(inc.incidentId, body("guardianId" to me)) }
-        }.padding(vertical = 6.dp))
+        Text("사고 대응 마치기 ›", fontSize = 14.sp, color = C.Dim, modifier = Modifier.clickable { nav.open("close") }.padding(vertical = 6.dp))
         P("이름·금액·병원은 예시예요. 실제 신고와 문자는 보내지 않아요.", 12, C.Dim)
         Spacer(Modifier.height(16.dp))
     }
@@ -340,7 +338,7 @@ fun DecisionScreen(onBack: () -> Unit) {
 
 /** 37 비용과 분담: 사실 먼저 */
 @Composable
-fun MoneyScreen(onBack: () -> Unit, onSplit: () -> Unit) {
+fun MoneyScreen(onBack: () -> Unit, onSplit: () -> Unit, open: (String) -> Unit = {}) {
     val inc by IncidentStore.incident.collectAsState()
     val i = inc
     val m = i?.money
@@ -388,6 +386,10 @@ fun MoneyScreen(onBack: () -> Unit, onSplit: () -> Unit) {
                 SmallBtn("간병 하루 기록", { IncidentStore.act { api, me -> api.contribute(i.incidentId, body("guardianId" to me, "kind" to "CARE_DAY", "days" to 1)) } }, Modifier.weight(1f), primary = false)
                 SmallBtn("병원 동행 기록", { IncidentStore.act { api, me -> api.contribute(i.incidentId, body("guardianId" to me, "kind" to "VISIT")) } }, Modifier.weight(1f), primary = false)
             }
+        }
+        RowGap {
+            SmallBtn("비용 비교표", { open("costTable") }, Modifier.weight(1f), primary = false)
+            SmallBtn("보험과 영수증", { open("claim") }, Modifier.weight(1f), primary = false)
         }
         Message()
         if (m.split == null) Btn("분담안 요청하기", { IncidentStore.act(onSplit) { api, me -> api.split(i.incidentId, body("guardianId" to me)) } })
