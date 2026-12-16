@@ -29,6 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +50,7 @@ import com.meonjeobom.app.ui.theme.C
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -110,6 +115,7 @@ fun ParentConsentScreen(onDone: () -> Unit) {
         ConsentRow("약·지병·알레르기", "119와 병원에 바로 전해요", health) { health = !health }
         ConsentRow("보험", "병원비·간병비를 계산해요", insurance) { insurance = !insurance }
         ConsentRow("안부전화 내용 요약", "통화 내용을 자녀가 봐요", callSummary) { callSummary = !callSummary }
+        LocationShareCard()
         Card(color = C.ChipBg) { P(notice, 16, C.Sub) }
     }
 }
@@ -213,66 +219,167 @@ fun ParentSettingsTab(onLogout: () -> Unit) {
         ConsentRow("약·지병·알레르기", "119와 병원에 바로 전해요", now?.health) { if (now != null) save(health = !now.health) }
         ConsentRow("보험", "병원비·간병비를 계산해요", now?.insurance) { if (now != null) save(insurance = !now.insurance) }
         ConsentRow("안부전화 내용 요약", "통화 내용을 자녀가 봐요", now?.callSummary) { if (now != null) save(callSummary = !now.callSummary) }
+        LocationShareCard()
         if (message != null) P(message!!, 16, C.Sub)
         Spacer(Modifier.height(8.dp))
         GrayBtn("처음 화면으로 (로그아웃)", onLogout, height = 58.dp)
     }
 }
 
-/** 부모님 '오늘 할 일' (아래 메뉴): 약 드시기·몸 상태·재활 운동. 누르면 서버에 남아 자녀의 회복 경과 리포트가 된다 */
+/**
+ * 부모님 '오늘 할 일' (아래 메뉴): 약 드실 시간 · 오늘 일정 · 재활 운동 · 몸 상태 · 퇴원 안내문.
+ * 누른 것은 서버에 남아(오늘 날짜) 자녀의 회복 경과 리포트가 된다. 다른 탭에 갔다 와도 그대로.
+ */
 @Composable
 fun ParentTodayTab(onSos: () -> Unit) {
     val scope = rememberCoroutineScope()
     var t by remember { mutableStateOf<com.meonjeobom.app.data.TodayView?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var follow by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { IncidentStore.api.today(Session.seniorId) }.onSuccess { t = it }.onFailure { error = "기록을 불러오지 못했어요" } }
-    fun mark(kind: String, value: String?, done: Boolean = true) {
+    /** 여러 개를 차례로 남긴다 (한 때의 약을 한 번에 '먹었어요') */
+    fun mark(items: List<Triple<String, String?, Boolean>>) {
         scope.launch {
-            runCatching { IncidentStore.api.markToday(Session.seniorId, body("kind" to kind, "value" to value, "done" to done)) }
-                .onSuccess { t = it; error = null }.onFailure { error = "전하지 못했어요. 다시 눌러 주세요" }
+            runCatching {
+                var last: com.meonjeobom.app.data.TodayView? = null
+                for ((kind, value, done) in items) last = IncidentStore.api.markToday(Session.seniorId, body("kind" to kind, "value" to value, "done" to done))
+                last
+            }.onSuccess { if (it != null) t = it; error = null }.onFailure { error = "전하지 못했어요. 다시 눌러 주세요" }
         }
     }
     val now = t
     Page {
         Spacer(Modifier.height(8.dp))
-        P(if (now?.recovering == true) "회복 중 · " + today() else today(), 15)
-        Text("오늘 할 일", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                P(if (now?.recovering == true) "회복 중 · " + today() else today(), 15)
+                Text("오늘 할 일", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+            }
+            Btn("도와주세요", { SosSender.send(Session.seniorId); onSos() }, Modifier, bg = C.Red, height = 48.dp, fontSize = 17)
+        }
         if (error != null) P(error!!, 16, C.RedInk)
+
+        // 약 드실 시간: 지금 시각에 맞는 때(아침·점심·저녁·자기 전)의 약만
+        val slot = medSlot(now?.medicines.orEmpty())
         Card(color = C.Bg, border = C.Blue) {
-            Text("약 드시기", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.Ink)
-            val meds = now?.medicines.orEmpty()
-            if (now != null && meds.isEmpty()) P("자녀가 약을 넣어 두면 여기에 나와요.", 16)
-            // 아침·점심·저녁·자기 전으로 나눠 보여 준다 (하루 두 번 드시는 약은 아침·저녁 둘 다에 나오고, 한 번 누르면 오늘 드신 걸로)
-            val groups = now?.schedule ?: mapOf("" to meds)
-            groups.forEach { (slot, list) ->
-                if (slot.isNotBlank()) Text(slot, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Blue, modifier = Modifier.padding(top = 6.dp))
-                list.forEach { m ->
-                    val done = m in now?.medsTaken.orEmpty()
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(m.substringBefore(" 아침").substringBefore(" 저녁").substringBefore(" 점심").substringBefore(" 자기 전"), fontSize = 18.sp, color = C.Ink, modifier = Modifier.weight(1f))
-                        Btn(if (done) "✓ 먹었어요" else "먹었어요", { mark("MED", m, !done) }, Modifier.width(128.dp),
-                            bg = if (done) C.Green else C.Blue, height = 50.dp, fontSize = 16)
+            Row {
+                Text("약 드실 시간", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Blue, modifier = Modifier.weight(1f))
+                if (slot != null) Text(slot.clock, fontSize = 16.sp, color = C.Gray)
+            }
+            if (slot == null) P(if (now == null) "불러오는 중…" else "자녀가 약을 넣어 두면 여기에 나와요.", 16)
+            else {
+                Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(84.dp).clip(RoundedCornerShape(16.dp)).background(C.BlueBg), contentAlignment = Alignment.Center) {
+                        Text("💊", fontSize = 34.sp)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        H("${slot.name} 약 ${slot.meds.size}가지", 23)
+                        P(slot.meds.joinToString(", ") { it.substringBefore(" ") }, 16, C.Sub)
+                        P(if (slot.name == "자기 전") "주무시기 전에" else "식사하고 30분 뒤", 16, C.Sub)
                     }
                 }
+                val done = slot.meds.all { it in now?.medsTaken.orEmpty() }
+                Btn(if (done) "✓ 먹었어요" else "먹었어요", { mark(slot.meds.map { Triple("MED", it, !done) }) },
+                    bg = if (done) C.Green else C.Blue, height = 64.dp, fontSize = 22)
             }
         }
-        if (now?.recovering == true) Card {
-            Row { Text("재활 운동", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f)); Text(if (now.exercise) "오늘 했어요" else "오늘 아직", fontSize = 15.sp, color = C.Gray) }
-            H("앉아서 무릎 펴기 · 10번 × 2세트", 19)
-            Btn(if (now.exercise) "✓ 했어요" else "했어요", { mark("EXERCISE", null, !now.exercise) }, bg = if (now.exercise) C.Green else C.Blue, height = 58.dp, fontSize = 19)
+
+        // 오늘 일정 (시연용 예시 일정)
+        Card(color = C.Bg, border = C.Line) {
+            Text("오늘 일정", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Sub)
+            ScheduleRow("오후", "2:00", "방문간호사가 와요", "상처 소독, 혈압 확인", C.Blue)
+            Divider()
+            ScheduleRow("내일", "10:00", "정형외과 외래", "딸 민지가 9시에 모시러 와요", C.Gray)
         }
-        Card {
-            H("오늘 몸은 어떠세요?", 18)
-            val feel = now?.feel
+
+        // 재활 운동
+        val moved = now?.exercise == true
+        Card(color = C.Bg, border = C.Line) {
+            Row {
+                Text("재활 운동", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Sub, modifier = Modifier.weight(1f))
+                Text(if (moved) "오늘 했어요" else "하루 한 번", fontSize = 15.sp, color = C.Gray)
+            }
+            Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(width = 120.dp, height = 84.dp).clip(RoundedCornerShape(16.dp)).background(C.ChipBg), contentAlignment = Alignment.Center) {
+                    Text("▶", fontSize = 28.sp, color = C.Dim)
+                }
+                Spacer(Modifier.width(14.dp))
+                H("앉아서 무릎 펴기\n10번 × 2세트", 20)
+            }
+            if (follow) P("의자에 앉아 한쪽 다리를 천천히 쭉 펴고, 5초 세고 내려요. 아프면 멈추세요.", 16, C.Sub)
             RowGap {
-                listOf(Triple("좋아요", C.GreenBg, C.GreenInk), Triple("보통", C.OrangeBg, C.OrangeInk), Triple("아파요", C.RedBg, C.RedInk)).forEach { (f, bg, fg) ->
-                    Btn(f, { mark("FEEL", f) }, Modifier.weight(1f), bg = if (feel == null || feel == f) bg else C.ChipBg, fg = fg, height = 58.dp, fontSize = 16)
+                Btn("따라 하기", { follow = !follow }, Modifier.weight(1f), bg = C.Bg, fg = C.Blue, border = C.Blue, height = 58.dp, fontSize = 18)
+                Btn(if (moved) "✓ 했어요" else "했어요", { mark(listOf(Triple("EXERCISE", null, !moved))) }, Modifier.weight(1f),
+                    bg = if (moved) C.Green else C.BlueBg, fg = if (moved) Color.White else C.Blue, height = 58.dp, fontSize = 18)
+            }
+        }
+
+        // 몸 상태 (서버 값: 좋아요·보통·아파요)
+        val feel = now?.feel
+        Card(color = C.Bg, border = C.Line) {
+            Text("오늘 몸은 어떠세요?", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Sub)
+            RowGap {
+                listOf(Triple("좋아요", "좋아요", C.GreenBg to C.GreenInk), Triple("그저\n그래요", "보통", C.OrangeBg to C.OrangeInk),
+                    Triple("아파요", "아파요", C.RedBg to C.RedInk)).forEach { (label, value, colors) ->
+                    val (bg, fg) = colors
+                    val on = feel == value
+                    Btn(label, { mark(listOf(Triple("FEEL", value, true))) }, Modifier.weight(1f), bg = if (on) bg else C.Card, fg = fg,
+                        border = if (on) fg else C.Line, height = 72.dp, fontSize = 18)
                 }
             }
             if (feel == "아파요") {
                 P("자녀들에게 알렸어요. 많이 아프시면 눌러 주세요.", 16, C.RedInk)
                 Btn("도와주세요", { SosSender.send(Session.seniorId); onSos() }, bg = C.Red, height = 56.dp)
             } else if (feel != null) P("알려 주셔서 고마워요. 자녀들도 볼 수 있어요.", 16)
+        }
+
+        // 퇴원 안내문 (시연용 예시)
+        Box(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(18.dp)).clickable { notice = !notice }
+            .drawBehind {
+                drawRoundRect(C.Dim, cornerRadius = CornerRadius(18.dp.toPx()),
+                    style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
+            }, contentAlignment = Alignment.Center) {
+            Text(if (notice) "퇴원 안내문 접기" else "퇴원 안내문 보기", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.Sub)
+        }
+        if (notice) Card {
+            P("• 수술 부위는 물에 닿지 않게 해 주세요", 16, C.Sub)
+            P("• 다음 외래: 내일 오전 10시 정형외과", 16, C.Sub)
+            P("• 열이 나거나 많이 부으면 병원에 바로 연락하세요", 16, C.Sub)
+            P("예시 안내문이에요", 13, C.Dim)
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+private class MedSlot(val name: String, val clock: String, val meds: List<String>)
+
+/** 지금 시각 다음으로 올 복용 때(아침 → 점심 → 저녁 → 자기 전)와 그때 드실 약. 때가 안 적힌 약은 아침으로 */
+private fun medSlot(meds: List<String>): MedSlot? {
+    if (meds.isEmpty()) return null
+    val slots = listOf("아침" to "아침 8:00", "점심" to "점심 12:30", "저녁" to "저녁 6:00", "자기 전" to "밤 9:00")
+    fun of(name: String) = meds.filter { m -> name in m || (name == "아침" && slots.none { it.first in m }) }
+    val h = LocalTime.now().hour
+    val from = when { h < 11 -> 0; h < 15 -> 1; h < 20 -> 2; else -> 3 }
+    for (i in 0 until 4) {
+        val (name, clock) = slots[(from + i) % 4]
+        val list = of(name)
+        if (list.isNotEmpty()) return MedSlot(name, clock, list)
+    }
+    return null
+}
+
+@Composable
+private fun ScheduleRow(day: String, time: String, title: String, sub: String, tint: Color) {
+    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.width(80.dp)) {
+            Text(day, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = tint)
+            Text(time, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = tint)
+        }
+        Column(Modifier.weight(1f)) {
+            H(title, 20)
+            P(sub, 15, C.Gray)
         }
     }
 }

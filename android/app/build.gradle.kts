@@ -55,5 +55,7 @@ dependencies {
     implementation(libs.retrofit.gson)
     // 약 봉투 글자 읽기 (한국어 OCR, 모델이 앱에 들어 있어 폰 안에서만 읽는다)
     implementation("com.google.mlkit:text-recognition-korean:16.0.1")
+    // 자녀 앱 부모님 위치 지도 (OpenStreetMap 기반, 키 필요 없음)
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
     debugImplementation(libs.androidx.ui.tooling)
 }

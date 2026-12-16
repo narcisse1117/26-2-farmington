@@ -42,6 +42,7 @@ private val parentIcons = listOf(Icons.Outlined.Home, Icons.Outlined.Face, Icons
 @Composable
 fun ParentShell(startTab: Int = 0, onSos: () -> Unit, onMedical: () -> Unit, onLogout: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(startTab) }
+    LocationReporter() // 위치 공유를 켰을 때만, 앱이 켜져 있는 동안 위치를 보낸다
     Column(Modifier.fillMaxSize().background(C.Bg).statusBarsPadding()) {
         // 안쪽 화면들이 상태바·내비게이션 여백을 또 넣지 않게 여기서 써 버린다
         Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(WindowInsets.systemBars)) {

@@ -156,6 +156,21 @@
 - 약 이름은 앱이 약 봉투 사진(카메라·갤러리·파일)에서 **폰 안에서** 읽어 채운다 (ML Kit 한국어 OCR). 사진은 서버로 보내지 않고, 고른 약 이름만 저장한다.
 - 찾기 목록은 `resources/catalog/*.json` (지병은 KCD-8 코드). 이름 앞부분 일치 > 이름 포함 > 흔히 부르는 이름·코드 포함 순서. `q`가 비면 앞에서부터.
 
+### 2-1. 위치 공유 (부모님이 켜고, 보여 줄 자녀를 고른다)
+
+| 화면 | 메서드 | 경로 | 본문 |
+| --- | --- | --- | --- |
+| 동의 보기 | GET | /api/senior/{seniorId}/location-share (자녀도 /api/guardian/parents/{seniorId}/location-share) | → `{"on":true,"family":[{"id":101,"name":"김민지","relation":"딸","canSee":true}],"updatedAt":…}` |
+| 동의·보여 줄 자녀 저장 (부모님만) | PUT | /api/senior/{seniorId}/location-share | `{"on":true,"viewers":[101,103]}` · `viewers` 생략: 처음 켜면 자녀 모두, 켜져 있으면 그대로 |
+| 위치 보내기 (부모님 앱) | POST | /api/senior/{seniorId}/location | `{"lat":37.56,"lng":126.99,"accuracy":15}` · 꺼져 있으면 400 |
+| 지도 (자녀 앱) | GET | /api/guardian/parents/{seniorId}/location?guardianId=101 | → `{"shared","visible","message","homeLat","homeLng","last","trail":[{lat,lng,accuracy,at,source}],"viewerNames"}` |
+
+- 기본은 꺼짐. 끄면 쌓인 위치를 지운다. 위치는 24시간·500개까지만 둔다 (`location/LocationService`).
+- 고르지 않은 자녀는 `visible:false` + 이유(`message`)만 받고 위치는 빈 목록.
+- 부모님 앱은 공유가 켜져 있고 휴대폰 권한이 있을 때만, 앱을 켜 둔 동안 1분마다 보낸다 (백그라운드 위치는 쓰지 않음).
+- 시연 가구는 공유 켜짐(자녀 모두) + 오늘 지어낸 동선(`source:"예시"`)으로 시작한다.
+- 에이전트용 (서버 안): 예방 `LocationService.trailIfShared(seniorId)` — 동의했을 때만 최근 동선 · 중재 `LocationService.viewers(seniorId)` — 위치·수색 브리핑을 받을 자녀 id.
+
 ### 3. 보험 등록 (평소 한 번)
 
 | 화면 | 메서드 | 경로 | 본문 → 응답 |

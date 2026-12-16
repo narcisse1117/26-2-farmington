@@ -107,6 +107,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
                 "healthEdit" -> OnboardHealthScreen(onBack = back, onNext = back, edit = true)
                 "insuranceEdit" -> OnboardInsuranceScreen(onBack = back, onNext = back, edit = true)
                 "alerts" -> AlertsScreen(onBack = back)
+                "location" -> ParentMapScreen(onBack = back)
                 "fall" -> FallScreen(onBack = back, onConfirmed = { toIncident() })
                 "rehab" -> RehabScreen(onBack = back)
                 "homeCheck" -> HomeCheckScreen(onBack = back)

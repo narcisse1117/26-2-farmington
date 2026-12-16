@@ -72,6 +72,13 @@ data class Orchestrator(val label: String, val headline: String, val trigger: St
 
 data class Consent(val basic: Boolean, val health: Boolean, val insurance: Boolean, val callSummary: Boolean, val notice: String?)
 /** 지병·알레르기 찾기 결과. 지병은 code에 KCD-8 코드 */
+/** 위치 공유: 부모님이 켜고, 보여 줄 자녀를 고른다 */
+data class LocMember(val id: Long, val name: String, val relation: String?, val canSee: Boolean)
+data class LocShare(val on: Boolean, val family: List<LocMember>, val updatedAt: String?)
+data class LocPoint(val lat: Double, val lng: Double, val accuracy: Double?, val at: String, val source: String)
+data class LocMap(val shared: Boolean, val visible: Boolean, val message: String?, val seniorName: String?,
+                  val homeLat: Double?, val homeLng: Double?, val last: LocPoint?, val trail: List<LocPoint>, val viewerNames: List<String>)
+
 data class CatalogItem(val name: String, val code: String?, val group: String)
 data class Health(
     val medicines: List<String>?, val conditions: List<String>?, val allergies: List<String>?, val hospital: String?,
@@ -173,6 +180,18 @@ interface IncidentService {
 
     @PUT("api/senior/{seniorId}/consent")
     suspend fun saveConsent(@Path("seniorId") seniorId: Long, @Body body: Json): Consent
+
+    @GET("api/senior/{seniorId}/location-share")
+    suspend fun locationShare(@Path("seniorId") seniorId: Long): LocShare
+
+    @PUT("api/senior/{seniorId}/location-share")
+    suspend fun saveLocationShare(@Path("seniorId") seniorId: Long, @Body body: Json): LocShare
+
+    @POST("api/senior/{seniorId}/location")
+    suspend fun sendLocation(@Path("seniorId") seniorId: Long, @Body body: Json): LocPoint
+
+    @GET("api/guardian/parents/{seniorId}/location")
+    suspend fun parentLocation(@Path("seniorId") seniorId: Long, @Query("guardianId") guardianId: Long): LocMap
 
     @GET("api/senior/{seniorId}/health")
     suspend fun health(@Path("seniorId") seniorId: Long): Health
@@ -281,6 +300,7 @@ object Session {
         set(v) { prefs?.edit()?.putBoolean("notify", v)?.apply() }
 
     private var prefs: android.content.SharedPreferences? = null
+
 
     /** 앱을 다시 켜도 로그인한 역할로 바로 들어가게 폰에 적어 둔다 */
     fun init(context: android.content.Context) {

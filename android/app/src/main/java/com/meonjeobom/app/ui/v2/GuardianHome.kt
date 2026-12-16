@@ -139,6 +139,7 @@ private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit
                 }
             }
         }
+        ParentLocationCard { open("location") }
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("이번 주 위험 요약", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
