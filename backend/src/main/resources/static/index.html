@@ -169,10 +169,8 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
 <nav>
   <div class="brand"><img src="/img/shield.png" alt="" style="width:36px;height:36px;object-fit:contain"><div><b>함께이음</b><small>구청 통합돌봄 관제</small></div></div>
   <button class="ni on" data-v="incident">사고 대응<small>에이전트 5명이 움직이는 모습</small></button>
-  <button class="ni" data-v="live">실시간 관제<small>지금 확인 중인 건과 가구</small></button>
-  <button class="ni" data-v="house">가구별 기록<small>통화와 확인 기록</small></button>
+  <button class="ni" data-v="calls">안부전화<small>AI 통화 기록과 요약</small></button>
   <button class="ni" data-v="map">지도<small>공공데이터 레이어 · 응급실 실시간</small></button>
-  <button class="ni" data-v="demo">시연 제어<small>앱 버튼과 같은 API 호출</small></button>
   <div class="nh">동별 보기</div>
   <div id="dongs"></div>
   <div class="foot">
@@ -271,7 +269,7 @@ function devPanel() {
     <div class="chips"><button data-m="POST" data-p="/api/guardian/parents/1/calls" data-confirm="DEMO_PARENT_PHONE 번호로 실제 전화가 갑니다. 팀원 번호가 맞나요?"><span>AI 안부전화 실제로 걸기</span></button>
       <button data-m="POST" data-p="/api/calls/1/result" data-b='{"answered":false}'><span>안 받음 흉내 (전화 안 감)</span></button>
       <button data-m="POST" data-p="/api/senior/1/sos"><span>부모님 '도와주세요'</span></button>
-      <button data-m="POST" data-p="/api/ops/reset"><span>확인 건 초기화</span></button></div>
+</div>
     <h3 style="margin:14px 0 4px;font-size:15px">최근 통화</h3>${rows}</section>`;
 }
 function incidentView() {
@@ -285,140 +283,30 @@ function incidentView() {
     ${INC.filter(i => i.stage === 'CLOSED').slice(0, 3).map(i => `<section class="panel"><div class="ph"><h2 style="font-size:16px">${esc(i.seniorName)} · ${esc(i.typeLabel)}</h2><span class="badge s-NORMAL">마침</span><small>${ihm(i.openedAt)} 신고 · 기록 ${i.timeline.length}건</small></div></section>`).join('')}`;
 }
 
-// ---------- 화면 ----------
-const STEPS = ['AI 안부전화', '가족 확인', '당번 확인', '확인 끝'];
-const STAGE_AT = {FAMILY: 1, HELPER_REQUESTED: 2, HELPER_ACCEPTED: 2, HELPER_ARRIVED: 2, CLOSED: 3};
-function steps(c) {
-  if (c.stage === 'EMERGENCY') return `<div class="steps"><div class="done">${esc(c.kindLabel)}</div><div class="sos">119 요청</div><div>관제 마감</div></div>`;
-  const at = STAGE_AT[c.stage] ?? 0;
-  return `<div class="steps">${STEPS.map((s, i) => `<div class="${i < at ? 'done' : i === at ? 'now' : ''}">${s}${i === 2 && at === 2 ? ' · ' + esc(c.stageLabel) : ''}</div>`).join('')}</div>`;
-}
-function caseCard(c) {
-  const fam = c.family.length ? c.family.map(f => {
-    const hot = f.answer === 'TRYING', bad = f.answer === 'CANT' || f.answer === 'NOT_REACHED';
-    return `<div class="r ${hot ? 'hot' : bad ? 'bad' : ''}"><b>${esc(f.name)} <small>${esc(f.role)}</small></b><span>${esc(f.answerLabel)}</span></div>`;
-  }).join('') : '';
-  const helperOn = ['HELPER_REQUESTED','HELPER_ACCEPTED','HELPER_ARRIVED','EMERGENCY'].includes(c.stage);
-  const helper = helperOn ? `<div class="r ${c.stage === 'HELPER_REQUESTED' ? '' : 'hot'}"><b>당번 ${esc(c.helper.name)} <small>${esc(c.helper.role)}</small></b><span>${c.stage === 'EMERGENCY' ? '알림 받음' : esc(c.stageLabel)}</span></div>` : '';
-  const warn = c.helperDeclined && c.stage === 'HELPER_REQUESTED';
-  const tl = c.timeline.slice(-4).map(e => `<div><time>${hm(e.at)}</time><em>${esc(e.actor)}</em><span>${esc(e.text)}</span></div>`).join('');
-  return `<article class="case ${c.stage === 'EMERGENCY' ? 'EMERGENCY' : warn ? 'warn' : ''}">
-    <div>
-      <h3>${esc(c.householdName)} <span class="badge ${c.stage === 'EMERGENCY' ? 's-EMERGENCY' : 's-NEED_CHECK'}">${esc(c.kindLabel)}</span> ${risk(c.risk)} ${c.focus ? '<span class="badge focus">집중 확인</span>' : ''}</h3>
-      ${c.risk && c.risk.level !== 'LOW' ? `<div class="why">판단: ${esc(c.risk.reasons.join(' · '))}</div>` : ''}
-      <div class="meta">${esc(c.address)} · 확인 건 #${c.id} · <span class="el" data-since="${esc(c.openedAt)}">${ago(c.openedAt)}</span> 경과</div>
-      ${steps(c)}
-      <div class="tl">${tl}</div>
-    </div>
-    <div class="who">
-      ${c.tryingBy ? `<div class="alert" style="background:var(--pri2);color:var(--pri)">${esc(c.tryingBy)} 님이 직접 확인 중 · 다른 가족에게 중복 연락 막음</div>` : ''}
-      ${warn ? `<div class="alert">당번이 지금 못 감 → 관제가 직접 연락 필요</div>` : ''}
-      ${fam}${helper}
-      ${c.helperReport ? `<div class="r"><b>당번 보고</b><span style="color:var(--ink)">${esc(c.helperReport)}</span></div>` : ''}
-      <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px">
-        ${c.lat != null ? `<button class="btn" data-focus="${c.householdId}">지도</button>` : ''}
-        <button class="btn" data-house="${c.householdId}">기록 보기</button>
-        <button class="btn ${c.stage === 'EMERGENCY' || warn ? 'pri' : ''}" data-close="${c.id}">관제 마감</button>
-      </div>
-    </div>
-  </article>`;
-}
-function hhCard(h) {
-  const call = h.lastCall;
-  const line = !call ? (h.callTime === '시간 정하기 전' ? '안부전화 시간 정하기 전 (자녀 앱 설정)' : `오늘 ${esc(h.callTime)} 안부전화 예정`)
-    : call.answered ? `${hm(call.at)} 통화 · ${esc(call.summary || '특이사항 없음')}` : `${hm(call.at)} 안부전화 무응답`;
-  const sig = call && call.signals && call.signals.length ? `<div class="c sig">이상 신호: ${esc(call.signals.join(', '))}</div>` : '';
-  const tags = (h.focus ? '<span class="badge focus">집중 확인</span> ' : '') + risk(h.risk);
-  return `<button class="hh" data-house="${h.id}"><div class="t">${esc(h.name)}<span class="badge s-${h.state}">${esc(h.stateLabel)}</span></div>
-    <div class="m">${esc(h.address)} · 자녀 ${h.guardians.length}명 · 당번 ${esc(h.helper.name)}(${esc(h.helper.role)})</div>
-    ${h.vulnerable.length ? `<div class="m">${esc(h.vulnerable.join(' · '))}</div>` : ''}
-    ${tags ? `<div>${tags}</div>` : ''}
-    <div class="c">${line}</div>${sig}</button>`;
-}
-function logRows(list) {
-  return list.length ? `<div class="log">${list.map(e => `<div><time>${hms(e.at)}</time><em>${esc(e.actor)}</em><span>${esc(e.text)}</span></div>`).join('')}</div>` : '<div class="empty">기록 없음</div>';
-}
-function weatherBar() {
-  const w = S.weather;
-  if (!w) return '';
-  const temp = w.tempC == null ? '' : ` · 중구 ${w.tempC}℃`;
-  const body = w.active
-    ? `<b>${esc(w.title)}</b><span>${esc(w.kindLabel)} 취약 가구 ${w.focusHouseholds}곳 오늘 집중 확인 · 특보 대본으로 안부전화 · 안 받으면 다시 걸기</span>`
-    : `<b>특보 없음</b><span>한파·폭염 특보가 뜨면 취약 가구를 집중 확인 대상으로 올림</span>`;
-  return `<div class="wx ${w.kind}">${body}<small>${esc(w.source)}${temp} · ${hm(w.at)} 확인</small></div>`;
-}
-function risk(r) { return r && r.level !== 'LOW' ? `<span class="badge r-${r.level}" title="${esc(r.reasons.join(' · '))}">${esc(r.label)} ${r.score}점</span>` : ''; }
-function live() {
-  const open = S.openCases;
-  return weatherBar() + `<section class="panel"><div class="ph"><h2>지금 확인 중</h2><small>무응답 → 가족 → 당번 순서 · 119 건, 그다음 위험 점수 높은 건이 맨 위</small></div>
-      <div class="cases">${open.length ? open.map(caseCard).join('') : '<div class="empty">진행 중인 확인 건 없음</div>'}</div></section>
-    <section class="panel"><div class="ph"><h2>관할 가구</h2><small>장비 없는 독거 어르신 · AI 안부전화 대상</small></div>
-      <div class="grid">${S.households.map(hhCard).join('')}</div></section>
-    <section class="panel"><div class="ph"><h2>최근 기록</h2><small>앱·AI 전화·규칙에서 들어온 순서</small></div>${logRows(S.log.slice(0, 15))}</section>`;
-}
-async function house() {
-  const h = S.households.find(x => x.id === sel) || S.households[0];
-  let rows = [];
-  try { rows = await api('GET', `/api/ops/households/${h.id}/log`); } catch (e) {}
-  const call = h.lastCall;
-  return `<section class="panel"><div class="sel">${S.households.map(x => `<button data-pick="${x.id}" class="${x.id === h.id ? 'on' : ''}">${esc(x.name)}</button>`).join('')}</div>
-      <div class="ph"><h2>${esc(h.name)}</h2><span class="badge s-${h.state}">${esc(h.stateLabel)}</span><small>${esc(h.address)} · 안부전화 ${esc(h.callTime)}</small></div>
-      <div class="grid" style="margin-bottom:14px">
-        <div class="hh"><div class="m">마지막 안부전화</div><div class="c">${!call ? '아직 없음' : call.answered ? `${hm(call.at)} · ${esc(call.summary || '특이사항 없음')}` : `${hm(call.at)} · 무응답`}</div>${call && call.signals.length ? `<div class="c sig">이상 신호: ${esc(call.signals.join(', '))}</div>` : ''}</div>
-        <div class="hh"><div class="m">자녀</div><div class="c">${h.guardians.map(g => esc(g.name) + ' (' + esc(g.role) + ')').join(', ')}</div></div>
-        <div class="hh"><div class="m">당번</div><div class="c">${esc(h.helper.name)} (${esc(h.helper.role)}) · 주소와 확인 요청만 공유</div></div>
-      </div>
-      <div class="ph"><h2 style="font-size:16px">전체 기록</h2></div>${logRows(rows)}</section>`;
-}
-// 시연 제어: 버튼마다 앱이 부를 API를 그대로 부른다
-function demo() {
-  const h = S.households.find(x => x.id === sel) || S.households[0];
-  const c = S.openCases.find(x => x.householdId === h.id);
-  const A = (label, method, path, body) => `<button class="act" data-m="${method}" data-p="${esc(path)}" data-b='${body ? esc(JSON.stringify(body)) : ''}'><span>${label}</span><code>${method} ${esc(path.replace(/\d+/g, n => n))}</code></button>`;
-  const call = `/api/calls/${h.id}/result`;
-  const fam = c ? h.guardians.map(g => `<p style="margin:8px 0 4px;color:var(--ink)">${esc(g.name)} (${esc(g.role)})</p>
-      ${A('직접 걸어 볼게요', 'POST', `/api/guardian/cases/${c.id}/answer`, {guardianId: g.id, answer: 'TRYING'})}
-      ${A('통화 완료', 'POST', `/api/guardian/cases/${c.id}/answer`, {guardianId: g.id, answer: 'REACHED'})}
-      ${A('걸었지만 안 받으심', 'POST', `/api/guardian/cases/${c.id}/answer`, {guardianId: g.id, answer: 'NOT_REACHED'})}
-      ${A('지금 못 해요', 'POST', `/api/guardian/cases/${c.id}/answer`, {guardianId: g.id, answer: 'CANT'})}
-      ${A('외출·외박 중이세요', 'POST', `/api/guardian/cases/${c.id}/answer`, {guardianId: g.id, answer: 'OUTING'})}`).join('') : '<div class="empty">진행 중인 확인 건이 생기면 나타남</div>';
-  const hp = `/api/helper/${h.helper.id}/cases/${c ? c.id : 0}`;
-  const helper = c ? `${A('수락하기', 'POST', hp + '/accept')}${A('지금 못 가요', 'POST', hp + '/decline')}${A('도착했어요', 'POST', hp + '/arrive')}
-      ${A('괜찮으세요', 'POST', hp + '/result', {result: 'OK'})}${A('안 계세요', 'POST', hp + '/result', {result: 'ABSENT'})}${A('도움 필요 (119)', 'POST', hp + '/result', {result: 'NEED_HELP'})}
-      <textarea id="report" rows="2" placeholder="음성 보고 받아 적은 글">보일러가 고장 나서 집이 추움, 기침하심</textarea>
-      <button class="act" id="sendReport"><span>가족에게 보내기</span><code>POST ${esc(hp)}/report</code></button>` : '<div class="empty">가족이 모두 못 하면 확인 요청이 옴</div>';
-  return `<section class="panel"><div class="ph"><h2>시연 제어</h2><small>앱 화면의 버튼과 같은 API를 부름 · 팀원 앱이 연결되면 앱에서 눌러도 똑같이 반영</small></div>
-    <div class="sel">${S.households.map(x => `<button data-pick="${x.id}" class="${x.id === h.id ? 'on' : ''}">${esc(x.name)} · ${esc(x.stateLabel)}</button>`).join('')}
-      <button data-reset style="margin-left:auto">처음 상태로</button></div>
-    <div class="ctl">
-      <div class="box"><h4>AI 안부전화</h4><p>실제 전화는 .env 의 DEMO_PARENT_PHONE 으로 감 · 통화가 끝나면 결과가 자동으로 들어옴 · 아래 버튼은 결과만 흉내</p><div class="acts">
-        ${A('실제로 전화 걸기 (한국AI통신)', 'POST', `/api/guardian/parents/${h.id}/calls`)}
-        ${A('정상 통화', 'POST', call, {answered: true, transcript: '응 잘 지내, 밥도 먹었어', summary: '식사함, 특이사항 없음', signals: []})}
-        ${A('이상 신호 (식사 거름)', 'POST', call, {answered: true, transcript: '요즘 입맛이 없어서 하루 한 끼 먹어', summary: '식사를 자주 거르심', signals: ['식사 거름']})}
-        ${A('받지 않음', 'POST', call, {answered: false})}
-        ${A('통화 중 "넘어졌어"', 'POST', call, {answered: true, transcript: '아까 화장실에서 넘어졌는데 못 일어나겠어', summary: '화장실에서 넘어짐', signals: []})}
-        <textarea id="tr" rows="2" placeholder="통화 전사 직접 입력 (사고 징후 규칙 확인용)"></textarea>
-        <button class="act" id="sendTr"><span>이 전사로 통화 완료 보내기</span><code>POST ${esc(call)}</code></button>
-      </div></div>
-      <div class="box"><h4>날씨 특보</h4><p>지금: ${esc(S.weather ? S.weather.title + ' (' + S.weather.source + ')' : '')} · 발령하면 취약 가구가 집중 확인 대상이 됨</p><div class="acts">
-        ${A('한파경보 발령 (시연)', 'POST', '/api/ops/weather', {kind: 'COLD'})}
-        ${A('폭염경보 발령 (시연)', 'POST', '/api/ops/weather', {kind: 'HEAT'})}
-        ${A('특보 해제 (시연)', 'POST', '/api/ops/weather', {kind: 'NONE'})}
-        ${A('기상청 실제 특보로', 'POST', '/api/ops/weather', {kind: 'LIVE'})}
-      </div></div>
-      <div class="box"><h4>부모님 앱</h4><p>홈 버튼</p><div class="acts">
-        ${A('저 괜찮아요', 'POST', `/api/senior/${h.id}/ok`)}
-        ${A('오늘 외출해요', 'POST', `/api/senior/${h.id}/outing`)}
-        ${A('도와주세요 (5초 뒤)', 'POST', `/api/senior/${h.id}/sos`)}
-      </div></div>
-      <div class="box"><h4>자녀 앱</h4><p>무응답 확인 화면 ${c ? '· 확인 건 #' + c.id : ''}</p><div class="acts">${fam}</div></div>
-      <div class="box"><h4>당번 앱 · ${esc(h.helper.name)}</h4><p>확인 요청 → 수락 → 도착 → 결과 → 보고</p><div class="acts">${helper}</div></div>
-    </div></section>`;
+// ---------- 안부전화 기록 ----------
+function callsView() {
+  const list = CALLS || [];
+  const card = c => {
+    const items = (c.items || []).map(x => `<div class="irow"><b>${esc(x.label)}</b><span style="white-space:normal">${esc(x.value)}</span></div>`).join('');
+    const follow = (c.followUps || []).length ? `<div class="irow"><b>살펴볼 점</b><span style="white-space:normal">${esc(c.followUps.join(' · '))}</span></div>` : '';
+    return `<section class="panel"><div class="ph"><h2 style="font-size:16px">${ihm(c.startedAt) || esc(c.startedAt)} · ${esc(c.statusLabel || c.status)}</h2>
+      ${c.emergency ? '<span class="badge s-EMERGENCY">위급 신호</span>' : ''}${c.retry ? '<span class="badge s-NEED_CHECK">다시 건 전화</span>' : ''}${c.script ? `<span class="badge focus">${esc(c.script)}</span>` : ''}
+      <small>${c.durationSec != null ? c.durationSec + '초' : ''}${c.done ? '' : ' · 진행 중'}</small></div>
+      ${c.summary ? `<p style="margin:0 0 8px;color:var(--ink)">${esc(c.summary)}</p>` : `<p class="src">${c.done ? '내용은 통화 요약 동의가 켜져 있을 때만 보여요' : '통화가 끝나면 요약이 들어와요'}</p>`}
+      ${items || follow ? `<div>${items}${follow}</div>` : ''}</section>`;
+  };
+  return `<section class="panel"><div class="ph"><h2>안부전화</h2><small>시연 가구(김순자 어머님) · AI가 건 전화의 결과와 요약 · 전사 원문은 관제에 보여 주지 않음</small></div>
+      <div class="chips"><button data-m="POST" data-p="/api/guardian/parents/1/calls" data-confirm="DEMO_PARENT_PHONE 번호로 실제 전화가 갑니다. 팀원 번호가 맞나요?"><span>AI 안부전화 실제로 걸기</span></button>
+      <button data-m="POST" data-p="/api/calls/1/result" data-b='{"answered":false}'><span>안 받음 흉내 (전화 안 감)</span></button></div></section>
+    ${list.length ? list.map(card).join('') : '<section class="panel"><div class="ph"><h2 style="font-size:16px">아직 통화 기록이 없습니다</h2></div></section>'}`;
 }
 async function render() {
   if (!S) return;
   const m = S.summary;
-  $('kpis').innerHTML = [['진행 중 사고', INC.filter(i => i.stage !== 'CLOSED').length, 'd'], ['관할 가구', m.households], ['오늘 통화', m.calledToday], ['평소와 같음', m.normal], ['살펴볼 점', m.concern, 'w'], ['확인 필요', m.needCheck, 'w'], ['당번 출동', m.helperOut, 'w'], ['119', m.emergency, 'd'], ['집중 확인', m.focus, 'w'], ['위험', m.danger, 'd']]
+  const today = new Date().toISOString().slice(0, 10);
+  const callsToday = (CALLS || []).filter(c => String(c.startedAt || '').slice(0, 10) === today);
+  $('kpis').innerHTML = [['진행 중 사고', INC.filter(i => i.stage !== 'CLOSED').length, 'd'], ['가족 결정 대기', INC.filter(i => i.stage === 'DECIDING').length, 'w'], ['마친 사고', INC.filter(i => i.stage === 'CLOSED').length],
+      ['오늘 안부전화', callsToday.length], ['위급 신호', callsToday.filter(c => c.emergency).length, 'd'], ['관할 가구', m.households]]
     .map(([k, v, c]) => `<span class="kpi ${v && c ? c : ''}">${k}<b>${v}</b></span>`).join('');
   const byD = {};
   S.households.forEach(h => (byD[h.dong] = byD[h.dong] || []).push(h));
@@ -426,20 +314,17 @@ async function render() {
   $('dongs').innerHTML = Object.entries(byD).map(([d, a]) => {
     const top = a.reduce((m, h) => Math.max(m, rank[h.state] || 0), 0);
     const st = ['NORMAL', 'CONCERN', 'NEED_CHECK', 'EMERGENCY'][top];
-    return `<button class="dong" data-house="${a[0].id}"><b>${d}</b><span class="badge s-${st}">${top ? {1: '살펴볼 점', 2: '확인 필요', 3: '119'}[top] : a.length + '가구'}</span></button>`;
+    return `<button class="dong" data-focus="${a[0].id}"><b>${d}</b><span class="badge s-${st}">${top ? {1: '살펴볼 점', 2: '확인 필요', 3: '119'}[top] : a.length + '가구'}</span></button>`;
   }).join('');
   $('view').style.display = view === 'map' ? 'none' : '';
-  const withMap = view === 'map' || view === 'live';
+  const withMap = view === 'map';
   $('mapview').classList.toggle('on', withMap);
-  $('mapview').classList.toggle('compact', view === 'live');
+  $('mapview').classList.toggle('compact', false);
   if (withMap) MAP.show();
   MAP.update(S);
   if (view === 'map') return;
-  const html = view === 'incident' ? incidentView() : view === 'live' ? live() : view === 'house' ? await house() : demo();
-  const keepTr = $('tr')?.value, keepRep = $('report')?.value;
+  const html = view === 'calls' ? callsView() : incidentView();
   $('view').innerHTML = html;
-  if (keepTr != null && $('tr')) $('tr').value = keepTr;
-  if (keepRep != null && $('report')) $('report').value = keepRep;
 }
 function go(v) { view = v; document.querySelectorAll('.ni').forEach(b => b.classList.toggle('on', b.dataset.v === v)); render(); }
 let tt;
@@ -450,15 +335,8 @@ document.querySelectorAll('.ni').forEach(b => b.addEventListener('click', () => 
 document.addEventListener('click', async e => {
   const t = e.target.closest('button');
   if (!t) return;
-  if (t.dataset.house) { sel = +t.dataset.house; go('house'); scrollTo(0, 0); return; }
-  if (t.dataset.pick) { sel = +t.dataset.pick; render(); return; }
-  if (t.dataset.focus) { if (view !== 'live' && view !== 'map') go('live'); MAP.focus(+t.dataset.focus, true); scrollTo({top: 0, behavior: 'smooth'}); return; }
+  if (t.dataset.focus) { if (view !== 'map') go('map'); MAP.focus(+t.dataset.focus, true); scrollTo({top: 0, behavior: 'smooth'}); return; }
   try {
-    if ('reset' in t.dataset) { await api('POST', '/api/ops/reset'); toast('처음 상태로 되돌림'); return; }
-    if (t.dataset.close) { await api('POST', `/api/ops/cases/${t.dataset.close}/close`, {note: '관제 확인'}); toast('확인 건 마감'); return; }
-    if (t.id === 'sendTr') { const tr = $('tr').value.trim(); await api('POST', `/api/calls/${sel}/result`, {answered: true, transcript: tr, summary: tr.slice(0, 40), signals: []}); toast('통화 결과 보냄'); return; }
-    if (t.id === 'sendReport') { const c = S.openCases.find(x => x.householdId === sel); const h = S.households.find(x => x.id === sel);
-      await api('POST', `/api/helper/${h.helper.id}/cases/${c.id}/report`, {text: $('report').value}); toast('보고 보냄'); return; }
     if (t.dataset.confirm && !confirm(t.dataset.confirm)) return;
     if (t.dataset.m) { await api(t.dataset.m, t.dataset.p, t.dataset.b ? JSON.parse(t.dataset.b) : undefined); toast(t.querySelector('span').textContent + ' → 보냄'); }
   } catch (err) { toast(err.message, true); }
