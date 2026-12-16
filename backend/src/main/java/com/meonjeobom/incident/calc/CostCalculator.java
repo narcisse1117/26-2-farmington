@@ -19,8 +19,18 @@ public final class CostCalculator {
     /** 퇴원 뒤 선택지 하나의 비용 */
     public static Facts option(Rules.CostOption o, List<Policy> policies) { return facts(o.items(), policies, o.location()); }
 
-    public static Facts facts(List<CostLine> lines, List<Policy> policies, String location) {
+    /**
+     * 산정특례: 일반 입원의 급여 본인부담 20% 가 5% 로 줄어든다 → 급여 본인부담 금액이 4분의 1.
+     * (국민건강보험공단 · 심장·뇌혈관질환은 별도 등록 없이 고시 상황이면 바로 적용, 입원 최대 30일)
+     */
+    public static final double SEVERE_RATIO = 0.05 / 0.20;
+
+    public static Facts facts(List<CostLine> lines, List<Policy> policies, String location) { return facts(lines, policies, location, false); }
+
+    public static Facts facts(List<CostLine> lines, List<Policy> policies, String location, boolean severe) {
         Rules rules = Rules.get();
+        if (severe) lines = lines.stream().map(l -> l.severe()
+                ? new CostLine(l.item() + " (산정특례)", Math.round(l.total() * SEVERE_RATIO), l.rule(), l.days(), l.support(), true) : l).toList();
         Policy silson = policies.stream().filter(p -> "SILSON".equals(p.kind()) && p.active()).findFirst().orElse(null);
         List<CostItem> items = new ArrayList<>();
         List<Covered> covered = new ArrayList<>();

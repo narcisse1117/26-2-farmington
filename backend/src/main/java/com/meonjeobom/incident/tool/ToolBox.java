@@ -178,9 +178,18 @@ public class ToolBox {
     Result estimateCost(Incident inc) {
         var plan = Rules.get().cost(inc.type()).orElse(null);
         if (plan == null) return Result.of("이번 사고는 병원비 계산 대상이 아니에요");
-        Facts base = CostCalculator.facts(plan.base(), inc.policies, null);
+        // 행정 에이전트가 산정특례를 찾았으면 급여 본인부담을 5%로 계산한다 (그래서 급성통증은 행정이 비용보다 먼저 돈다)
+        boolean severe = Boolean.TRUE.equals(inc.memo("severeSpecial"));
+        Facts base = CostCalculator.facts(plan.base(), inc.policies, null, severe);
         inc.facts(base);
         Source src = Source.of("비용 규칙표 (평균 예상값) · 영수증이 오면 다시 계산");
+        Finding severeNote = null;
+        if (severe) {
+            long without = CostCalculator.facts(plan.base(), inc.policies, null, false).net();
+            if (without > base.net())
+                severeNote = new Finding("산정특례가 적용되면 급여 본인부담이 20%에서 5%로 줄어 실부담이 약 " + man(without - base.net())
+                        + " 줄어요 · 적용 여부는 의료진이 정해요", Source.of("국민건강보험공단 산정특례"));
+        }
         if (inc.dischargeDate() != null && !plan.options().isEmpty()) {
             Map<String, Facts> options = new LinkedHashMap<>();
             for (Rules.CostOption o : plan.options()) options.put(o.key(), CostCalculator.option(o, inc.policies));
@@ -192,8 +201,10 @@ public class ToolBox {
             }
             return Result.of("퇴원 뒤 비용: " + sb, new Finding(sb.toString(), src));
         }
-        return Result.of("예상 " + man(base.estimate()) + " · 보험 " + man(base.insuranceTotal()) + " · 지원 " + man(base.supportTotal())
-                + " · 실부담 " + man(base.net()), new Finding("예상 총비용 " + man(base.estimate()) + ", 실제 부담 " + man(base.net()), src));
+        Finding main = new Finding("예상 총비용 " + man(base.estimate()) + ", 실제 부담 " + man(base.net()), src);
+        String head = "예상 " + man(base.estimate()) + " · 보험 " + man(base.insuranceTotal()) + " · 지원 " + man(base.supportTotal())
+                + " · 실부담 " + man(base.net());
+        return severeNote == null ? Result.of(head, main) : Result.of(head + " (산정특례 반영)", main, severeNote);
     }
 
     // =====================================================================
@@ -215,6 +226,7 @@ public class ToolBox {
             String money = r.amount() > 0 ? " · " + man(r.amount()) : r.limit() > 0 ? " · " + man(r.limit()) + " 한도" : "";
             f.add(new Finding(r.name() + money + " · " + r.timing() + " · " + r.status(), src));
             list.add(new Support(r.id(), r.name(), r.amount(), r.status(), r.timing(), src));
+            if (r.id().equals("SEVERE_SPECIAL")) inc.memo("severeSpecial", true);
         }
         inc.memo("support", List.copyOf(list));
         return new Result(f.isEmpty() ? "해당하는 지원 제도를 찾지 못했어요" : "받을 수 있는 지원 제도 " + f.size() + "개를 찾았어요 · 신청은 가족이 해요", f);

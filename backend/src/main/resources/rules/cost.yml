@@ -30,7 +30,7 @@ FRACTURE:
         - {item: "방문요양·방문재활 4주", total: 340000, rule: NONE}
 ACUTE:
   base:
-    - {item: "시술·입원", total: 2400000, rule: SILSON_COVERED}
+    - {item: "시술·입원", total: 2400000, rule: SILSON_COVERED, severe: true}   # 급여 본인부담 · 산정특례면 5%
     - {item: "비급여 검사", total: 500000, rule: SILSON_UNCOVERED}
     - {item: "간병 1주", total: 600000, rule: CARE_DAY, days: 7}
     - {item: "재활 4주", total: 400000, rule: SILSON_OUTPATIENT}

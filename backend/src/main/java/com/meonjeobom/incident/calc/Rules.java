@@ -8,7 +8,10 @@ import java.util.*;
 
 /** resources/rules/*.yml 을 읽어 둔 것. 금액·조건은 여기(규칙표)에서만 온다 */
 public final class Rules {
-    public record CostLine(String item, long total, String rule, int days, String support) {}
+    /** severe: 산정특례(중증 급여 본인부담 5%)가 적용되는 줄 */
+    public record CostLine(String item, long total, String rule, int days, String support, boolean severe) {
+        public CostLine(String item, long total, String rule, int days, String support) { this(item, total, rule, days, support, false); }
+    }
     public record CostOption(String key, String title, String location, List<String> notes, List<CostLine> items) {}
     public record CostPlan(List<CostLine> base, String question, List<CostOption> options) {}
     public record SupportRule(String id, String name, long amount, long limit, List<String> when, String timing, String status, String source) {}
@@ -51,7 +54,7 @@ public final class Rules {
         List<CostLine> out = new ArrayList<>();
         if (o != null) for (Map<String, Object> m : (List<Map<String, Object>>) o)
             out.add(new CostLine((String) m.get("item"), num(m.get("total")), (String) m.getOrDefault("rule", "NONE"),
-                    (int) num(m.get("days")), (String) m.get("support")));
+                    (int) num(m.get("days")), (String) m.get("support"), Boolean.TRUE.equals(m.get("severe"))));
         return out;
     }
 
