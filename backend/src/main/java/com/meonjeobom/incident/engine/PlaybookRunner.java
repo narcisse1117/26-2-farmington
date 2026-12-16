@@ -43,6 +43,13 @@ public class PlaybookRunner {
         Map<String, CompletableFuture<Void>> done = new LinkedHashMap<>();
         List<String> blockers = new ArrayList<>();
         for (Step s : steps) inc.step(s.id(), RunState.WAITING);
+        // 이 사고의 플레이북에 아예 없는 에이전트는 처음부터 '해당 없음' (예: 심리고립의 비용)
+        if (event.equals(Playbook.OPEN)) {
+            for (AgentKind k : AgentKind.values()) {
+                if (pb.steps().stream().noneMatch(x -> x.agent() == k) && inc.lane(k).state() == RunState.WAITING)
+                    inc.lane(new AgentLane(k, k.label, RunState.SKIPPED, "이번 사고엔 해당 없음", List.of()));
+            }
+        }
         for (Step s : steps) {
             List<CompletableFuture<Void>> deps = new ArrayList<>();
             for (String need : s.needs()) if (done.containsKey(need)) deps.add(done.get(need));

@@ -363,6 +363,63 @@ public class IncidentService {
         return view(inc);
     }
 
+    // ---------- 심리고립: 연락 사다리 ----------
+
+    private static final String[] LADDER_SAY = {"",
+            "",
+            "자녀 모두 연락이 닿지 않아 2단계로 올렸어요 · 가까운 주민센터에 확인을 요청할게요 (시연: 실제 요청은 안 나가요)",
+            "주민센터도 확인하지 못해 3단계로 올렸어요 · 119 신고를 권해요"};
+
+    /** 연락이 닿았어요: 사다리를 멈추고 예방 단계로 */
+    public IncidentView reached(long incidentId, long guardianId) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        if (inc.type() != IncidentType.ISOLATION) throw new CareException("연락 사다리는 심리고립 사고에만 있어요");
+        synchronized (inc) {
+            if (inc.memo("ladderDone") != null) throw new CareException("이미 연락이 닿았어요");
+            int step = ladderStep(inc);
+            inc.memo("ladderDone", g.name());
+            inc.first(new First(inc.first().title(), tools.ladder(inc, step, g.name()), "연락됨"));
+            inc.say(g.name(), "어머님과 연락이 닿았어요");
+            inc.say(AgentKind.MEDIATOR.name(), "연락 사다리를 멈췄어요 · " + step + "단계에서 확인");
+        }
+        changed(inc);
+        return view(inc);
+    }
+
+    /** 다음 단계로 (시간이 지나면 저절로, 시연에서는 관제 버튼으로) */
+    public IncidentView nextLadderStep(long incidentId) {
+        Incident inc = inc(incidentId);
+        if (inc.type() != IncidentType.ISOLATION) throw new CareException("연락 사다리는 심리고립 사고에만 있어요");
+        synchronized (inc) {
+            if (inc.memo("ladderDone") != null) throw new CareException("이미 연락이 닿았어요");
+            int step = ladderStep(inc);
+            if (step >= 3) throw new CareException("이미 마지막 단계(119)예요");
+            step++;
+            inc.memo("ladderStep", step);
+            inc.memo("ladderAt", java.time.Instant.now());
+            inc.first(new First(inc.first().title(), tools.ladder(inc, step, null), null));
+            inc.say(AgentKind.MEDIATOR.name(), LADDER_SAY[step]);
+        }
+        changed(inc);
+        return view(inc);
+    }
+
+    private static int ladderStep(Incident inc) { Object v = inc.memo("ladderStep"); return v instanceof Integer i ? i : 1; }
+
+    /** 1분마다: 기다리는 시간이 지난 사다리는 한 단계 올린다 */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
+    void climbLadders() {
+        for (Incident inc : incidents.values()) {
+            if (inc.type() != IncidentType.ISOLATION || inc.stage() == Stage.CLOSED || inc.memo("ladderDone") != null) continue;
+            Object at = inc.memo("ladderAt");
+            if (!(at instanceof java.time.Instant t) || ladderStep(inc) >= 3) continue;
+            if (java.time.Duration.between(t, java.time.Instant.now()).toMinutes() >= tools.ladderMinutes()) {
+                try { nextLadderStep(inc.id); } catch (CareException ignored) { }
+            }
+        }
+    }
+
     /** 실종: 찾았어요 → 예방 에이전트 */
     public IncidentView found(long incidentId, long guardianId, boolean hurt) {
         Incident inc = inc(incidentId);

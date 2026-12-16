@@ -54,3 +54,7 @@ spring.ai:
   google.genai:
     api-key: ${GEMINI_API_KEY:}
     chat.options.model: ${GEMINI_MODEL:gemini-3.5-flash}
+
+# 심리고립 연락 사다리: 자녀 → 주민센터 → 119 단계 사이 기다리는 시간 (분)
+incident:
+  ladder-minutes: ${INCIDENT_LADDER_MINUTES:10}

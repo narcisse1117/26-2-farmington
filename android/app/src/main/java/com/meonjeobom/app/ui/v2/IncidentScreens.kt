@@ -99,7 +99,9 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
                 Btn("112 신고", { dial(context, "112") }, bg = C.Red, height = 50.dp)
             }
         }
-        if (first != null) {
+        if (first != null && inc.type == "ISOLATION") {
+            LadderCard(inc)
+        } else if (first != null) {
             val chosen = first.chosen
             first.items.forEachIndexed { i, item ->
                 val picked = chosen == item.name
@@ -182,6 +184,37 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
         Text("사고 대응 마치기 ›", fontSize = 14.sp, color = C.Dim, modifier = Modifier.clickable { nav.open("close") }.padding(vertical = 6.dp))
         P("이름·금액·병원은 예시예요. 실제 신고와 문자는 보내지 않아요.", 12, C.Dim)
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** 심리고립 연락 사다리: 자녀 → 주민센터 → 119. 시간이 지나면 서버가 한 단계씩 올린다 */
+@Composable
+private fun LadderCard(inc: Incident) {
+    val context = LocalContext.current
+    val first = inc.first ?: return
+    Card {
+        first.items.forEachIndexed { i, item ->
+            if (i > 0) Divider()
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(item.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (item.state == "SKIPPED") C.Dim else C.Ink, lineHeight = 21.sp)
+                    if (item.detail != null) P(item.detail, 13)
+                }
+                Gap(8.dp)
+                when (item.state) {
+                    "DONE" -> Chip("완료", Tone.GREEN)
+                    "NOW" -> Chip("지금", Tone.ORANGE)
+                    "SKIPPED" -> Chip("필요 없음")
+                    else -> Chip("대기")
+                }
+            }
+            if (item.state == "NOW" && item.tel != null) Btn("${item.tel} 전화", { dial(context, item.tel) }, bg = C.Red, height = 48.dp, fontSize = 16)
+        }
+        if (first.chosen == null) {
+            Spacer(Modifier.height(4.dp))
+            Btn("어머님과 연락됐어요", { IncidentStore.act { api, me -> api.reached(inc.incidentId, body("guardianId" to me)) } }, bg = C.Green, height = 50.dp, fontSize = 16)
+            P("받지 않으시면 정해진 시간마다 다음 단계로 올라가요.", 13)
+        }
     }
 }
 

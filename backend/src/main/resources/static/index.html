@@ -243,8 +243,14 @@ function incidentCard(i) {
   const lanes = i.agents.map(a => `<div class="lane ${a.state}"><h3>${esc(a.label)}<span class="badge a-${a.state}">${A_LABEL[a.state] || a.state}</span></h3>
     <p>${esc(a.headline || (a.state === 'WAITING' ? '아직 차례가 아니에요' : ''))}</p>
     <ul>${a.findings.slice(0, 5).map(f => `<li>${esc(f.text)}${f.source ? `<span class="src">${esc(f.source.label)}</span>` : ''}</li>`).join('')}</ul></div>`).join('');
-  const first = i.first ? `<div class="first"><b>첫 칸 · ${esc(i.first.title)}</b>${i.first.chosen ? ' → <b>' + esc(i.first.chosen) + '</b>' : ''}<br>
-    ${i.first.items.slice(0, 3).map(x => esc(x.name) + ' (' + esc(x.detail || '') + ')').join(' · ')}</div>` : '';
+  const LS = {DONE: '완료', NOW: '지금', NEXT: '대기', SKIPPED: '필요 없음'};
+  const ladder = i.type === 'ISOLATION' && i.first;
+  const first = !i.first ? '' : ladder
+    ? `<div class="first"><b>첫 칸 · ${esc(i.first.title)}</b>${i.first.chosen ? ' → <b>' + esc(i.first.chosen) + '</b>' : ''}
+        ${i.first.items.map(x => `<div class="irow" style="border-color:#cfe3dc"><b>${esc(x.name)}</b><span>${esc(x.detail || '')} · <b>${LS[x.state] || ''}</b></span></div>`).join('')}
+        ${i.first.chosen ? '' : `<div class="chips" style="margin-top:8px"><button data-m="POST" data-p="/api/ops/incidents/${i.incidentId}/ladder/next"><span>다음 단계로 (시연)</span></button></div>`}</div>`
+    : `<div class="first"><b>첫 칸 · ${esc(i.first.title)}</b>${i.first.chosen ? ' → <b>' + esc(i.first.chosen) + '</b>' : ''}<br>
+    ${i.first.items.slice(0, 3).map(x => esc(x.name) + ' (' + esc(x.detail || '') + ')').join(' · ')}</div>`;
   const roles = i.roles.map(r => `<div class="irow"><b>${esc(r.title)}</b><span>${esc(r.assigneeName || (r.suggestedName ? r.suggestedName + ' 제안' : '미정'))} · ${{OPEN: '제안', ACCEPTED: '수락', DONE: '완료'}[r.state] || r.state}</span></div>`).join('') || '<div class="irow"><span>아직 없음</span></div>';
   const dl = i.deadlines.map(d => `<div class="irow"><b>${esc(d.title)}</b><span>${esc(d.dueLabel || '')} · ${esc(d.ownerName || '미정')}${d.done ? ' · 완료' : ''}</span></div>`).join('') || '<div class="irow"><span>아직 없음</span></div>';
   const tl = i.timeline.slice(-14).reverse().map(t => `<div><time>${ihm(t.at)}</time><em>${esc(i.agents.find(a => a.agent === t.who)?.label || t.who)}</em><span>${esc(t.text)}</span></div>`).join('');

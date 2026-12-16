@@ -36,7 +36,10 @@ public final class Model {
 
     public record Finding(String text, Source source) {}
 
-    public record FirstItem(String name, String detail, Double lat, Double lng, String tel, Source source) {}
+    /** state: 연락 사다리처럼 단계가 있는 첫 칸만 (DONE 끝남 · NOW 지금 · NEXT 다음 · SKIPPED 필요 없음). 나머지는 null */
+    public record FirstItem(String name, String detail, Double lat, Double lng, String tel, Source source, String state) {
+        public FirstItem(String name, String detail, Double lat, Double lng, String tel, Source source) { this(name, detail, lat, lng, tel, source, null); }
+    }
 
     /** 첫 칸 카드. chosen = 자녀가 고른 항목 이름 */
     public record First(String title, List<FirstItem> items, String chosen) {}

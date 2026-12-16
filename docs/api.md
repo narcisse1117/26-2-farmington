@@ -107,6 +107,7 @@
 - `type`을 비우면 `note`에서 종류를 읽는다 (키워드 규칙 → 못 고르면 Gemini → 그래도 모르면 `ACUTE`). 버튼으로 고른 `type`이 있으면 그게 우선.
 - 종류를 바꾸면 새 플레이북으로 처음부터 다시 돈다 (`incidentId`는 그대로).
 - 이미 열린 사고가 있으면 409 `{"error":"진행 중인 사고가 있습니다","incidentId":7}`.
+- 심리고립의 첫 칸은 연락 사다리: `first.items[].state` = `DONE` 완료 · `NOW` 지금 · `NEXT` 대기 · `SKIPPED` 필요 없음. 2단계는 어머님 집에서 가장 가까운 주민센터(한파쉼터 목록에서 찾음).
 - 심리고립은 사람이 열지 않는다: AI 안부전화를 받지 않으면 서버가 `ISOLATION`으로 연다 (`openedBy: "AI 안부전화"`). 이미 열린 사고가 있으면 그대로 둔다.
 
 ### 5. 사고 화면 (자녀 앱)
@@ -118,6 +119,7 @@
 | 첫 칸에서 고르기 | POST | /api/guardian/incidents/{incidentId}/first/choose | `{"guardianId":101,"name":"국립중앙의료원"}` (입원형이면 `hospital`이 됨) |
 | 찾았어요 (실종만) | POST | /api/guardian/incidents/{incidentId}/found | `{"guardianId":101,"hurt":false}` → 예방 에이전트가 돈다 |
 | 가족 피드에 남기기 | POST | /api/guardian/incidents/{incidentId}/messages | `{"guardianId":101,"text":"토요일 간병은 제가 맡을게요"}` → `timeline`에 들어감 |
+| 연락됐어요 (심리고립만) | POST | /api/guardian/incidents/{incidentId}/reached | `{"guardianId":102}` → 연락 사다리 멈춤 (`first.chosen` = "연락됨") |
 | 마무리 | POST | /api/guardian/incidents/{incidentId}/close | `{"guardianId":101}` → `CLOSED` |
 
 ```json
@@ -261,6 +263,7 @@ Gemini: `GEMINI_BUDDY_MODEL`(기본 gemini-3.5-flash-lite, REST). 키가 없거�
 | GET | /api/ops/incidents/{incidentId}/agents | 에이전트 레인 + 단계별 기록 `steps: [{stepId, agent, result, start, end}]` (시연 화면용) |
 | POST | /api/ops/demo/replay?scenario=fracture&speed=5&until=40 | 시연 재생: 사고 건을 지우고 `demo/{scenario}.json` 대본을 실제 API와 같은 호출로 차례대로 실행. `scenario` fracture · missing, `speed` 대본 1초를 몇 배 빠르게(기본 5), `until` 그 초까지만(없으면 끝까지) |
 | GET | /api/ops/status | 개발자용: `{"gemini":true,"demoMode":false,"call":true,"demoPhoneSet":true}` 키가 채워졌는지만 (값은 내보내지 않음) |
+| POST | /api/ops/incidents/{incidentId}/ladder/next | 시연: 심리고립 연락 사다리를 다음 단계로 (원래는 `INCIDENT_LADDER_MINUTES`(기본 10분)마다 저절로) |
 | POST | /api/ops/incidents/reset | 사고 건을 모두 지우고 시연 가구 동의·보험을 처음 값으로 |
 
 `/api/ops/stream`에도 같은 `change` 이벤트가 온다.

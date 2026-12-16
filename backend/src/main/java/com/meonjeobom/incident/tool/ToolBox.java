@@ -134,13 +134,39 @@ public class ToolBox {
 
     /** 연락 사다리: 자녀 → 주민센터 → 119 */
     Result contactLadder(Incident inc) {
+        inc.memo("ladderStep", 1);
+        inc.memo("ladderAt", java.time.Instant.now());
+        inc.first(new First(firstTitle(inc, "연락 사다리"), ladder(inc, 1, null), null));
+        return Result.of("자녀 " + inc.family.size() + "명에게 먼저 알렸어요 · " + ladderMinutes + "분 안에 연락이 안 되면 주민센터, 그다음 119");
+    }
+
+    /** 단계 사이 기다리는 시간 (분). 시연에서는 관제의 '다음 단계로' 버튼으로 넘긴다 */
+    @Value("${incident.ladder-minutes:10}") int ladderMinutes = 10;
+
+    public int ladderMinutes() { return ladderMinutes; }
+
+    /**
+     * 연락 사다리 칸: step 은 지금 단계(1~3), resolvedBy 는 연락이 닿았을 때 누가 확인했는지 (그 뒤 단계는 필요 없음).
+     * 2단계 주민센터는 어머님 집에서 가장 가까운 주민센터·행정복지센터 (한파쉼터 목록에서 찾음).
+     */
+    public List<FirstItem> ladder(Incident inc, int step, String resolvedBy) {
         Source src = Source.of("연락 사다리 규칙");
-        List<FirstItem> items = List.of(
-                new FirstItem("1단계 · 자녀 " + inc.family.size() + "명에게 동시에 알림", "먼저 연락해 본 사람이 결과를 남겨요", null, null, null, src),
-                new FirstItem("2단계 · 주민센터 확인 요청", "자녀가 모두 연락이 안 되면", null, null, null, src),
-                new FirstItem("3단계 · 119", "주민센터도 확인이 안 되면", null, null, "119", src));
-        inc.first(new First(firstTitle(inc, "연락 사다리"), items, null));
-        return Result.of("자녀 " + inc.family.size() + "명에게 먼저 알렸어요 · 안 되면 주민센터, 그다음 119");
+        Place office = geo.nearest("shelter", inc.senior.lat(), inc.senior.lng(), 1,
+                n -> n.path("name").asText().matches(".*(주민센터|행정복지센터)$")).stream().findFirst().orElse(null);
+        String[] state = new String[3];
+        for (int i = 0; i < 3; i++) {
+            int s = i + 1;
+            state[i] = resolvedBy != null ? (s < step ? "DONE" : s == step ? "DONE" : "SKIPPED") : s < step ? "DONE" : s == step ? "NOW" : "NEXT";
+        }
+        String done = resolvedBy == null ? null : resolvedBy + " 연락이 닿았어요";
+        return List.of(
+                new FirstItem("1단계 · 자녀 " + inc.family.size() + "명에게 동시에 알림",
+                        step == 1 && done != null ? done : "먼저 연락해 본 사람이 '연락됐어요'를 눌러요", null, null, null, src, state[0]),
+                new FirstItem("2단계 · 주민센터 확인 요청" + (office == null ? "" : " · " + office.name()),
+                        step == 2 && done != null ? done : (office == null ? "" : office.km() + "km · ") + "자녀가 모두 연락이 안 되면 (시연: 실제 요청은 안 나가요)",
+                        office == null ? null : office.lat(), office == null ? null : office.lng(), null,
+                        office == null ? src : Source.of(geo.sourceOf("shelter")), state[1]),
+                new FirstItem("3단계 · 119 신고", step == 3 && done != null ? done : "주민센터도 확인이 안 되면 바로 신고해요", null, null, "119", src, state[2]));
     }
 
     // =====================================================================
@@ -407,7 +433,7 @@ public class ToolBox {
             case FRACTURE, ACUTE -> "회복 중 같은 말을 반복하시는 등 변화가 보이면 '기억이나 행동이 이상해요'로 바로 넘어가요";
             case MISSING -> "찾은 뒤 지문 사전등록을 안내해요 · 배회가 반복되면 '기억이나 행동이 이상해요'로 이어져요";
             case COGNITIVE -> "길을 잃으신 적이 있다면 지문 사전등록을 해 두세요 · 연락이 안 되면 '어디 계신지 몰라요'로 넘어가요";
-            case ISOLATION -> "연락이 다시 끊기면 연락 사다리가 다시 돌아요";
+            case ISOLATION -> "연락이 다시 끊기면 연락 사다리가 다시 돌아요 · 노인맞춤돌봄 신청으로 정기 안부를 늘려요";
         };
         return new Result("다시 일어나지 않게 할 일을 정리했어요", List.of(new Finding(text, Source.of("다음 입구 규칙"))));
     }

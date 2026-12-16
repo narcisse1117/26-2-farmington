@@ -130,6 +130,14 @@ public class IncidentController {
     @PostMapping("/guardian/incidents/{id}/discharge")
     public IncidentView discharge(@PathVariable long id, @RequestBody DischargeBody b) { return incidents.discharge(id, b.guardianId(), b.date()); }
 
+    /** 심리고립: 어머님과 연락이 닿았어요 → 연락 사다리 멈춤 */
+    @PostMapping("/guardian/incidents/{id}/reached")
+    public IncidentView reached(@PathVariable long id, @RequestBody Who b) { return incidents.reached(id, b.guardianId()); }
+
+    /** 시연: 연락 사다리를 다음 단계로 (원래는 정해진 시간이 지나면 저절로) */
+    @PostMapping("/ops/incidents/{id}/ladder/next")
+    public IncidentView ladderNext(@PathVariable long id) { return incidents.nextLadderStep(id); }
+
     public record FoundBody(long guardianId, boolean hurt) {}
 
     @PostMapping("/guardian/incidents/{id}/found")

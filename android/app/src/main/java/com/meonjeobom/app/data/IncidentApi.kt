@@ -25,7 +25,8 @@ import retrofit2.http.Path
 
 data class Source(val label: String, val at: String?)
 data class Finding(val text: String, val source: Source?)
-data class FirstItem(val name: String, val detail: String?, val lat: Double?, val lng: Double?, val tel: String?, val source: Source?)
+/** state: 연락 사다리 같은 단계형 첫 칸만 (DONE · NOW · NEXT · SKIPPED) */
+data class FirstItem(val name: String, val detail: String?, val lat: Double?, val lng: Double?, val tel: String?, val source: Source?, val state: String? = null)
 data class First(val title: String, val items: List<FirstItem>, val chosen: String?)
 data class AgentLane(val agent: String, val label: String, val state: String, val headline: String?, val findings: List<Finding>)
 data class RoleCard(
@@ -101,6 +102,10 @@ interface IncidentService {
 
     @POST("api/guardian/incidents/{id}/discharge")
     suspend fun discharge(@Path("id") id: Long, @Body body: Json): Incident
+
+    /** 심리고립: 어머님과 연락이 닿았어요 → 연락 사다리 멈춤 */
+    @POST("api/guardian/incidents/{id}/reached")
+    suspend fun reached(@Path("id") id: Long, @Body body: Json): Incident
 
     @POST("api/guardian/incidents/{id}/found")
     suspend fun found(@Path("id") id: Long, @Body body: Json): Incident
