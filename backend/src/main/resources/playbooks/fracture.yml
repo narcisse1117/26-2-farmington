@@ -1,0 +1,58 @@
+# 플레이북: 사고 종류 하나가 에이전트 5명을 어떤 순서로 돌리는지 정한다.
+# type      사고 종류 (IncidentType)
+# admitted  입원형이면 true. 비입원형도 입원·요양으로 넘어가면 실행 중에 true가 된다
+# first     첫 칸 카드 제목
+# steps     단계 목록
+#   id        단계 이름 (needs에서 가리킨다)
+#   agent     CARE 치료·회복 · COST 비용 · ADMIN 행정 · MEDIATOR 중재 · PREVENT 예방
+#   tools     이 단계가 부르는 도구 (docs/PLAN.md 2절 표). 순서대로 부른다
+#   needs     먼저 끝나야(DONE/SKIPPED) 하는 단계. 없으면 바로 시작
+#   blocking  true면 이 단계가 끝나기 전엔 다른 단계를 시작하지 않는다 (첫 칸)
+#   skipIf    참이면 SKIPPED. 지원하는 식: !admitted · !consent.insurance · !consent.health · type == X
+#   on        이 이벤트 때만 돈다 (기본 OPEN). DISCHARGE = 퇴원 통보
+# replanOn  이 이벤트가 오면 on 이 그 이벤트인 단계 + 그 단계에 needs로 걸린 뒤 단계를 다시 돈다
+type: FRACTURE
+label: 외상골절
+admitted: true
+first: 구급대가 갈 병원을 골라 주세요
+steps:
+  - id: first
+    agent: CARE
+    tools: [nearestEr]
+    blocking: true
+  - id: cost
+    agent: COST
+    needs: [first]
+    tools: [matchCoverages, estimateCost]      # 보험 동의가 없으면 보험 0으로 계산 (건너뛰지 않음)
+  - id: admin
+    agent: ADMIN
+    needs: [first]
+    tools: [supportPrograms, ltcGrade]
+  - id: care
+    agent: CARE
+    needs: [first]
+    tools: [compareHospitals, durElderly]
+  - id: mediate
+    agent: MEDIATOR
+    needs: [cost, admin, care]
+    tools: [detectConflicts, makeRoles, makeDeadlines]
+  # 퇴원 통보 뒤
+  - id: care_discharge
+    agent: CARE
+    on: DISCHARGE
+    tools: [homecareCenters]                   # 요양병원 vs 집 + 방문 재활
+  - id: cost_discharge
+    agent: COST
+    on: DISCHARGE
+    tools: [estimateCost]
+  - id: decide
+    agent: MEDIATOR
+    on: DISCHARGE
+    needs: [care_discharge, cost_discharge]
+    tools: [detectConflicts, makeDecisions, makeDeadlines]
+  - id: prevent
+    agent: PREVENT
+    on: DISCHARGE
+    needs: [decide]
+    tools: [homeHazards, durElderly, accidentSpots, nextEntrance]
+replanOn: [DISCHARGE]

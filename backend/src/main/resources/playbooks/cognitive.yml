@@ -1,0 +1,31 @@
+# 인지장애 (비입원형)
+type: COGNITIVE
+label: 인지장애
+admitted: false
+first: 치매안심센터 검진 예약
+steps:
+  - id: first
+    agent: ADMIN
+    tools: [dementiaCenter]
+    blocking: true
+  - id: admin
+    agent: ADMIN
+    needs: [first]
+    tools: [ltcGrade, supportPrograms]         # 장기요양 등급, 치매 검사비·약제비 지원
+  - id: care
+    agent: CARE
+    needs: [first]
+    tools: [homecareCenters]
+  - id: cost
+    agent: COST
+    needs: [first]
+    skipIf: "!admitted"
+    tools: [matchCoverages, estimateCost]
+  - id: mediate
+    agent: MEDIATOR
+    needs: [admin, care, cost]
+    tools: [makeRoles, makeDeadlines]
+  - id: prevent
+    agent: PREVENT
+    needs: [mediate]
+    tools: [accidentSpots, nextEntrance]       # 배회 → 실종 입구

@@ -1,0 +1,26 @@
+# 심리고립 (비입원형). 사람이 열지 않고, 안부전화 무응답이 이어지면 서버가 연다
+type: ISOLATION
+label: 심리고립
+admitted: false
+first: 연락 사다리 (자녀 → 주민센터 → 119)
+steps:
+  - id: first
+    agent: MEDIATOR
+    tools: [contactLadder]
+    blocking: true
+  - id: admin
+    agent: ADMIN
+    needs: [first]
+    tools: [supportPrograms]                   # 노인맞춤돌봄, 통합돌봄 상담
+  - id: care
+    agent: CARE
+    needs: [first]
+    tools: [homecareCenters]                   # 정신건강복지센터 (mental.json)
+  - id: mediate
+    agent: MEDIATOR
+    needs: [admin, care]
+    tools: [makeRoles]                         # 주기적 안부 당번, 효도 알림
+  - id: prevent
+    agent: PREVENT
+    needs: [mediate]
+    tools: [nextEntrance]

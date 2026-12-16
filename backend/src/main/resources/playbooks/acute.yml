@@ -1,0 +1,31 @@
+# 급성통증 (뇌졸중·심근경색 등). 필드 설명은 fracture.yml 맨 위
+type: ACUTE
+label: 급성통증
+admitted: true
+first: 지금 받을 수 있는 응급실
+steps:
+  - id: first
+    agent: CARE
+    tools: [nearestEr]
+    blocking: true
+  - id: cost
+    agent: COST
+    needs: [first]
+    tools: [matchCoverages, estimateCost]
+  - id: admin
+    agent: ADMIN
+    needs: [first]
+    tools: [supportPrograms]                   # 중증 산정특례, 긴급복지 의료지원
+  - id: care
+    agent: CARE
+    needs: [first]
+    tools: [compareHospitals]
+  - id: mediate
+    agent: MEDIATOR
+    needs: [cost, admin, care]
+    tools: [makeRoles, makeDeadlines]
+  - id: prevent
+    agent: PREVENT
+    on: DISCHARGE
+    tools: [durElderly, nextEntrance]
+replanOn: [DISCHARGE]

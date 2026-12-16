@@ -1,0 +1,24 @@
+{
+  "_note": "실종 Q&A 시연. 지어낸 예시. 실종 검색은 건수만 쓰고 개인정보는 보여 주지 않는다",
+  "scenario": "missing",
+  "seniorRef": "fracture.json 과 같은 어머님·가족",
+  "openedBy": 102,
+  "openedAt": "15:40",
+  "lastContact": "13:20 안부전화에 응답하심",
+  "police": {"name": "신당지구대", "km": 0.8},
+  "expected": {
+    "skipped": ["COST", "CARE"],
+    "roles": [
+      {"title": "집 주변·시장 찾기", "suggested": 101},
+      {"title": "경찰과 연락 유지", "suggested": 102},
+      {"title": "자주 가시던 곳 전화", "suggested": 103}
+    ],
+    "prevent": "찾은 뒤 지문 사전등록 안내"
+  },
+  "script": [
+    {"at": 0, "do": "OPEN_INCIDENT", "by": 102, "type": "MISSING"},
+    {"at": 10, "do": "ROLE_ACCEPT", "by": 101, "role": 1},
+    {"at": 12, "do": "ROLE_ACCEPT", "by": 102, "role": 2},
+    {"at": 14, "do": "ROLE_ACCEPT", "by": 103, "role": 3}
+  ]
+}

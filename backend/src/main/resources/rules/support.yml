@@ -1,0 +1,45 @@
+# 지원 제도 규칙표 (supportPrograms 도구). 금액·조건은 시연용 요약이라 실제 신청 전 확인 필요 문구를 같이 보여 준다
+- id: EMERGENCY_WELFARE_MEDICAL
+  name: 긴급복지 의료지원
+  limit: 3000000
+  when: [admitted]
+  timing: 입원 중 신청
+  status: 해당 가능
+  source: 보건복지부 · 복지로 긴급복지
+- id: CATASTROPHIC_MEDICAL
+  name: 재난적의료비 지원
+  when: [admitted]
+  timing: 퇴원 후 180일 안에
+  status: 소득 확인 필요
+  source: 국민건강보험공단
+- id: OOP_CEILING
+  name: 본인부담상한제
+  when: [admitted]
+  timing: 다음 해 자동 환급
+  status: 자동 환급
+  source: 국민건강보험공단
+- id: DISCHARGE_SHORT_CARE
+  name: 퇴원환자 단기 집중 돌봄
+  amount: 300000
+  when: [admitted, discharge]
+  timing: 퇴원 후 14일 이내 · 구청
+  status: 해당 가능
+  source: 보건복지부 · 지역사회 통합돌봄
+- id: LTC_GRADE
+  name: 장기요양 등급 신청
+  when: [admitted, cognitive]
+  timing: 퇴원 전 신청 권장
+  status: 신청 필요
+  source: 국민건강보험공단 노인장기요양보험
+- id: DEMENTIA_SUPPORT
+  name: 치매 검사비·치료관리비 지원
+  when: [cognitive]
+  timing: 치매안심센터 방문
+  status: 소득 확인 필요
+  source: 중앙치매센터
+- id: SENIOR_CUSTOM_CARE
+  name: 노인맞춤돌봄서비스
+  when: [isolation]
+  timing: 읍면동 신청 → 30일 안 결정
+  status: 신청 필요
+  source: 보건복지부

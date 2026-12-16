@@ -1,0 +1,79 @@
+{
+  "_note": "외상골절 시연 대본. 이름·번호·금액·병원 상태는 모두 지어낸 예시. 계산 기대값은 docs/PLAN.md 2절과 같아야 한다",
+  "scenario": "fracture",
+  "senior": {"name": "김순자", "birthYear": 1947, "gender": "F", "gu": "중구", "address": "서울 중구 [예시 주소]", "lat": 37.5636, "lng": 126.9976, "bloodType": "A형 Rh+"},
+  "guardians": [
+    {"id": 101, "name": "김민지", "relation": "딸", "lives": "서울 마포구", "lat": 37.5663, "lng": 126.9019, "avatar": "지"},
+    {"id": 102, "name": "김민수", "relation": "아들", "lives": "대전", "lat": 36.3504, "lng": 127.3845, "avatar": "수"},
+    {"id": 103, "name": "김민서", "relation": "딸", "lives": "인천", "lat": 37.4563, "lng": 126.7052, "avatar": "서"}
+  ],
+  "contactOrder": [101, 102, 103],
+  "consent": {"basic": true, "health": true, "insurance": true, "callSummary": false},
+  "health": {
+    "medicines": ["아모디핀 5mg 아침", "메트포르민 500mg 아침·저녁", "아스피린 100mg 아침"],
+    "conditions": ["고혈압", "당뇨"],
+    "allergies": ["페니실린"],
+    "hospital": "[예시] 성모내과"
+  },
+  "policies": [
+    {"insurer": "삼성화재", "product": "무배당 삼성화재 다이렉트 실손의료비보험", "version": "2207.2", "kind": "SILSON", "silsonGeneration": 4,
+     "period": {"from": "2023-02-06", "to": "2028-02-06"}, "coverages": []},
+    {"insurer": "삼성화재", "product": "무배당 삼성화재 다이렉트 비갱신 건강보험", "version": "2306.13", "kind": "FIXED",
+     "period": {"from": "2023-07-01", "to": "2043-07-01"}, "coverageCount": 79,
+     "coverages": [
+       {"name": "질병 입원 간병인 사용일당(1일이상)(요양병원 제외)", "amount": 20000, "unit": "DAY", "tags": ["CARE_DAY", "EXCLUDE_NURSING_HOSPITAL"]},
+       {"name": "간호·간병통합서비스 입원일당", "amount": 10000, "unit": "DAY", "tags": ["INTEGRATED_WARD"]},
+       {"name": "질병 입원 수술비Ⅳ(당일입원 제외)", "amount": 200000, "unit": "ONCE", "tags": ["DISEASE_SURGERY"]},
+       {"name": "상해 후유장해(3~100%)", "amount": 0, "unit": "RATE", "tags": ["INJURY_DISABILITY"]}
+     ]}
+  ],
+  "note": "이웃이 계단에서 넘어지셨다고 연락. 왼쪽 다리를 못 움직이심",
+  "er": [
+    {"name": "국립중앙의료원", "beds": 4, "km": 2.1, "minutes": 9, "ortho": true},
+    {"name": "서울백병원", "beds": 2, "km": 3.4, "minutes": 13, "ortho": true},
+    {"name": "서울대학교병원", "beds": 1, "km": 4.0, "minutes": 15, "ortho": true}
+  ],
+  "expected": {
+    "costItems": [
+      {"item": "수술·입원", "total": 1600000, "insurance": 1280000, "support": 0, "self": 320000},
+      {"item": "비급여", "total": 600000, "insurance": 420000, "support": 0, "self": 180000},
+      {"item": "간병 2주", "total": 1200000, "insurance": 280000, "support": 300000, "self": 620000},
+      {"item": "재활 8주", "total": 600000, "insurance": 120000, "support": 0, "self": 480000},
+      {"item": "상급병실", "total": 200000, "insurance": 0, "support": 0, "self": 200000}
+    ],
+    "estimate": 4200000, "insurance": 2100000, "support": 300000, "net": 1800000,
+    "relevantCoverages": 5,
+    "contributions": [{"guardianId": 102, "kind": "CARE_DAY", "days": 2, "worth": 300000}, {"guardianId": 103, "kind": "VISIT", "count": 3, "worth": 0}],
+    "split": {"method": "CARE_WEIGHTED", "plan": [{"guardianId": 101, "amount": 750000}, {"guardianId": 102, "amount": 300000}, {"guardianId": 103, "amount": 750000}]},
+    "decision": {"question": "퇴원 후 어디서 회복하실까요?",
+      "A": {"title": "요양병원 4주", "burden": 2480000, "why": "간병인 사용일당 담보가 요양병원 제외"},
+      "B": {"title": "집 + 간병인 2주 + 방문요양", "burden": 960000, "why": "간병인 일당 2만원 × 14일 보장 · 장기요양 등급 신청 필요"}},
+    "roles": [
+      {"title": "병원 가서 입원 수속", "suggested": 101, "dueInHours": 2},
+      {"title": "보험 청구 서류 준비", "suggested": 102, "declinedBy": 102, "reassignedTo": 103},
+      {"title": "이번 주 간병 일정", "suggested": 103}
+    ],
+    "deadlines": [
+      {"title": "장기요양 등급 신청 (퇴원 전)", "owner": 103},
+      {"title": "퇴원 · 집 간병인 시작", "owner": 102},
+      {"title": "퇴원환자 단기 돌봄 신청 (구청, 퇴원 후 14일 이내)", "owner": 103},
+      {"title": "실손 보험금 청구", "owner": 102, "rule": "상법 보험금 청구 3년"}
+    ]
+  },
+  "script": [
+    {"at": 0, "do": "SOS"},
+    {"at": 5, "do": "OPEN_INCIDENT", "by": 101, "type": "FRACTURE"},
+    {"at": 8, "do": "PICK_HOSPITAL", "by": 101, "hospital": "국립중앙의료원"},
+    {"at": 20, "do": "ROLE_ACCEPT", "by": 101, "role": 1},
+    {"at": 25, "do": "ROLE_DECLINE", "by": 102, "role": 2, "reason": "출장"},
+    {"at": 30, "do": "ROLE_ACCEPT", "by": 103, "role": 2},
+    {"at": 40, "do": "DISCHARGE", "by": 101, "date": "+4d"},
+    {"at": 55, "do": "VOTE", "by": 101, "option": "B"},
+    {"at": 58, "do": "VOTE", "by": 103, "option": "B"},
+    {"at": 62, "do": "VOTE", "by": 102, "option": "B"},
+    {"at": 70, "do": "CONTRIBUTION", "by": 102, "kind": "CARE_DAY", "days": 2},
+    {"at": 75, "do": "SPLIT_REQUEST", "by": 101},
+    {"at": 80, "do": "SPLIT_AGREE", "by": 101},
+    {"at": 82, "do": "SPLIT_AGREE", "by": 102}
+  ]
+}

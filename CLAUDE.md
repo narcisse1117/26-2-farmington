@@ -11,11 +11,17 @@
 - 개발: 이도윤 — 앱(Android)·백엔드 전부. 오승현 — 한국AI통신 안부전화 에이전트, Gemini 키, GCP VM.
 - 기획: 장준수·김용은 — 계획서, 발표, 동적 PPT.
 
-## 기준 자료
+## 기준 자료 (이 순서로 읽는다)
 
-- API 명세: `docs/api.md` → "사고 대응 (v2)" 절이 기준. API를 바꾸면 같이 고친다.
-- 화면 디자인 49개: 디자인 캔버스 https://claude.ai/artifact/8rfiqbXGHHoJmMF566BSgw (Figma "2026 파밍톤 망고팀" 파일의 '향덕 앱 전체 화면' 페이지에도 같은 것). 9줄 = 시작 / 자녀 시작 / 부모님 시작 / 평소 자녀 / 평소 부모님 / 사고 당일 / 입원~퇴원 / 회복 / 실종.
-- 기획 정리 v2: https://claude.ai/artifact/Rs4QMifvZoyff9o4bxeJcp
+- `docs/FABLE_START.md` — 처음 시작할 때 붙여 넣는 프롬프트
+- `docs/PLAN.md` — 작업 순서 0~8단계, 단계마다 완료 조건(테스트)과 계산 기준 숫자
+- `docs/screens.md` — 화면 49개 목록, 우선순위(P0 시연 경로), 라우트·API, 디자인 토큰
+- `docs/design/NN_<ID>.png` — 화면 그림 (이대로 만든다)
+- `docs/api.md` — "사고 대응 (v2)" 절이 기준. API를 바꾸면 같이 고친다
+- `backend/src/main/resources/playbooks/*.yml` — 사고 5종 플레이북 초안 (필드 설명은 fracture.yml 맨 위)
+- `backend/src/main/resources/demo/*.json` — 시연 대본과 기대 숫자 (테스트 기준값)
+- `backend/src/main/resources/rules/support.yml` — 지원 제도 규칙표
+- 원본: 디자인 캔버스 https://claude.ai/artifact/8rfiqbXGHHoJmMF566BSgw · Figma "2026 파밍톤 망고팀"의 '향덕 앱 전체 화면' 페이지 · 기획 정리 v2 https://claude.ai/artifact/Rs4QMifvZoyff9o4bxeJcp
 
 ## 핵심 설계
 
@@ -40,11 +46,7 @@
 
 ## 작업 순서
 
-1. 엔진 뼈대: 플레이북 YAML(`steps: id/agent/tools/needs/blocking/skipIf`) · CaseState 공유 상태 · 가상 스레드 + CompletableFuture 병렬 실행 · SSE 에이전트 레인. 처음엔 가짜 에이전트로 흐름만.
-2. Gemini 도구 호출 스파이크 (Spring AI 1.1.8, `nearestEr`, `coverages` 도구 2개로 시험).
-3. 진짜 에이전트 + `docs/api.md` v2 엔드포인트.
-4. 안드로이드 v2 화면 (시연 경로 먼저).
-5. AI 안부전화 결과 → Gemini 요약 → 동의 확인 → 가족 피드·통화 기록.
+`docs/PLAN.md`를 따른다. 요약: 0 기존 테스트 통과 확인 → 1 엔진 뼈대(가짜 에이전트) → 2 도구·계산 → 3 Gemini(설명·분류만, 키 없으면 템플릿) → 4 동의·건강·보험 → 5 역할·결정·돈·마감·데모 재생 → 6 안드로이드 v2(P0 먼저) → 7 AI 안부전화 연결 → 8 정리·배포·리허설.
 
 ## 기술 메모
 
