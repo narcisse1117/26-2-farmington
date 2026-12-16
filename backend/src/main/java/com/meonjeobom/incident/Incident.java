@@ -46,6 +46,8 @@ public class Incident {
     private final Map<String, Object> memo = new ConcurrentHashMap<>();
     /** 단계 실행 기록: 테스트·관제용 */
     public final List<StepLog> stepLog = new CopyOnWriteArrayList<>();
+    /** 종류를 바꿔 새 사고로 갈아탔으면 true: 남은 단계는 돌지 않는다 */
+    public volatile boolean cancelled;
     private final AtomicLong seq = new AtomicLong();
 
     public record StepLog(String stepId, AgentKind agent, RunState result, Instant start, Instant end) {}

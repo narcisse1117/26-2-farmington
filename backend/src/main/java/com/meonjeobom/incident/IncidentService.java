@@ -94,6 +94,15 @@ public class IncidentService {
         running.put(inc.id, f);
     }
 
+    /** 중재 AI 판단이 끝날 때까지 (최대 20초) 기다린다. 시연 재생용 */
+    public void awaitMediator(long incidentId) {
+        for (int i = 0; i < 100; i++) {
+            Incident inc = incidents.get(incidentId);
+            if (inc == null || inc.lane(AgentKind.MEDIATOR).state() != RunState.RUNNING) return;
+            try { Thread.sleep(200); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+        }
+    }
+
     /** 에이전트가 다 끝날 때까지 기다린다 (테스트·시연 재생용) */
     public void await(long incidentId) {
         try { running.getOrDefault(incidentId, CompletableFuture.completedFuture(null)).get(60, TimeUnit.SECONDS); }
@@ -169,7 +178,9 @@ public class IncidentService {
         Incident old = inc(incidentId);
         member(old, guardianId);
         if (old.type() == type) return view(old);
-        await(incidentId);
+        // 예전 종류의 에이전트가 끝나길 기다리지 않는다: 남은 단계는 멈추고 새 플레이북으로 바로 시작
+        old.cancelled = true;
+        running.put(old.id, CompletableFuture.completedFuture(null));
         Incident inc = new Incident(old.id, type, old.senior, old.family, old.openedById, blankToNull(note) != null ? note : old.note,
                 blankToNull(hospital) != null ? hospital : old.hospital(), old.consent, old.health, old.policies);
         incidents.put(inc.id, inc);

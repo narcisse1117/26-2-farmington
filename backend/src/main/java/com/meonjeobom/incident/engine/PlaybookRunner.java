@@ -62,7 +62,22 @@ public class PlaybookRunner {
         return CompletableFuture.allOf(done.values().toArray(CompletableFuture[]::new));
     }
 
+    private void polishLater(Incident inc, AgentKind agent, String template, List<Finding> findings) {
+        pool.submit(() -> {
+            String better;
+            try { better = polisher.polish(inc, agent, template, findings); } catch (RuntimeException e) { return; }
+            if (better == null || better.equals(template) || inc.cancelled) return;
+            synchronized (inc) {
+                AgentLane cur = inc.lane(agent);
+                if (cur.state() != RunState.DONE || !template.equals(cur.headline())) return; // 그사이 다른 단계가 덮었으면 두기
+                inc.lane(new AgentLane(agent, cur.label(), RunState.DONE, better, cur.findings()));
+            }
+            onChange.accept(inc);
+        });
+    }
+
     private void exec(Incident inc, Step s) {
+        if (inc.cancelled) return;
         Instant start = Instant.now();
         RunState result;
         try {
@@ -86,11 +101,12 @@ public class PlaybookRunner {
                     if (r.headline() != null) { headline = r.headline(); inc.say(s.agent().name(), headline); } // 타임라인엔 코드가 만든 문장 그대로
                     for (Finding f : r.findings()) if (!findings.contains(f)) findings.add(f);
                 }
-                if (headline != null) {
-                    try { headline = polisher.polish(inc, s.agent(), headline, findings); } catch (RuntimeException e) { /* 그대로 */ }
-                } else headline = inc.lane(s.agent()).headline();
+                String template = headline;
+                if (headline == null) headline = inc.lane(s.agent()).headline();
                 inc.lane(new AgentLane(s.agent(), s.agent().label, RunState.DONE, headline, List.copyOf(findings)));
                 result = RunState.DONE;
+                // 설명 문장 다듬기는 뒤에서: 다음 단계가 Gemini 를 기다리지 않게 코드 문장으로 먼저 완료하고, 다듬은 문장이 오면 바꾼다
+                if (template != null) polishLater(inc, s.agent(), template, List.copyOf(findings));
             }
         } catch (Throwable e) {
             log.warn("사고 {} 단계 {} 실패: {}", inc.id, s.id(), e.toString());

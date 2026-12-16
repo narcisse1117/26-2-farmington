@@ -80,7 +80,10 @@ public class DemoReplay {
                     if (first != null && !first.items().isEmpty()) incidents.chooseFirst(id, by, first.items().get(0).name());
                 }
                 case "ROLE_ACCEPT" -> incidents.acceptRole(id, roleId(id, s), by);
-                case "ROLE_DECLINE" -> incidents.declineRole(id, roleId(id, s), by, s.path("reason").asText(null));
+                case "ROLE_DECLINE" -> {
+                    incidents.declineRole(id, roleId(id, s), by, s.path("reason").asText(null));
+                    incidents.awaitMediator(id); // 중재 AI 판단이 화면에 바뀌는 걸 보여 주고 다음으로
+                }
                 case "ROLE_DONE" -> incidents.doneRole(id, roleId(id, s), by);
                 case "DISCHARGE" -> incidents.discharge(id, by, LocalDate.now().plusDays(Long.parseLong(s.path("date").asText("+4d").replaceAll("[^0-9]", ""))));
                 case "VOTE" -> incidents.vote(id, incidents.view(id).decisions().get(0).decisionId(), by, s.path("option").asText());
