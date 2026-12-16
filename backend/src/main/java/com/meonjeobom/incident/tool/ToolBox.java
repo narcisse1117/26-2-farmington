@@ -57,6 +57,7 @@ public class ToolBox {
         tools.put("homeHazards", this::homeHazards);
         tools.put("accidentSpots", this::accidentSpots);
         tools.put("nextEntrance", this::nextEntrance);
+        tools.put("missingPrevent", this::missingPrevent);
     }
 
     public Map<String, Tool> all() { return Collections.unmodifiableMap(tools); }
@@ -391,6 +392,7 @@ public class ToolBox {
     /** 마감: 누가 언제까지. 역할을 맡은 사람이 그 일의 마감도 맡는다 */
     Result makeDeadlines(Incident inc) {
         if (inc.type() == IncidentType.COGNITIVE) return cognitiveDeadlines(inc);
+        if (inc.type() == IncidentType.MISSING) return missingDeadlines(inc);
         if (!inc.type().admitted) return Result.none();
         Map<String, Boolean> wasDone = new HashMap<>();
         inc.deadlines().forEach(d -> wasDone.put(d.title(), d.done()));
@@ -438,6 +440,42 @@ public class ToolBox {
             case ISOLATION -> "연락이 다시 끊기면 연락 사다리가 다시 돌아요 · 노인맞춤돌봄 신청으로 정기 안부를 늘려요";
         };
         return new Result("다시 일어나지 않게 할 일을 정리했어요", List.of(new Finding(text, Source.of("다음 입구 규칙"))));
+    }
+
+    /**
+     * 실종을 찾은 뒤 예방: 지문 등 사전등록(경찰), 배회감지기(장기요양 복지용구 대여·치매안심센터 보급), 치매인식표.
+     * 가까운 지구대와 치매안심센터를 같이 찾아 둔다 (마감에서 씀).
+     */
+    Result missingPrevent(Incident inc) {
+        List<Finding> f = new ArrayList<>();
+        Place police = geo.nearest("police", inc.senior.lat(), inc.senior.lng(), 1).stream().findFirst().orElse(null);
+        Place center = geo.nearest("dementia", inc.senior.lat(), inc.senior.lng(), 1).stream().findFirst().orElse(null);
+        if (police != null) inc.memo("nearPolice", police.name());
+        if (center != null) inc.memo("nearDementia", center.name());
+        f.add(new Finding("지문 등 사전등록: 지문·사진·보호자 연락처를 경찰에 미리 등록해 두면 다시 길을 잃으셨을 때 빨리 찾아요"
+                + (police == null ? "" : " · 가까운 " + police.name() + " " + police.km() + "km"), Source.of("경찰청 안전드림 · 보건복지부 치매정책 사업안내")));
+        f.add(new Finding("배회감지기(GPS): 장기요양 등급이 있으면 복지용구로 빌릴 수 있어요 (일반 본인부담 15%) · 치매안심센터 무상 보급도 물어보세요",
+                Source.of("국민건강보험공단 노인장기요양보험")));
+        f.add(new Finding("치매인식표·치매체크 앱" + (center == null ? "" : " · " + center.name() + " " + center.km() + "km"),
+                Source.of("중앙치매센터 치매안심센터 현황")));
+        return new Result("다시 길을 잃지 않게 할 일을 정리했어요", f);
+    }
+
+    /** 실종: 찾은 뒤에만 마감이 생긴다 (지문 사전등록 · 배회감지기 · 검진) */
+    Result missingDeadlines(Incident inc) {
+        if (inc.memo("nearPolice") == null && inc.memo("nearDementia") == null) return Result.none();
+        Map<String, Boolean> wasDone = new HashMap<>();
+        inc.deadlines().forEach(d -> wasDone.put(d.title(), d.done()));
+        List<Guardian> near = byDistance(inc);
+        Long nearest = near.isEmpty() ? null : near.get(0).id(), farthest = near.isEmpty() ? null : near.get(near.size() - 1).id();
+        LocalDate today = LocalDate.now();
+        List<Deadline> list = new ArrayList<>();
+        String police = inc.memoText("nearPolice"), center = inc.memoText("nearDementia");
+        list.add(deadline(inc, "지문 등 사전등록" + (police == null ? "" : " · " + police), today.plusDays(7), null, nearest, wasDone, Source.of("경찰청 안전드림")));
+        list.add(deadline(inc, "배회감지기 신청 문의" + (center == null ? "" : " · " + center), today.plusDays(14), null, farthest, wasDone, Source.of("국민건강보험공단 노인장기요양보험")));
+        list.add(deadline(inc, "치매 선별검사 예약 (배회가 처음이면)", today.plusDays(14), null, nearest, wasDone, Source.of("중앙치매센터 · 치매안심센터")));
+        inc.deadlines(list);
+        return Result.of("마감 " + list.size() + "개를 정리했어요");
     }
 
     /** 인지장애: 예약 전화 → 검진 → (진단이 나오면) 장기요양 등급 신청 */

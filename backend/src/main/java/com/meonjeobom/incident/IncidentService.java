@@ -449,8 +449,13 @@ public class IncidentService {
         Guardian g = member(inc, guardianId);
         Playbook pb = Playbook.load(inc.type());
         if (!pb.replanOn().contains("FOUND")) throw new CareException("실종 사고에서만 쓸 수 있어요");
+        if (inc.memo("foundBy") != null) throw new CareException("이미 찾았다고 남겼어요");
+        inc.memo("foundBy", g.name());
         inc.say(g.name(), hurt ? "찾았어요 · 다치셔서 병원으로 가요" : "찾았어요 · 무사하세요");
-        if (hurt) inc.admitted(true);
+        if (hurt) {
+            inc.admitted(true);
+            inc.say(AgentKind.MEDIATOR.name(), "다치셨으면 사고 종류를 '다치시거나 넘어지셨어요'로 바꾸면 병원·비용 에이전트가 이어서 움직여요");
+        }
         start(inc, "FOUND");
         return view(inc);
     }

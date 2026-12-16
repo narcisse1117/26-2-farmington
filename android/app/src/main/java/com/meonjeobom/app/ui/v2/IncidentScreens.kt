@@ -167,8 +167,15 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
                 P(d.question + " ›", 14, C.OrangeInk)
             }
         }
-        if (missing) {
-            Btn("찾았어요", { IncidentStore.act { api, me -> api.found(inc.incidentId, body("guardianId" to me, "hurt" to false)) } }, bg = C.Green)
+        if (missing && inc.lane("PREVENT")?.state == "WAITING") {
+            RowGap {
+                Btn("찾았어요 · 무사하세요", { IncidentStore.act { api, me -> api.found(inc.incidentId, body("guardianId" to me, "hurt" to false)) } },
+                    Modifier.weight(1f), bg = C.Green, fontSize = 15)
+                Btn("찾았는데 다치셨어요", { IncidentStore.act { api, me -> api.found(inc.incidentId, body("guardianId" to me, "hurt" to true)) } },
+                    Modifier.weight(1f), bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE), fontSize = 15)
+            }
+        } else if (missing && inc.admitted) {
+            Btn("다치신 것 대응하기 (외상골절로 이어서)", { IncidentStore.report("FRACTURE", "실종 뒤 찾았는데 다치셨어요", null) {} }, bg = C.Bg, fg = C.Blue, border = C.BlueLine)
         } else if (inc.admitted && inc.dischargeDate == null && !inc.running) {
             Btn("퇴원 통보 받았어요", {
                 val date = LocalDate.now().plusDays(4).toString()

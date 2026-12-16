@@ -22,8 +22,14 @@ steps:
     needs: [first]
     skipIf: "!admitted"
     tools: [compareHospitals]
+  # 찾은 뒤: 다시 길을 잃지 않게 (지문 사전등록·배회감지기·치매안심센터) → 마감으로
   - id: prevent
     agent: PREVENT
     when: FOUND
-    tools: [nextEntrance]                      # 지문 사전등록, 배회 위험 → 인지장애 입구
+    tools: [missingPrevent, nextEntrance]
+  - id: mediate_found
+    agent: MEDIATOR
+    when: FOUND
+    needs: [prevent]
+    tools: [makeDeadlines]
 replanOn: [FOUND]
