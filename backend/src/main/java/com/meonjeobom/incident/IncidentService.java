@@ -260,7 +260,7 @@ public class IncidentService {
         return Map.of("incidentId", i.id, "type", i.type().name(), "agents", opsLanes(i.lanes()), "steps", i.stepLog);
     }
 
-    private static final String FAMILY_ONLY = "내용은 가족에게만 보여요";
+    private static final String FAMILY_ONLY = "(가족에게만 보이는 내용)";
 
     /** 가족끼리 나누는 투표·분담·간병 기록과 몸 상태 이야기는 관제에 보내지 않는다 */
     static boolean familyPrivate(String text) {
@@ -276,8 +276,8 @@ public class IncidentService {
 
     private static List<AgentLane> opsLanes(List<AgentLane> lanes) {
         return lanes.stream().map(l -> {
-            if (l.agent() == AgentKind.COST) return new AgentLane(l.agent(), l.label(), l.state(), l.state() == RunState.DONE ? "비용·보험 계산 끝 · " + FAMILY_ONLY : l.headline(), List.of());
-            String headline = l.headline() != null && privateText(l.headline(), null) ? FAMILY_ONLY : l.headline();
+            if (l.agent() == AgentKind.COST) return new AgentLane(l.agent(), l.label(), l.state(), l.state() == RunState.DONE ? "비용·보험 계산 끝 · 금액은 가족에게만 보여요" : l.headline(), List.of());
+            String headline = l.headline() != null && privateText(l.headline(), null) ? "가족에게만 보이는 내용이에요" : l.headline();
             return new AgentLane(l.agent(), l.label(), l.state(), headline, l.findings().stream().filter(f -> !privateText(f.text(), f.source())).toList());
         }).toList();
     }
@@ -286,7 +286,7 @@ public class IncidentService {
         if (familyPrivate(t.text())) return new TimelineItem(t.at(), t.who(), FAMILY_ONLY);
         int reason = t.text().indexOf("못 해요 (");
         if (reason >= 0) return new TimelineItem(t.at(), t.who(), t.text().substring(0, reason + 4));
-        if (t.who().equals(CALL_WATCH)) return new TimelineItem(t.at(), t.who(), "AI 안부전화에서 응급 위험 신호 · 가족에게 알리고 대응을 시작했어요");
+        if (t.who().equals(CALL_WATCH) && t.text().startsWith("통화에서")) return new TimelineItem(t.at(), t.who(), "AI 안부전화에서 응급 위험 신호 · 가족에게 알렸어요");
         return t.who().equals(AgentKind.COST.name()) || privateText(t.text(), null) ? new TimelineItem(t.at(), t.who(), FAMILY_ONLY) : t;
     }
 

@@ -88,8 +88,13 @@ public final class Orchestrator {
         }
         long done = steps.stream().filter(s -> s.state().equals("DONE") || s.state().equals("SKIPPED")).count();
         String headline;
-        if (running) headline = "에이전트 " + steps.stream().filter(s -> s.state().equals("RUNNING")).map(StepView::agentLabel).distinct().count()
-                + "명을 동시에 움직이는 중이에요 · " + done + "/" + steps.size() + "단계";
+        if (running) {
+            List<String> now = steps.stream().filter(s -> s.state().equals("RUNNING")).map(StepView::agentLabel).distinct().toList();
+            String who = now.isEmpty() ? "에이전트가 다음 단계를 준비하는 중이에요"
+                    : now.size() == 1 ? now.get(0) + " 에이전트가 움직이는 중이에요"
+                    : String.join("·", now) + " 에이전트가 동시에 움직이는 중이에요";
+            headline = who + " · " + done + "/" + steps.size() + "단계";
+        }
         else {
             Optional<String> next = pb.replanOn().stream().filter(e -> steps.stream().anyMatch(s -> s.when().equals(e) && s.state().equals("WAITING"))).findFirst();
             headline = next.map(e -> pb.label() + " 대응 " + done + "단계를 마쳤어요 · " + whenLabel(e) + " "

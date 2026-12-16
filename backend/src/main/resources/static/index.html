@@ -49,7 +49,7 @@ main{padding:20px 24px 48px;display:grid;gap:16px;align-content:start}
 .dag{display:flex;align-items:stretch;gap:6px;overflow-x:auto;padding-bottom:4px}
 .dag .col{display:grid;gap:6px;align-content:center;min-width:92px}
 .dag .arrow{display:flex;align-items:center;color:var(--dim);font-size:18px}
-.dag .when{font-size:11px;color:var(--dim);writing-mode:vertical-rl;text-align:center;border-left:1px dashed var(--line);padding-left:6px;margin-left:4px}
+.dag .when{font-size:11px;font-weight:700;color:var(--dim);writing-mode:vertical-rl;text-orientation:sideways;transform:rotate(180deg);text-align:center;white-space:nowrap;border-right:1px dashed var(--line);padding-right:6px;margin-right:2px}
 .node{border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:12.5px;font-weight:700;background:#fff;text-align:center}
 .node small{display:block;font-weight:400;color:var(--dim);font-size:11px}
 .node.DONE{border-color:#9fd3b4;background:#effaf3}.node.RUNNING{border-color:#e0a93b;background:#fffaf0}.node.WAITING{opacity:.55}.node.SKIPPED{opacity:.45;text-decoration:line-through}.node.FAILED{border-color:var(--dan)}
@@ -293,13 +293,13 @@ function orchView(i) {
   return `<div class="orch"><div class="oh"><span class="tag">종합 에이전트</span><b>${esc(o.headline)}</b></div>
     <div class="trig">시작 · ${esc(o.trigger)}</div>
     ${i.warning ? `<div class="warn"><b>⚠ ${esc(i.warning.title)}</b><span>${esc(i.warning.action)}</span><small>${esc(i.warning.via)} · 안부전화 에이전트 · ${esc(i.warning.note)}</small></div>` : ''}
-    <div class="dag">${i.warning ? `<div class="when">통화가 끝나면</div><div class="col"><div class="node DONE call">안부전화<small>위험 신호 판단</small></div></div><div class="arrow">→</div>` : ''}${cols}</div>
+    <div class="dag">${i.warning ? `<div class="when">통화가 끝나면</div><div class="col"><div class="node DONE call">안부전화<small>위험 신호 · 완료</small></div></div><div class="arrow">→</div>` : ''}${cols}</div>
     <div class="hand">${o.handoffs.map(h => `<span>${esc(h.fromLabel)} → ${esc(h.toLabel)} · ${esc(h.what)}</span>`).join('')}</div>
     ${o.events.length ? `<div class="oev">${o.events.slice(-3).map(esc).join(' &nbsp;·&nbsp; ')}</div>` : ''}</div>`;
 }
 function incidentCard(i) {
   const lanes = i.agents.map(a => `<div class="lane ${a.state}"><h3>${esc(a.label)}<span class="badge a-${a.state}">${A_LABEL[a.state] || a.state}</span></h3>
-    <p>${esc(a.headline || (a.state === 'WAITING' ? '아직 차례가 아니에요' : ''))}</p>
+    <p>${esc(a.headline || (a.state === 'WAITING' ? '아직 차례가 아니에요' : a.state === 'RUNNING' ? '살펴보는 중…' : ''))}</p>
     <ul>${a.findings.slice(0, 5).map(f => `<li>${esc(f.text)}${f.source ? `<span class="src">${esc(f.source.label)}</span>` : ''}</li>`).join('')}</ul></div>`).join('');
   const LS = {DONE: '완료', NOW: '지금', NEXT: '대기', SKIPPED: '필요 없음'};
   const ladder = i.type === 'ISOLATION' && i.first;
