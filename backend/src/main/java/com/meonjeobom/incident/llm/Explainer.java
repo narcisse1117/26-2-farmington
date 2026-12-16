@@ -97,8 +97,15 @@ public class Explainer implements PlaybookRunner.Polisher {
         return send(parts, true, timeout);
     }
 
+    /** 한도 초과(429)면 잠시 Gemini 를 쉬고 템플릿으로 (같은 실패를 계속 부르지 않게) */
+    private volatile long pausedUntil = 0;
+    private static final long PAUSE_MS = 10 * 60_000;
+
+    /** 지금 Gemini 를 쓸 수 있는지 (키가 있고 한도 초과로 쉬는 중이 아님) */
+    public boolean available() { return enabled && System.currentTimeMillis() >= pausedUntil; }
+
     private String call(String prompt, boolean jsonOnly) {
-        if (!enabled) return null;
+        if (!enabled || System.currentTimeMillis() < pausedUntil) return null;
         return send(List.of(Map.of("text", prompt)), jsonOnly, TIMEOUT);
     }
 
@@ -119,6 +126,11 @@ public class Explainer implements PlaybookRunner.Polisher {
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() / 100 != 2) {
                 String b = res.body();
+                if (res.statusCode() == 429) {
+                    pausedUntil = System.currentTimeMillis() + PAUSE_MS;
+                    log.warn("Gemini 한도 초과(429) → 10분 동안 템플릿 문장만 씁니다. 유료 키(결제)인지 확인하세요");
+                    return null;
+                }
                 log.warn("Gemini 호출 실패({}) → 템플릿 문장 사용: {}", res.statusCode(), b.length() > 300 ? b.substring(0, 300) : b);
                 return null;
             }

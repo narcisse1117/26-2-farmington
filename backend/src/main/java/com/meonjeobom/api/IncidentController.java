@@ -203,7 +203,7 @@ public class IncidentController {
     @GetMapping("/ops/status")
     public java.util.Map<String, Object> status() {
         boolean kat = !katKey.isBlank() && !katAccount.isBlank() && !katAgent.isBlank() && !katFrom.isBlank();
-        return java.util.Map.ofEntries(java.util.Map.entry("gemini", explainer.enabled()), java.util.Map.entry("demoMode", demoMode),
+        return java.util.Map.ofEntries(java.util.Map.entry("gemini", explainer.enabled()), java.util.Map.entry("geminiLimited", explainer.enabled() && !explainer.available()), java.util.Map.entry("demoMode", demoMode),
                 java.util.Map.entry("call", kat && !demoPhone.isBlank()), java.util.Map.entry("demoPhoneSet", !demoPhone.isBlank()),
                 java.util.Map.entry("opsLocked", opsLock.locked()), java.util.Map.entry("push", pushSender.enabled()),
                 java.util.Map.entry("authRequired", appAuth.required()));

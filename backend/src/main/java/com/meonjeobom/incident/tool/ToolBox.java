@@ -340,9 +340,12 @@ public class ToolBox {
         for (Place p : geo.nearest(file, inc.senior.lat(), inc.senior.lng(), 3))
             f.add(new Finding((file.equals("mental") ? "정신건강 기관 · " : "재택의료센터 · ") + p.name() + " " + p.km() + "km", Source.of(geo.sourceOf(file))));
         if (inc.dischargeDate() != null && inc.type().admitted) {
-            inc.memo("recommendLocation", "요양병원");
-            f.add(0, new Finding("퇴원 후 4주는 재활이 집중돼야 해서 요양병원 회복을 권해요", Source.of("치료·회복 규칙 (골절 후 재활 기간)")));
-            return new Result("퇴원 후 회복은 요양병원을 권해요 · 집에서 하면 방문 재활이 필요해요", f);
+            // 급성통증(뇌·심장)은 재활병원, 골절은 요양병원 (비용 에이전트의 선택지와 같은 이름)
+            String place = inc.type() == IncidentType.ACUTE ? "재활병원" : "요양병원";
+            inc.memo("recommendLocation", "요양병원"); // 간병인 일당 '요양병원 제외' 약관 충돌 검사는 입원형 회복 시설 기준
+            f.add(0, new Finding("퇴원 후 4주는 재활이 집중돼야 해서 " + place + " 회복을 권해요",
+                    Source.of(inc.type() == IncidentType.ACUTE ? "치료·회복 규칙 (급성기 뒤 재활 기간)" : "치료·회복 규칙 (골절 후 재활 기간)")));
+            return new Result("퇴원 후 회복은 " + place + "을 권해요 · 집에서 하면 " + (inc.type() == IncidentType.ACUTE ? "외래 재활" : "방문 재활") + "이 필요해요", f);
         }
         return new Result("집 근처에서 도움받을 수 있는 곳 " + f.size() + "곳", f);
     }

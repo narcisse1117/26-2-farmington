@@ -270,7 +270,7 @@ function stream() {
 
 // ---------- 사고 대응 (함께이음 v2) ----------
 const A_LABEL = {DONE: '완료', RUNNING: '진행 중', WAITING: '대기', SKIPPED: '건너뜀', FAILED: '확인 못 함'};
-const STAGE = {FIRST: '첫 칸', PLANNING: '에이전트 실행 중', DECIDING: '가족 결정 대기', CARE: '입원 중', DISCHARGE: '퇴원 준비', CLOSED: '마침'};
+const STAGE = {FIRST: '첫 칸', PLANNING: '에이전트 실행 중', DECIDING: '가족 대응 중', CARE: '입원 중', DISCHARGE: '퇴원 준비', CLOSED: '마침'};
 const ihm = t => String(t || '').slice(11, 16);
 // 종합 에이전트: 단계를 의존 깊이별 열로 그린다 (needs 가 있는 단계는 오른쪽 열)
 function orchView(i) {
@@ -323,7 +323,7 @@ function devPanel() {
       <span>${c.durationSec != null ? c.durationSec + '초 · ' : ''}${c.done ? '' : '진행 중 · '}${c.summary ? esc(c.summary.slice(0, 60)) : '내용은 통화 요약 동의가 켜져 있을 때만'}</span></div>`).join('') || '<div class="irow"><span>아직 통화 기록이 없습니다</span></div>';
   return `<section class="panel"><div class="ph"><h2 style="font-size:16px">개발자 도구</h2><small>시연 가구(김순자 어머님) 기준 · 키는 채워졌는지만 표시</small>${ST.opsLocked ? '<button data-logout style="margin-left:auto">로그아웃</button>' : ''}</div>
     ${ST.opsLocked === false ? '<div class="warnbar">관제 키(OPS_KEY)가 비어 있어 이 화면과 관제 API가 누구에게나 열려 있어요. 서버 .env 에 OPS_KEY 를 넣어 주세요.</div>' : ''}
-    <div class="chips" style="margin-bottom:8px">${on(ST.gemini, 'Gemini 켜짐', ST.demoMode ? 'Gemini 끔 (DEMO_MODE)' : 'Gemini 키 없음 · 템플릿 문장')} ${on(ST.call, '전화 발신 준비됨', ST.demoPhoneSet ? '한국AI통신 키 비어 있음' : '받는 번호(DEMO_PARENT_PHONE) 없음')} ${on(ST.push, '푸시 켜짐', '푸시 꺼짐 (Firebase 키 없음)')} ${on(ST.authRequired, '앱 로그인 필수', '앱 로그인 선택 (AUTH_REQUIRED=false)')}</div>
+    <div class="chips" style="margin-bottom:8px">${ST.geminiLimited ? '<span class="badge a-FAILED">Gemini 한도 초과 · 10분간 템플릿 문장</span>' : on(ST.gemini, 'Gemini 켜짐', ST.demoMode ? 'Gemini 끔 (DEMO_MODE)' : 'Gemini 키 없음 · 템플릿 문장')} ${on(ST.call, '전화 발신 준비됨', ST.demoPhoneSet ? '한국AI통신 키 비어 있음' : '받는 번호(DEMO_PARENT_PHONE) 없음')} ${on(ST.push, '푸시 켜짐', '푸시 꺼짐 (Firebase 키 없음)')} ${on(ST.authRequired, '앱 로그인 필수', '앱 로그인 선택 (AUTH_REQUIRED=false)')}</div>
     <div class="chips"><button data-m="POST" data-p="/api/guardian/parents/1/calls" data-confirm="DEMO_PARENT_PHONE 번호로 실제 전화가 갑니다. 팀원 번호가 맞나요?"><span>AI 안부전화 실제로 걸기</span></button>
       <button data-m="POST" data-p="/api/calls/1/result" data-b='{"answered":false}'><span>안 받음 흉내 (전화 안 감)</span></button>
       <button data-m="POST" data-p="/api/senior/1/sos"><span>부모님 '도와주세요'</span></button>
@@ -365,7 +365,7 @@ async function render() {
   const m = S.summary;
   const today = new Date().toISOString().slice(0, 10);
   const callsToday = (CALLS || []).filter(c => String(c.startedAt || '').slice(0, 10) === today);
-  $('kpis').innerHTML = [['진행 중 사고', INC.filter(i => i.stage !== 'CLOSED').length, 'd'], ['가족 결정 대기', INC.filter(i => i.stage === 'DECIDING').length, 'w'], ['마친 사고', INC.filter(i => i.stage === 'CLOSED').length],
+  $('kpis').innerHTML = [['진행 중 사고', INC.filter(i => i.stage !== 'CLOSED').length, 'd'], ['가족 대응 중', INC.filter(i => i.stage === 'DECIDING').length, 'w'], ['마친 사고', INC.filter(i => i.stage === 'CLOSED').length],
       ['오늘 안부전화', callsToday.length], ['위급 신호', callsToday.filter(c => c.emergency).length, 'd'], ['관할 가구', m.households]]
     .map(([k, v, c]) => `<span class="kpi ${v && c ? c : ''}">${k}<b>${v}</b></span>`).join('');
   const byD = {};
