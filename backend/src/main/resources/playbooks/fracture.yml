@@ -9,8 +9,8 @@
 #   needs     먼저 끝나야(DONE/SKIPPED) 하는 단계. 없으면 바로 시작
 #   blocking  true면 이 단계가 끝나기 전엔 다른 단계를 시작하지 않는다 (첫 칸)
 #   skipIf    참이면 SKIPPED. 지원하는 식: !admitted · !consent.insurance · !consent.health · type == X
-#   on        이 이벤트 때만 돈다 (기본 OPEN). DISCHARGE = 퇴원 통보
-# replanOn  이 이벤트가 오면 on 이 그 이벤트인 단계 + 그 단계에 needs로 걸린 뒤 단계를 다시 돈다
+#   when      이 이벤트 때만 돈다 (기본 OPEN). DISCHARGE = 퇴원 통보
+# replanOn  이 이벤트가 오면 when 이 그 이벤트인 단계 + 그 단계에 needs로 걸린 뒤 단계를 다시 돈다
 type: FRACTURE
 label: 외상골절
 admitted: true
@@ -39,20 +39,20 @@ steps:
   # 퇴원 통보 뒤
   - id: care_discharge
     agent: CARE
-    on: DISCHARGE
+    when: DISCHARGE
     tools: [homecareCenters]                   # 요양병원 vs 집 + 방문 재활
   - id: cost_discharge
     agent: COST
-    on: DISCHARGE
+    when: DISCHARGE
     tools: [estimateCost]
   - id: decide
     agent: MEDIATOR
-    on: DISCHARGE
+    when: DISCHARGE
     needs: [care_discharge, cost_discharge]
     tools: [detectConflicts, makeDecisions, makeDeadlines]
   - id: prevent
     agent: PREVENT
-    on: DISCHARGE
+    when: DISCHARGE
     needs: [decide]
     tools: [homeHazards, durElderly, accidentSpots, nextEntrance]
 replanOn: [DISCHARGE]

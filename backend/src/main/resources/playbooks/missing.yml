@@ -24,6 +24,6 @@ steps:
     tools: [compareHospitals]
   - id: prevent
     agent: PREVENT
-    on: FOUND
+    when: FOUND
     tools: [nextEntrance]                      # 지문 사전등록, 배회 위험 → 인지장애 입구
 replanOn: [FOUND]

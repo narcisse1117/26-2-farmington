@@ -1,0 +1,143 @@
+package com.meonjeobom.incident.data;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.meonjeobom.care.CareException;
+import com.meonjeobom.care.CareService;
+import com.meonjeobom.care.Views;
+import com.meonjeobom.incident.Model.*;
+import com.meonjeobom.incident.calc.CoverageTagger;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.io.InputStream;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 평소에 등록해 두는 것: 가족(자녀 위치 포함), 동의, 건강, 보험.
+ * 해커톤 범위에선 메모리에 둔다 (서버를 다시 켜면 시연 가구 값으로 돌아간다).
+ * 시연 가구(demo.parent-id)는 resources/demo/fracture.json 값으로 채워 둔다.
+ */
+@Component
+public class Profiles {
+    private final CareService care;
+    private final GeoData geo;
+    private final JsonNode demo;
+    private final long demoSeniorId;
+    private final Map<Long, Consent> consents = new ConcurrentHashMap<>();
+    private final Map<Long, Health> healths = new ConcurrentHashMap<>();
+    private final Map<Long, List<Policy>> policies = new ConcurrentHashMap<>();
+    private final Map<Long, Guardian> extraGuardians = new ConcurrentHashMap<>();
+
+    public Profiles(CareService care, GeoData geo, ObjectMapper json, @Value("${demo.parent-id:1}") long demoSeniorId) {
+        this.care = care;
+        this.geo = geo;
+        this.demoSeniorId = demoSeniorId;
+        try (InputStream in = Profiles.class.getResourceAsStream("/demo/fracture.json")) {
+            this.demo = json.readTree(in);
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        resetDemo();
+    }
+
+    public JsonNode demo() { return demo; }
+    public long demoSeniorId() { return demoSeniorId; }
+
+    /** 시연 가구를 대본 값으로 되돌린다 */
+    public void resetDemo() {
+        JsonNode c = demo.get("consent");
+        consents.put(demoSeniorId, new Consent(true, c.get("health").asBoolean(), c.get("insurance").asBoolean(),
+                c.get("callSummary").asBoolean(), Consent.NOTICE, LocalDateTime.now()));
+        JsonNode h = demo.get("health");
+        healths.put(demoSeniorId, new Health(texts(h.get("medicines")), texts(h.get("conditions")), texts(h.get("allergies")), h.path("hospital").asText(null)));
+        policies.put(demoSeniorId, demoPolicies());
+        for (JsonNode g : demo.get("guardians"))
+            extraGuardians.put(g.get("id").asLong(), new Guardian(g.get("id").asLong(), g.get("name").asText(), g.get("relation").asText(),
+                    g.path("lives").asText(null), g.get("lat").asDouble(), g.get("lng").asDouble()));
+    }
+
+    public List<Policy> demoPolicies() {
+        List<Policy> out = new ArrayList<>();
+        long id = 1;
+        for (JsonNode p : demo.get("policies")) {
+            List<Coverage> cov = new ArrayList<>();
+            for (JsonNode x : p.get("coverages"))
+                cov.add(CoverageTagger.tag(new Coverage(x.get("name").asText(), x.get("amount").asLong(), x.get("unit").asText(), List.of())));
+            JsonNode per = p.path("period");
+            out.add(new Policy(id++, p.get("insurer").asText(), p.get("product").asText(), p.get("version").asText(), p.get("kind").asText(),
+                    p.has("silsonGeneration") ? p.get("silsonGeneration").asInt() : null,
+                    new Period(per.path("from").asText(null), per.path("to").asText(null)), true,
+                    p.path("coverageCount").asInt(cov.size()), List.copyOf(cov), "시연용 예시"));
+        }
+        return List.copyOf(out);
+    }
+
+    // ---------- 가족 ----------
+    public SeniorInfo senior(long seniorId) {
+        Views.HouseholdView h = care.household(seniorId);
+        Double lat = h.lat(), lng = h.lng();
+        if (seniorId == demoSeniorId && lat == null) { lat = demo.at("/senior/lat").asDouble(); lng = demo.at("/senior/lng").asDouble(); }
+        return new SeniorInfo(seniorId, h.name(), geo.guOf(lat, lng), lat, lng);
+    }
+
+    /** 등록된 자녀 + (시연 가구면) 대본의 형제. 위치는 대본에 있는 사람만 안다 */
+    public List<Guardian> family(long seniorId) {
+        Map<Long, Guardian> out = new LinkedHashMap<>();
+        care.household(seniorId).guardians().forEach(p -> {
+            Guardian known = extraGuardians.get(p.id());
+            out.put(p.id(), known != null && known.name().equals(p.name()) ? known : new Guardian(p.id(), p.name(), p.role(), null, null, null));
+        });
+        if (seniorId == demoSeniorId)
+            for (JsonNode g : demo.get("guardians")) out.putIfAbsent(g.get("id").asLong(), extraGuardians.get(g.get("id").asLong()));
+        return List.copyOf(out.values());
+    }
+
+    // ---------- 동의 ----------
+    public Consent consent(long seniorId) { return consents.computeIfAbsent(seniorId, id -> Consent.basicOnly()); }
+
+    public Consent saveConsent(long seniorId, Boolean health, Boolean insurance, Boolean callSummary) {
+        Consent old = consent(seniorId);
+        Consent c = new Consent(true, health == null ? old.health() : health, insurance == null ? old.insurance() : insurance,
+                callSummary == null ? old.callSummary() : callSummary, Consent.NOTICE, LocalDateTime.now());
+        consents.put(seniorId, c);
+        return c;
+    }
+
+    // ---------- 건강 (health 동의 필요) ----------
+    public Health health(long seniorId) {
+        if (!consent(seniorId).health()) throw new CareException("어머님이 약·지병 공유에 동의하지 않으셨어요");
+        return healths.getOrDefault(seniorId, Health.empty());
+    }
+
+    public Health saveHealth(long seniorId, Health h) {
+        if (!consent(seniorId).health()) throw new CareException("어머님이 약·지병 공유에 동의하지 않으셨어요");
+        Health clean = new Health(h.medicines() == null ? List.of() : h.medicines(), h.conditions() == null ? List.of() : h.conditions(),
+                h.allergies() == null ? List.of() : h.allergies(), h.hospital());
+        healths.put(seniorId, clean);
+        return clean;
+    }
+
+    /** 사고 때 쓰는 값: 동의 안 했으면 빈 값 */
+    public Health healthOrEmpty(long seniorId) { return consent(seniorId).health() ? healths.getOrDefault(seniorId, Health.empty()) : Health.empty(); }
+
+    // ---------- 보험 (insurance 동의 필요) ----------
+    public List<Policy> policies(long seniorId) {
+        if (!consent(seniorId).insurance()) throw new CareException("어머님이 보험 공유에 동의하지 않으셨어요");
+        return policies.getOrDefault(seniorId, List.of());
+    }
+
+    public List<Policy> policiesOrEmpty(long seniorId) { return consent(seniorId).insurance() ? policies.getOrDefault(seniorId, List.of()) : List.of(); }
+
+    public List<Policy> savePolicies(long seniorId, List<Policy> list) {
+        if (!consent(seniorId).insurance()) throw new CareException("어머님이 보험 공유에 동의하지 않으셨어요");
+        policies.put(seniorId, List.copyOf(list));
+        return list;
+    }
+
+    private static List<String> texts(JsonNode arr) {
+        List<String> out = new ArrayList<>();
+        if (arr != null) arr.forEach(x -> out.add(x.asText()));
+        return List.copyOf(out);
+    }
+}

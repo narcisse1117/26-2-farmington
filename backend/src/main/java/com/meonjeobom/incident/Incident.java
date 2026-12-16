@@ -1,0 +1,120 @@
+package com.meonjeobom.incident;
+
+import com.meonjeobom.incident.Model.*;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * 사고 건 하나이자 에이전트들이 같이 쓰는 공유 상태(CaseState).
+ * 여러 에이전트가 동시에 쓰므로 바꿀 때는 이 객체를 잠근다 (synchronized 메서드).
+ */
+public class Incident {
+    public final long id;
+    public final SeniorInfo senior;
+    public final List<Guardian> family;
+    public final LocalDateTime openedAt = LocalDateTime.now();
+    public final long openedById;
+    public final String openedBy;
+    public final String note;
+    /** 사고가 열릴 때의 동의·건강·보험 (동의 안 한 항목은 비어 있다) */
+    public final Consent consent;
+    public final Health health;
+    public final List<Policy> policies;
+
+    private IncidentType type;
+    private boolean admitted;
+    private Stage stage = Stage.FIRST;
+    private String hospital;
+    private First first;
+    private LocalDate dischargeDate;
+    private Facts facts;
+    private Split split;
+    private final Map<AgentKind, AgentLane> lanes = new EnumMap<>(AgentKind.class);
+    private final Map<String, RunState> steps = new LinkedHashMap<>();
+    private final List<RoleCard> roles = new ArrayList<>();
+    private final List<DecisionCard> decisions = new ArrayList<>();
+    private final List<Deadline> deadlines = new ArrayList<>();
+    private final List<Contribution> contributions = new ArrayList<>();
+    private final List<TimelineItem> timeline = new ArrayList<>();
+    /** 도구끼리 주고받는 메모 (예: recommendLocation=요양병원, conflict=...) */
+    private final Map<String, Object> memo = new ConcurrentHashMap<>();
+    /** 단계 실행 기록: 테스트·관제용 */
+    public final List<StepLog> stepLog = new CopyOnWriteArrayList<>();
+    private final AtomicLong seq = new AtomicLong();
+
+    public record StepLog(String stepId, AgentKind agent, RunState result, Instant start, Instant end) {}
+
+    public Incident(long id, IncidentType type, SeniorInfo senior, List<Guardian> family, long openedById, String note,
+                    String hospital, Consent consent, Health health, List<Policy> policies) {
+        this.id = id;
+        this.type = type;
+        this.admitted = type.admitted;
+        this.senior = senior;
+        this.family = List.copyOf(family);
+        this.openedById = openedById;
+        this.openedBy = family.stream().filter(g -> g.id() == openedById).findFirst()
+                .map(g -> g.name() + " (" + g.relation() + ")").orElse("부모님 앱");
+        this.note = note;
+        this.hospital = hospital;
+        this.consent = consent;
+        this.health = consent.health() ? health : Health.empty();
+        this.policies = consent.insurance() ? List.copyOf(policies) : List.of();
+        for (AgentKind k : AgentKind.values()) lanes.put(k, new AgentLane(k, k.label, RunState.WAITING, null, List.of()));
+    }
+
+    public long nextId() { return seq.incrementAndGet(); }
+
+    public Optional<Guardian> guardian(long guardianId) { return family.stream().filter(g -> g.id() == guardianId).findFirst(); }
+
+    public String nameOf(Long guardianId) {
+        return guardianId == null ? null : guardian(guardianId).map(Guardian::name).orElse("가족");
+    }
+
+    // ---------- 읽기 ----------
+    public synchronized IncidentType type() { return type; }
+    public synchronized boolean admitted() { return admitted; }
+    public synchronized Stage stage() { return stage; }
+    public synchronized String hospital() { return hospital; }
+    public synchronized First first() { return first; }
+    public synchronized LocalDate dischargeDate() { return dischargeDate; }
+    public synchronized Facts facts() { return facts; }
+    public synchronized Split split() { return split; }
+    public synchronized List<AgentLane> lanes() { return List.copyOf(lanes.values()); }
+    public synchronized AgentLane lane(AgentKind k) { return lanes.get(k); }
+    public synchronized Map<String, RunState> steps() { return new LinkedHashMap<>(steps); }
+    public synchronized List<RoleCard> roles() { return List.copyOf(roles); }
+    public synchronized List<DecisionCard> decisions() { return List.copyOf(decisions); }
+    public synchronized List<Deadline> deadlines() { return List.copyOf(deadlines); }
+    public synchronized List<Contribution> contributions() { return List.copyOf(contributions); }
+    public synchronized List<TimelineItem> timeline() { return List.copyOf(timeline); }
+    public Object memo(String key) { return memo.get(key); }
+    public String memoText(String key) { Object v = memo.get(key); return v == null ? null : v.toString(); }
+
+    // ---------- 쓰기 ----------
+    public synchronized void type(IncidentType t) { this.type = t; this.admitted = t.admitted; }
+    public synchronized void admitted(boolean a) { this.admitted = a; }
+    public synchronized void stage(Stage s) { this.stage = s; }
+    public synchronized void hospital(String h) { this.hospital = h; }
+    public synchronized void first(First f) { this.first = f; }
+    public synchronized void dischargeDate(LocalDate d) { this.dischargeDate = d; }
+    public synchronized void facts(Facts f) { this.facts = f; }
+    public synchronized void split(Split s) { this.split = s; }
+    public synchronized void lane(AgentLane l) { lanes.put(l.agent(), l); }
+    public synchronized void step(String stepId, RunState s) { steps.put(stepId, s); }
+    public void memo(String key, Object value) { if (value == null) memo.remove(key); else memo.put(key, value); }
+
+    public synchronized void say(String who, String text) { timeline.add(new TimelineItem(LocalDateTime.now(), who, text)); }
+
+    public synchronized void roles(List<RoleCard> list) { roles.clear(); roles.addAll(list); }
+    public synchronized void role(RoleCard r) { roles.replaceAll(x -> x.roleId() == r.roleId() ? r : x); }
+    public synchronized void addDecision(DecisionCard d) { decisions.add(d); }
+    public synchronized void decision(DecisionCard d) { decisions.replaceAll(x -> x.decisionId() == d.decisionId() ? d : x); }
+    public synchronized void deadlines(List<Deadline> list) { deadlines.clear(); deadlines.addAll(list); }
+    public synchronized void addContribution(Contribution c) { contributions.add(c); }
+}

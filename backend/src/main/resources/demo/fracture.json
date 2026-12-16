@@ -17,7 +17,7 @@
   },
   "policies": [
     {"insurer": "삼성화재", "product": "무배당 삼성화재 다이렉트 실손의료비보험", "version": "2207.2", "kind": "SILSON", "silsonGeneration": 4,
-     "period": {"from": "2023-02-06", "to": "2028-02-06"}, "coverages": []},
+     "period": {"from": "2023-02-06", "to": "2028-02-06"}, "coverageCount": 2, "coverages": []},
     {"insurer": "삼성화재", "product": "무배당 삼성화재 다이렉트 비갱신 건강보험", "version": "2306.13", "kind": "FIXED",
      "period": {"from": "2023-07-01", "to": "2043-07-01"}, "coverageCount": 79,
      "coverages": [

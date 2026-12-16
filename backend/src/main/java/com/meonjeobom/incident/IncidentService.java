@@ -1,0 +1,357 @@
+package com.meonjeobom.incident;
+
+import com.meonjeobom.care.CareException;
+import com.meonjeobom.event.SseHub;
+import com.meonjeobom.incident.IncidentViews.IncidentView;
+import com.meonjeobom.incident.IncidentViews.SeniorIncidentView;
+import com.meonjeobom.incident.Model.*;
+import com.meonjeobom.incident.calc.SplitCalculator;
+import com.meonjeobom.incident.data.Profiles;
+import com.meonjeobom.incident.engine.Playbook;
+import com.meonjeobom.incident.engine.PlaybookRunner;
+import com.meonjeobom.incident.llm.Explainer;
+import com.meonjeobom.incident.llm.TypeClassifier;
+import com.meonjeobom.incident.tool.ToolBox;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicLong;
+
+/** 사고 대응 (v2). 사고 건은 메모리에 둔다 (서버를 다시 켜면 처음 상태) */
+@Service
+public class IncidentService {
+    private final Profiles profiles;
+    private final SseHub sse;
+    private final TypeClassifier classifier;
+    private final PlaybookRunner runner;
+    private final ToolBox tools;
+    private final Map<Long, Incident> incidents = new ConcurrentHashMap<>();
+    private final Map<Long, CompletableFuture<Void>> running = new ConcurrentHashMap<>();
+    private final AtomicLong seq = new AtomicLong();
+
+    public IncidentService(Profiles profiles, SseHub sse, ToolBox tools, Explainer explainer, TypeClassifier classifier) {
+        this.profiles = profiles;
+        this.sse = sse;
+        this.classifier = classifier;
+        this.tools = tools;
+        this.runner = new PlaybookRunner(tools.all(), this::changed, explainer);
+    }
+
+    private void changed(Incident inc) { sse.broadcast("change", Map.of("incidentId", inc.id, "seniorId", inc.senior.id())); }
+
+    // ---------- 열기 ----------
+
+    /** 자녀 '사고 났어요'. type 이 없으면 메모에서 사고 종류를 읽는다 (입구 버튼이 있으면 버튼이 우선) */
+    public IncidentView open(long seniorId, long guardianId, IncidentType type, String note, String hospital) {
+        return view(openInternal(seniorId, guardianId, type != null ? type : classifier.classify(note), note, hospital));
+    }
+
+    /** 부모님 '도와주세요' → ACUTE 로 열린다 (이미 열려 있으면 그대로). 자녀가 종류를 바꿀 수 있다 */
+    public void openFromSos(long seniorId) {
+        if (openOf(seniorId).isPresent()) return;
+        try { openInternal(seniorId, 0, IncidentType.ACUTE, "부모님이 '도와주세요'를 누르셨어요", null); }
+        catch (RuntimeException e) { /* 등록 안 된 가구 등: SOS 자체는 계속 */ }
+    }
+
+    /** 안부전화 무응답이 이어질 때 서버가 연다 */
+    public void openIsolation(long seniorId) {
+        if (openOf(seniorId).isEmpty()) openInternal(seniorId, 0, IncidentType.ISOLATION, "안부전화에 계속 응답이 없어요", null);
+    }
+
+    private synchronized Incident openInternal(long seniorId, long guardianId, IncidentType type, String note, String hospital) {
+        Optional<Incident> open = openOf(seniorId);
+        if (open.isPresent()) throw new IncidentException("진행 중인 사고가 있습니다", open.get().id);
+        List<Guardian> family = profiles.family(seniorId);
+        if (guardianId != 0 && family.stream().noneMatch(g -> g.id() == guardianId)) throw new CareException("이 가구의 자녀가 아님: " + guardianId);
+        Incident inc = new Incident(seq.incrementAndGet(), type, profiles.senior(seniorId), family, guardianId,
+                note == null ? "" : note, blankToNull(hospital), profiles.consent(seniorId), profiles.healthOrEmpty(seniorId), profiles.policiesOrEmpty(seniorId));
+        incidents.put(inc.id, inc);
+        inc.say(guardianId == 0 ? "부모님 앱" : inc.nameOf(guardianId), type.label + " 사고 대응을 열었어요");
+        start(inc, Playbook.OPEN);
+        return inc;
+    }
+
+    private void start(Incident inc, String event) {
+        Playbook pb = Playbook.load(inc.type());
+        inc.memo("firstTitle", pb.first());
+        if (event.equals(Playbook.OPEN)) inc.stage(Stage.FIRST);
+        CompletableFuture<Void> prev = running.getOrDefault(inc.id, CompletableFuture.completedFuture(null));
+        CompletableFuture<Void> f = prev.handle((x, e) -> null).thenCompose(x -> {
+            if (event.equals(Playbook.OPEN)) inc.stage(Stage.PLANNING);
+            return runner.run(inc, pb, event);
+        }).thenRun(() -> {
+            if (inc.stage() == Stage.PLANNING) inc.stage(inc.admitted() ? Stage.CARE : Stage.DECIDING);
+            changed(inc);
+        });
+        running.put(inc.id, f);
+    }
+
+    /** 에이전트가 다 끝날 때까지 기다린다 (테스트·시연 재생용) */
+    public void await(long incidentId) {
+        try { running.getOrDefault(incidentId, CompletableFuture.completedFuture(null)).get(60, TimeUnit.SECONDS); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        catch (ExecutionException | TimeoutException e) { throw new IllegalStateException("에이전트가 끝나지 않음", e); }
+    }
+
+    // ---------- 읽기 ----------
+
+    public Optional<Incident> openOf(long seniorId) {
+        return incidents.values().stream().filter(i -> i.senior.id() == seniorId && i.stage() != Stage.CLOSED)
+                .max(Comparator.comparingLong(i -> i.id));
+    }
+
+    public Optional<IncidentView> openView(long seniorId) { return openOf(seniorId).map(this::view); }
+    public Optional<SeniorIncidentView> seniorView(long seniorId) { return openOf(seniorId).map(IncidentViews::senior); }
+    public IncidentView view(long incidentId) { return view(inc(incidentId)); }
+    /** 관제용: 돈·결정 카드는 뺀다 */
+    public List<IncidentView> allForOps() {
+        return all().stream().map(v -> new IncidentView(v.incidentId(), v.seniorId(), v.seniorName(), v.type(), v.typeLabel(), v.admitted(), v.stage(),
+                v.running(), v.openedAt(), v.openedBy(), v.note(), v.hospital(), v.dischargeDate(), v.first(), v.agents(), null, v.roles(), List.of(),
+                v.deadlines(), null, v.family(), v.timeline())).toList();
+    }
+    public Map<String, Object> agentsForOps(long incidentId) {
+        Incident i = inc(incidentId);
+        return Map.of("incidentId", i.id, "type", i.type().name(), "agents", i.lanes(), "steps", i.stepLog);
+    }
+    public List<IncidentView> all() { return incidents.values().stream().sorted(Comparator.comparingLong((Incident i) -> i.id).reversed()).map(this::view).toList(); }
+
+    private IncidentView view(Incident inc) {
+        CompletableFuture<Void> f = running.get(inc.id);
+        return IncidentViews.guardian(inc, f != null && !f.isDone());
+    }
+
+    private Incident inc(long id) {
+        Incident i = incidents.get(id);
+        if (i == null) throw new CareException("없는 사고: " + id);
+        return i;
+    }
+
+    private Guardian member(Incident inc, long guardianId) {
+        return inc.guardian(guardianId).orElseThrow(() -> new CareException("이 가구의 자녀가 아님: " + guardianId));
+    }
+
+    // ---------- 첫 칸 · 종류 ----------
+
+    /** 종류 바꾸기: 새 플레이북으로 처음부터 다시 돈다 */
+    public synchronized IncidentView changeType(long incidentId, long guardianId, IncidentType type) {
+        Incident old = inc(incidentId);
+        member(old, guardianId);
+        if (old.type() == type) return view(old);
+        await(incidentId);
+        Incident inc = new Incident(old.id, type, old.senior, old.family, old.openedById, old.note, old.hospital(), old.consent, old.health, old.policies);
+        incidents.put(inc.id, inc);
+        inc.say(inc.nameOf(guardianId), "사고 종류를 " + type.label + "(으)로 바꿨어요");
+        start(inc, Playbook.OPEN);
+        return view(inc);
+    }
+
+    /** 첫 칸에서 병원(또는 지구대)을 고른다 */
+    public IncidentView chooseFirst(long incidentId, long guardianId, String name) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        First f = inc.first();
+        if (f == null || f.items().stream().noneMatch(i -> i.name().equals(name))) throw new CareException("첫 칸에 없는 곳: " + name);
+        inc.first(new First(f.title(), f.items(), name));
+        if (inc.type().admitted) inc.hospital(name);
+        inc.say(g.name(), name + "(으)로 정했어요");
+        changed(inc);
+        return view(inc);
+    }
+
+    // ---------- 역할 카드 ----------
+
+    public IncidentView acceptRole(long incidentId, long roleId, long guardianId) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        synchronized (inc) {
+            RoleCard r = role(inc, roleId);
+            if (r.assignee() != null && r.assignee() != guardianId) throw new CareException(r.assigneeName() + " 님이 맡았습니다");
+            if ("DONE".equals(r.state())) throw new CareException("이미 끝난 일이에요");
+            inc.role(new RoleCard(r.roleId(), r.title(), r.detail(), r.due(), r.suggested(), r.suggestedName(), g.id(), g.name(), "ACCEPTED", r.declined(), null));
+            syncDeadlineOwners(inc);
+            inc.say(g.name(), "'" + r.title() + "' 제가 할게요");
+        }
+        changed(inc);
+        return view(inc);
+    }
+
+    /** 못 해요 → 중재가 다른 사람에게 다시 제안. 모두 못 하면 유료 서비스 제안 */
+    public IncidentView declineRole(long incidentId, long roleId, long guardianId, String reason) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        synchronized (inc) {
+            RoleCard r = role(inc, roleId);
+            if ("DONE".equals(r.state())) throw new CareException("이미 끝난 일이에요");
+            if (r.assignee() != null && r.assignee() != guardianId) throw new CareException(r.assigneeName() + " 님이 맡았습니다");
+            List<Long> declined = new ArrayList<>(r.declined());
+            if (!declined.contains(guardianId)) declined.add(guardianId);
+            List<RoleCard> roles = inc.roles();
+            Guardian next = inc.family.stream().filter(x -> !declined.contains(x.id()))
+                    .min(Comparator.comparingLong((Guardian x) -> roles.stream().filter(o -> o.roleId() != roleId && Objects.equals(o.assignee(), x.id())).count())
+                            .thenComparing(Comparator.comparingDouble((Guardian x) -> ToolBox.kmFromSenior(inc, x)).reversed())
+                            .thenComparingLong(Guardian::id))
+                    .orElse(null);
+            String note;
+            if (next == null) note = "모두 어렵다면 유료 동행·대행 서비스를 알아볼게요";
+            else {
+                String swap = roles.stream().filter(o -> o.roleId() != roleId && o.assignee() == null && Objects.equals(o.suggested(), next.id()))
+                        .map(RoleCard::title).findFirst().orElse(null);
+                note = next.name().substring(1) + "님이 맡고, " + g.name().substring(1) + "님은 " + (swap == null ? "다른 일" : "'" + swap + "'") + "을 도울까요?";
+            }
+            inc.role(new RoleCard(r.roleId(), r.title(), r.detail(), r.due(), next == null ? null : next.id(), next == null ? null : next.name(),
+                    null, null, "OPEN", List.copyOf(declined), note));
+            syncDeadlineOwners(inc);
+            inc.say(g.name(), "'" + r.title() + "' 못 해요" + (reason == null || reason.isBlank() ? "" : " (" + reason + ")"));
+            inc.say(AgentKind.MEDIATOR.name(), "다시 제안: " + note);
+        }
+        changed(inc);
+        return view(inc);
+    }
+
+    public IncidentView doneRole(long incidentId, long roleId, long guardianId) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        synchronized (inc) {
+            RoleCard r = role(inc, roleId);
+            if (r.assignee() != null && r.assignee() != guardianId) throw new CareException(r.assigneeName() + " 님이 맡았습니다");
+            inc.role(new RoleCard(r.roleId(), r.title(), r.detail(), r.due(), r.suggested(), r.suggestedName(), g.id(), g.name(), "DONE", r.declined(), null));
+            List<Deadline> ds = new ArrayList<>();
+            for (Deadline d : inc.deadlines())
+                ds.add(d.title().contains(r.title().replace("병원 가서 ", "")) ? new Deadline(d.title(), d.due(), d.dueLabel(), g.id(), g.name(), true, d.source()) : d);
+            inc.deadlines(ds);
+            inc.say(g.name(), "'" + r.title() + "' 했어요");
+        }
+        changed(inc);
+        return view(inc);
+    }
+
+    private static RoleCard role(Incident inc, long roleId) {
+        return inc.roles().stream().filter(r -> r.roleId() == roleId).findFirst().orElseThrow(() -> new CareException("없는 역할 카드: " + roleId));
+    }
+
+    /** 역할을 맡은 사람이 바뀌면 마감 담당도 따라간다 */
+    private void syncDeadlineOwners(Incident inc) {
+        if (!inc.deadlines().isEmpty()) tools.all().get("makeDeadlines").run(inc);
+    }
+
+    // ---------- 결정 카드 · 퇴원 ----------
+
+    public IncidentView vote(long incidentId, long decisionId, long guardianId, String option) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        synchronized (inc) {
+            DecisionCard d = inc.decisions().stream().filter(x -> x.decisionId() == decisionId).findFirst()
+                    .orElseThrow(() -> new CareException("없는 결정 카드: " + decisionId));
+            if ("DECIDED".equals(d.state())) throw new CareException("이미 정해졌어요: " + d.decided() + "안");
+            Option picked = d.options().stream().filter(o -> o.key().equals(option)).findFirst().orElseThrow(() -> new CareException("없는 선택지: " + option));
+            Map<Long, String> votes = new LinkedHashMap<>(d.votes());
+            votes.put(guardianId, option);
+            boolean all = votes.values().stream().allMatch(option::equals);
+            inc.decision(new DecisionCard(d.decisionId(), d.question(), d.why(), d.options(), votes, all ? "DECIDED" : "OPEN", all ? option : null));
+            inc.say(g.name(), option + "안에 투표 (" + picked.title() + ")");
+            if (all) {
+                inc.say(AgentKind.MEDIATOR.name(), "모두 " + option + "안 · " + picked.title() + "(으)로 정해졌어요");
+                inc.memo("decidedLocation", picked.title());
+                inc.stage(Stage.DISCHARGE);
+            }
+        }
+        changed(inc);
+        return view(inc);
+    }
+
+    /** 퇴원 통보 → 에이전트가 다시 계획 */
+    public IncidentView discharge(long incidentId, long guardianId, LocalDate date) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        Playbook pb = Playbook.load(inc.type());
+        if (!pb.replanOn().contains("DISCHARGE")) throw new CareException("이 사고는 퇴원 단계가 없어요");
+        if (date == null) throw new CareException("퇴원 예정일이 필요해요");
+        inc.dischargeDate(date);
+        inc.stage(Stage.DISCHARGE);
+        inc.say(g.name(), "퇴원 통보 · " + date.getMonthValue() + "월 " + date.getDayOfMonth() + "일 퇴원 예정");
+        start(inc, "DISCHARGE");
+        changed(inc);
+        return view(inc);
+    }
+
+    /** 실종: 찾았어요 → 예방 에이전트 */
+    public IncidentView found(long incidentId, long guardianId, boolean hurt) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        Playbook pb = Playbook.load(inc.type());
+        if (!pb.replanOn().contains("FOUND")) throw new CareException("실종 사고에서만 쓸 수 있어요");
+        inc.say(g.name(), hurt ? "찾았어요 · 다치셔서 병원으로 가요" : "찾았어요 · 무사하세요");
+        if (hurt) inc.admitted(true);
+        start(inc, "FOUND");
+        return view(inc);
+    }
+
+    public IncidentView close(long incidentId, long guardianId) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        inc.stage(Stage.CLOSED);
+        inc.say(g.name(), "사고 대응을 마쳤어요");
+        changed(inc);
+        return view(inc);
+    }
+
+    // ---------- 돈 (자녀 앱만) ----------
+
+    /** 분담안은 누가 요청해야 만든다. method: CARE_WEIGHTED(간병 반영, 기본) · EQUAL(균등) */
+    public IncidentView requestSplit(long incidentId, long guardianId, String method) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        synchronized (inc) {
+            Facts f = inc.facts();
+            if (f == null) throw new CareException("아직 비용 계산이 끝나지 않았어요");
+            String m = method == null || method.isBlank() ? "CARE_WEIGHTED" : method;
+            if (!m.equals("CARE_WEIGHTED") && !m.equals("EQUAL")) throw new CareException("지원하지 않는 방식: " + m + " (소득 비례는 소득 정보가 없어 준비 중)");
+            inc.split(SplitCalculator.split(m, f.net(), inc.family, inc.contributions()));
+            inc.say(g.name(), "분담안을 요청했어요 (" + (m.equals("EQUAL") ? "균등" : "간병 반영") + ")");
+        }
+        changed(inc);
+        return view(inc);
+    }
+
+    public IncidentView contribute(long incidentId, long guardianId, String kind, Integer days, Long amount) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        if (kind == null || !List.of("CARE_DAY", "PAID", "VISIT").contains(kind)) throw new CareException("kind 는 CARE_DAY · PAID · VISIT");
+        synchronized (inc) {
+            inc.addContribution(new Contribution(g.id(), g.name(), kind, days, amount, SplitCalculator.worth(kind, days, amount)));
+            Split s = inc.split();
+            if (s != null && inc.facts() != null) inc.split(SplitCalculator.split(s.method(), inc.facts().net(), inc.family, inc.contributions()));
+            inc.say(g.name(), switch (kind) { case "CARE_DAY" -> "간병 " + days + "일을 기록했어요"; case "PAID" -> "먼저 낸 돈을 기록했어요"; default -> "병원 동행을 기록했어요"; });
+        }
+        changed(inc);
+        return view(inc);
+    }
+
+    public IncidentView agreeSplit(long incidentId, long guardianId) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        synchronized (inc) {
+            Split s = inc.split();
+            if (s == null) throw new CareException("분담안이 아직 없어요 · 먼저 요청해 주세요");
+            List<Long> agreed = new ArrayList<>(s.agreed());
+            if (!agreed.contains(guardianId)) agreed.add(guardianId);
+            boolean all = inc.family.stream().allMatch(x -> agreed.contains(x.id()));
+            inc.split(new Split(s.method(), s.plan(), List.copyOf(agreed), all ? "AGREED" : "PROPOSED", s.explain()));
+            inc.say(g.name(), "분담안에 동의했어요" + (all ? " · 확정" : ""));
+        }
+        changed(inc);
+        return view(inc);
+    }
+
+    /** 시연 초기화 */
+    public void reset() {
+        incidents.clear();
+        running.clear();
+        profiles.resetDemo();
+        sse.broadcast("change", Map.of("incidentReset", true));
+    }
+
+    private static String blankToNull(String s) { return s == null || s.isBlank() ? null : s; }
+}

@@ -3,9 +3,10 @@
 앱·대시보드·서버가 이 문서를 기준으로 맞춘다. 가입 정보는 DB에 남고, 확인 건·기록은 메모리라 서버를 다시 켜면 처음 상태가 된다.
 틀린 순서로 부르면 `400 {"error": "이유"}`.
 
-## 사고 대응 (v2 메인 기능, 명세 · 구현 전)
+## 사고 대응 (v2 메인 기능, 서버 구현됨)
 
 > 기획 v2: 부모님이 다치거나 일이 생기면, 흩어진 자녀들이 무엇을·누가·언제까지 할지 한 화면에서 같이 정한다.
+> 사고 건·동의·건강·보험은 메모리에 둔다 (서버를 다시 켜면 시연 가구 처음 값). 시연 가구는 seniorId 1, 자녀 101 김민지(중구) · 102 김민수(부산) · 103 김민서(성남).
 > 아래 JSON의 이름·금액·병원은 모두 예시 값. '당번 앱', '한파·폭염', 위험 점수는 이전 기획이라 정리 예정. 가족 연결(가입)·부모님 앱 SOS·AI 안부전화는 그대로 쓴다.
 
 ### 흐름
@@ -52,7 +53,8 @@
  "updatedAt": "2026-12-16T10:00:00"}
 ```
 
-- 동의 안 한 항목은 서버가 쓰지 않는다 (예: `insurance:false`면 보험 업로드 400, 비용 에이전트는 보험 없이 계산).
+- 동의 안 한 항목은 서버가 쓰지 않는다 (예: `insurance:false`면 보험 조회·등록 400, 비용 에이전트는 보험 0으로 계산, `health:false`면 약 카드 없음).
+- 본문에 없는 항목은 그대로 둔다. 동의는 부모님 앱 경로로만 바꾼다.
 - `notice`는 동의 화면에 그대로 보여 준다 (무엇을 숨기는지가 아니라 숨긴다는 사실을 알림).
 
 ### 2. 건강 정보 (자녀 앱, `health` 동의 필요)
@@ -66,10 +68,10 @@
 
 | 화면 | 메서드 | 경로 | 본문 → 응답 |
 | --- | --- | --- | --- |
-| 보험 캡처 올리기 (부모님 폰) | POST | /api/senior/{seniorId}/insurance/images | multipart `images` (스크롤 캡처 1장 또는 여러 장) → `{"jobId":"ins-1","state":"PROCESSING"}` |
-| 보험 캡처 올리기 (자녀 폰) | POST | /api/guardian/parents/{seniorId}/insurance/images | 위와 같음. `guardianId` 폼 필드 추가 |
-| 처리 상태 | GET | /api/insurance/jobs/{jobId} | → `{"state":"DONE","policies":[Policy]}` (`PROCESSING`이면 3초 뒤 다시) |
-| 등록된 보험 | GET | /api/guardian/parents/{seniorId}/insurance | → `[Policy]` |
+| 보험 등록 (해커톤: 시연용 보험 2개) | POST | /api/senior/{seniorId}/insurance/demo · /api/guardian/parents/{seniorId}/insurance/demo | 본문 없음 → `[Policy]`. '캡처 올리기' 버튼이 이걸 부른다 |
+| 등록된 보험 | GET | /api/guardian/parents/{seniorId}/insurance · /api/senior/{seniorId}/insurance | → `[Policy]` |
+
+캡처를 실제로 읽는 `insurance/images` 는 해커톤 범위 밖 (구현 안 함).
 
 ```json
 // Policy
@@ -81,14 +83,14 @@
  "silsonGeneration": 4,               // 실손만. 가입 시기로 판단
  "period": {"from": "2023-02-06", "to": "2028-02-06"},
  "active": true,
+ "coverageCount": 79,                 // 증권에 있는 담보 수 (coverages 에는 읽은 것만)
  "coverages": [                       // 정액형만. 캡처에서 읽은 그대로
    {"name": "질병 입원 간병인 사용일당(1일이상)(요양병원 제외)", "amount": 20000, "unit": "DAY"},
    {"name": "질병 입원 수술비Ⅳ(당일입원 제외)(백내장, 대장양성종양 제외)", "amount": 200000, "unit": "ONCE"}],
  "source": "캡처 2026-12-16"}
 ```
 
-- 캡처는 서버가 겹치게 잘라 Gemini로 읽고 중복을 지운다. 이름·주민번호·증권번호는 저장하지 않는다.
-- 목록 화면 한 장만 올려도 된다 (그때는 `coverages: []`, 사고 때 확인 질문 카드가 뜸).
+- 이름·주민번호·증권번호는 저장하지 않는다. 담보 이름에서 뜻(간병인 일당·요양병원 제외 등)은 서버 코드가 읽는다.
 
 ### 4. 사고 열기
 
@@ -100,6 +102,8 @@
 | 진행 중인 사고 | GET | /api/guardian/parents/{seniorId}/incident | 없으면 204 |
 
 - `hospital`은 비워도 된다 (첫 칸에서 가까운 응급실을 찾음).
+- `type`을 비우면 `note`에서 종류를 읽는다 (키워드 규칙 → 못 고르면 Gemini → 그래도 모르면 `ACUTE`). 버튼으로 고른 `type`이 있으면 그게 우선.
+- 종류를 바꾸면 새 플레이북으로 처음부터 다시 돈다 (`incidentId`는 그대로).
 - 이미 열린 사고가 있으면 409 `{"error":"진행 중인 사고가 있습니다","incidentId":7}`.
 - 심리고립은 사람이 열지 않는다: 안부전화 무응답이 이어지면 서버가 연다.
 
@@ -107,29 +111,36 @@
 
 | 화면 | 메서드 | 경로 | 설명 |
 | --- | --- | --- | --- |
-| 사고 화면 | GET | /api/guardian/incidents/{incidentId}?guardianId=101 | → Incident (자녀용, 돈 포함) |
-| 실시간 갱신 | GET | /api/incidents/{incidentId}/stream | SSE. `change` 오면 다시 읽기. 앱은 3초 폴링으로 대신해도 됨 |
+| 사고 화면 | GET | /api/guardian/incidents/{incidentId} | → Incident (자녀용, 돈 포함) |
+| 실시간 갱신 | GET | /api/incidents/{incidentId}/stream | SSE. `change` (`{"incidentId":7,"seniorId":1}`) 오면 다시 읽기. 앱은 2초 폴링으로 대신해도 됨 |
+| 첫 칸에서 고르기 | POST | /api/guardian/incidents/{incidentId}/first/choose | `{"guardianId":101,"name":"국립중앙의료원"}` (입원형이면 `hospital`이 됨) |
+| 찾았어요 (실종만) | POST | /api/guardian/incidents/{incidentId}/found | `{"guardianId":101,"hurt":false}` → 예방 에이전트가 돈다 |
+| 마무리 | POST | /api/guardian/incidents/{incidentId}/close | `{"guardianId":101}` → `CLOSED` |
 
 ```json
 // Incident (자녀용)
 {"incidentId": 7, "seniorId": 1, "seniorName": "김순자 어머님",
  "type": "FRACTURE", "typeLabel": "외상골절", "admitted": true,
  "stage": "PLANNING",     // FIRST(첫 칸) · PLANNING(에이전트 실행) · DECIDING(자녀 결정 대기) · CARE(입원 중) · DISCHARGE(퇴원 준비) · CLOSED
- "openedAt": "2026-12-18T21:03:00", "openedBy": "김민지 (딸)",
- "first": {"title": "가까운 응급실", "items": [
+ "running": true,          // 에이전트가 도는 중
+ "openedAt": "2026-12-18T21:03:00", "openedBy": "김민지",   // 부모님 SOS 면 "부모님 앱"
+ "note": "이웃이 계단에서 넘어지셨다고 연락", "hospital": null, "dischargeDate": null,
+ "first": {"title": "구급대가 갈 병원을 골라 주세요", "chosen": null, "items": [
    {"name": "국립중앙의료원", "detail": "응급실 병상 4 · 2.1km", "lat": 37.567, "lng": 127.005,
     "source": {"label": "응급의료포털 실시간 병상", "at": "2026-12-18T21:02:00"}}]},
  "agents": [
-   {"agent": "COST", "label": "비용", "state": "DONE",       // WAITING · RUNNING · DONE · SKIPPED
+   {"agent": "COST", "label": "비용", "state": "DONE",       // WAITING · RUNNING · DONE · SKIPPED · FAILED(그 에이전트만 실패, 나머지는 계속)
     "headline": "보험에서 하루 2만원 간병 일당 · 실손 4세대",
     "findings": [{"text": "질병 입원 간병인 사용일당 (요양병원 제외) 1일 20,000원",
                   "source": {"label": "보험 캡처 · 삼성화재 약관 2306", "at": null}}]}],
+ "medCard": "응급실 의료진께: 아스피린 복용 중 …",   // health 동의가 있을 때만
+ "family": [{"id": 101, "name": "김민지", "relation": "딸", "lives": "서울 중구"}],
  "roles": [RoleCard],
  "decisions": [DecisionCard],
  "deadlines": [{"title": "실손 보험금 청구", "due": "2029-12-18", "owner": 102, "ownerName": "김민수", "done": false,
                 "source": {"label": "상법 보험금 청구 3년", "at": null}}],
  "money": Money,           // 자녀용에만 있음
- "timeline": [{"at": "2026-12-18T21:03:10", "who": "COST", "text": "보험 담보 81개 중 이번 사고 해당 5개"}]}
+ "timeline": [{"at": "2026-12-18T21:03:10", "who": "COST", "text": "담보 81개 중 5개 해당"}]}
 ```
 
 **역할 카드** (중재 에이전트가 만든다)
@@ -143,12 +154,14 @@
 ```json
 // RoleCard
 {"roleId": 3, "title": "병원 가서 입원 수속", "detail": "신분증·복용약 목록 챙기기",
- "due": "2026-12-18T23:00:00", "suggested": 101,   // 에이전트 추천 (가까운 사람 등), 강제 아님
- "assignee": null, "state": "OPEN"}                 // OPEN · ACCEPTED · DONE
+ "due": "2026-12-18T23:00:00", "suggested": 101, "suggestedName": "김민지",   // 에이전트 추천 (가까운 사람 등), 강제 아님
+ "assignee": null, "assigneeName": null, "state": "OPEN",                    // OPEN · ACCEPTED · DONE
+ "declined": [], "note": null}                      // 못 해요 한 사람 · 중재의 다시 제안 문장
 ```
 
 - 다른 자녀가 이미 수락한 카드는 400 "OO 님이 맡았습니다".
-- 모두 '못 해요'면 중재 에이전트가 다시 제안 (예: 유료 동행 서비스).
+- '못 해요'면 중재 에이전트가 맡은 일이 적은 다른 자녀에게 다시 제안한다 (`suggested`·`note`가 바뀜). 모두 못 하면 유료 동행 서비스를 제안.
+- 역할 추천: 부모님 집에서 가장 가까운 자녀가 현장 일, 가장 먼 자녀가 서류·연락.
 
 **결정 카드** (에이전트 결과가 부딪히거나 가족이 골라야 할 때)
 
@@ -165,7 +178,7 @@
     "notes": ["간병인 일당 보장 안 됨"], "sources": [{"label": "삼성화재 약관 2306 간병인 사용일당", "at": null}]},
    {"key": "B", "title": "집 + 간병인 2주 + 방문요양", "burden": 960000, "burdenLabel": "실부담 약 96만원",
     "notes": ["장기요양 등급 신청 필요"], "sources": []}],
- "votes": {"101": "B", "102": null, "103": null},
+ "votes": {"101": "B"},              // 투표한 사람만
  "state": "OPEN", "decided": null}   // 모두 같은 안을 고르면 DECIDED
 ```
 
@@ -179,7 +192,7 @@
 
 | 화면 | 메서드 | 경로 | 본문 |
 | --- | --- | --- | --- |
-| 분담안 요청 | POST | /api/guardian/incidents/{incidentId}/money/split | `{"guardianId":101}` (요청 전엔 분담안 없음) |
+| 분담안 요청 | POST | /api/guardian/incidents/{incidentId}/money/split | `{"guardianId":101,"method":"CARE_WEIGHTED"}` (요청 전엔 분담안 없음. `method` 기본 `CARE_WEIGHTED` 간병 반영 · `EQUAL` 균등) |
 | 기여 기록 | POST | /api/guardian/incidents/{incidentId}/money/contributions | `{"guardianId":102,"kind":"CARE_DAY","days":2}` · `PAID` + `amount` · `VISIT` |
 | 분담안 동의 | POST | /api/guardian/incidents/{incidentId}/money/split/agree | `{"guardianId":101}` (전원 동의해야 확정) |
 
@@ -187,13 +200,19 @@
 // Money
 {"facts": {
    "estimate": 4200000,                 // 예상 총비용 (코드 계산)
-   "insurance": [{"policyId": 1, "coverage": "실손 입원", "amount": 2100000}],
+   "items": [{"name": "수술·입원 (급여)", "amount": 2000000}],
+   "insurance": [{"policyId": 1, "coverage": "실손 입원", "amount": 2100000, "source": {"label": "보험 등록 · 삼성화재", "at": null}}],
+   "insuranceTotal": 2100000,
    "support": [{"name": "퇴원환자 단기 돌봄", "amount": 300000, "source": {"label": "보건복지부", "at": null}}],
+   "supportTotal": 300000,
    "net": 1800000},                     // 실부담 = 총비용 − 보험 − 지원
- "contributions": [{"guardianId": 102, "kind": "CARE_DAY", "days": 2, "worth": 300000}],  // 몸으로 한 일도 금액으로
- "split": null,                         // 요청하면 {"plan":[{"guardianId":101,"amount":500000}],"agreed":[101],"state":"PROPOSED"}
+ "contributions": [{"guardianId": 102, "name": "김민수", "kind": "CARE_DAY", "days": 2, "amount": null, "worth": 300000}],  // 몸으로 한 일도 금액으로 (간병 하루 15만원)
+ "split": null,                         // 요청하면 {"method":"CARE_WEIGHTED","plan":[{"guardianId":101,"name":"김민지","amount":750000,"note":"…"}],"agreed":[101],"state":"PROPOSED","explain":"…"} · 전원 동의하면 AGREED
  "note": "숫자는 서버 코드가 계산하고, AI는 설명만 씁니다"}
 ```
+
+- 간병 반영: (실부담 + 기여 금액 합)을 사람 수로 나눈 몫에서 본인 기여를 뺀다. 기여가 새로 기록되면 분담안을 다시 계산한다.
+- 시연 기준 숫자: 예상 420만 − 보험 210만 − 지원 30만 = 실부담 180만. 민수 간병 2일(30만) 반영 → 75만 · 30만 · 75만.
 
 ### 7. 부모님 화면 (부모님 앱, 큰 글씨)
 
@@ -202,7 +221,7 @@
 | 지금 상황 | GET | /api/senior/{seniorId}/incident (없으면 204) |
 
 ```json
-{"incidentId": 7, "headline": "자녀들이 병원과 간병을 정리하고 있어요",
+{"incidentId": 7, "typeLabel": "외상골절", "headline": "자녀들이 병원과 간병을 정리하고 있어요", "sub": "입원 1일째",
  "who": [{"name": "김민지", "doing": "병원 수속"}, {"name": "김민수", "doing": "보험 청구"}],
  "insurance": [{"text": "보험에서 약 210만원이 나와요", "docs": ["진료비 영수증", "진료비 세부내역서"]}],
  "moneyLine": "병원비는 자녀들이 정리했어요"}
@@ -214,11 +233,12 @@
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | /api/ops/incidents | 진행 중 사고 목록 (가구, 종류, 단계, 퇴원 예정일, 통합돌봄 연계 필요 여부). 돈은 빠짐 |
-| GET | /api/ops/incidents/{incidentId}/agents | 에이전트 레인: 단계별 상태·시각·주고받은 결과 (시연 화면용) |
-| POST | /api/ops/demo/replay | `{"scenario":"FRACTURE"}` DEMO_MODE: 저장해 둔 실행을 같은 속도로 다시 재생 (네트워크·LLM 없이) |
+| GET | /api/ops/incidents | 사고 목록 (Incident 모양에서 `money`·`decisions`·`medCard`를 뺀 것) |
+| GET | /api/ops/incidents/{incidentId}/agents | 에이전트 레인 + 단계별 기록 `steps: [{stepId, agent, result, start, end}]` (시연 화면용) |
+| POST | /api/ops/demo/replay?scenario=fracture&speed=5&until=40 | 시연 재생: 사고 건을 지우고 `demo/{scenario}.json` 대본을 실제 API와 같은 호출로 차례대로 실행. `scenario` fracture · missing, `speed` 대본 1초를 몇 배 빠르게(기본 5), `until` 그 초까지만(없으면 끝까지) |
+| POST | /api/ops/incidents/reset | 사고 건을 모두 지우고 시연 가구 동의·보험을 처음 값으로 |
 
-`/api/ops/stream`에 `incident` 이벤트가 추가된다 (지도는 그 집으로 이동).
+`/api/ops/stream`에도 같은 `change` 이벤트가 온다.
 
 ## 가족 연결 (가입)
 

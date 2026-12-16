@@ -26,6 +26,6 @@ steps:
     tools: [makeRoles, makeDeadlines]
   - id: prevent
     agent: PREVENT
-    on: DISCHARGE
+    when: DISCHARGE
     tools: [durElderly, nextEntrance]
 replanOn: [DISCHARGE]

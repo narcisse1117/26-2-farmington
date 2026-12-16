@@ -1,0 +1,104 @@
+package com.meonjeobom.incident;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.meonjeobom.care.CareException;
+import com.meonjeobom.incident.IncidentViews.IncidentView;
+import com.meonjeobom.incident.Model.IncidentType;
+import com.meonjeobom.incident.data.Profiles;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.io.InputStream;
+import java.time.LocalDate;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * 시연 재생: resources/demo/{scenario}.json 의 script 를 실제 API와 같은 서비스 호출로 차례대로 실행한다.
+ * 화면은 실제 흐름과 똑같이 바뀐다 (가짜 화면이 아니라 사람이 누르는 것을 대신 눌러 주는 것).
+ */
+@Component
+public class DemoReplay {
+    private static final Logger log = LoggerFactory.getLogger(DemoReplay.class);
+    private final IncidentService incidents;
+    private final Profiles profiles;
+    private final ObjectMapper json;
+    private final ExecutorService pool = Executors.newSingleThreadExecutor();
+
+    public DemoReplay(IncidentService incidents, Profiles profiles, ObjectMapper json) {
+        this.incidents = incidents;
+        this.profiles = profiles;
+        this.json = json;
+    }
+
+    /** speed: 대본의 1초를 몇 배 빠르게 (0 이면 기다리지 않고 끝까지). until: 이 초까지만 재생 (null 이면 끝까지) */
+    public void start(String scenario, double speed, Integer until) {
+        JsonNode script = load(scenario).path("script");
+        incidents.reset();
+        pool.submit(() -> {
+            try { play(script, speed, until); } catch (RuntimeException e) { log.warn("시연 재생 중단: {}", e.toString()); }
+        });
+    }
+
+    /** 테스트용: 같은 대본을 기다림 없이 끝까지 */
+    public IncidentView runNow(String scenario) {
+        incidents.reset();
+        play(load(scenario).path("script"), 0, null);
+        return incidents.openView(profiles.demoSeniorId()).orElseThrow();
+    }
+
+    private JsonNode load(String scenario) {
+        if (!scenario.matches("[a-z]+")) throw new CareException("없는 시연: " + scenario);
+        try (InputStream in = DemoReplay.class.getResourceAsStream("/demo/" + scenario + ".json")) {
+            if (in == null) throw new CareException("없는 시연: " + scenario);
+            return json.readTree(in);
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+    }
+
+    private void play(JsonNode script, double speed, Integer until) {
+        long sid = profiles.demoSeniorId();
+        int last = 0;
+        for (JsonNode s : script) {
+            int at = s.path("at").asInt();
+            if (until != null && at > until) break;
+            if (speed > 0) sleep((long) ((at - last) * 1000 / speed));
+            last = at;
+            long by = s.path("by").asLong();
+            Long id = incidents.openOf(sid).map(i -> i.id).orElse(null);
+            if (id != null) incidents.await(id);
+            switch (s.path("do").asText()) {
+                case "SOS" -> incidents.openFromSos(sid);
+                case "OPEN_INCIDENT" -> {
+                    IncidentType type = IncidentType.valueOf(s.path("type").asText());
+                    if (id == null) incidents.open(sid, by, type, s.path("note").asText(""), null);
+                    else incidents.changeType(id, by, type);
+                }
+                case "PICK_HOSPITAL" -> {
+                    var first = incidents.view(id).first();
+                    if (first != null && !first.items().isEmpty()) incidents.chooseFirst(id, by, first.items().get(0).name());
+                }
+                case "ROLE_ACCEPT" -> incidents.acceptRole(id, roleId(id, s), by);
+                case "ROLE_DECLINE" -> incidents.declineRole(id, roleId(id, s), by, s.path("reason").asText(null));
+                case "ROLE_DONE" -> incidents.doneRole(id, roleId(id, s), by);
+                case "DISCHARGE" -> incidents.discharge(id, by, LocalDate.now().plusDays(Long.parseLong(s.path("date").asText("+4d").replaceAll("[^0-9]", ""))));
+                case "VOTE" -> incidents.vote(id, incidents.view(id).decisions().get(0).decisionId(), by, s.path("option").asText());
+                case "CONTRIBUTION" -> incidents.contribute(id, by, s.path("kind").asText(), s.has("days") ? s.get("days").asInt() : null,
+                        s.has("amount") ? s.get("amount").asLong() : null);
+                case "SPLIT_REQUEST" -> incidents.requestSplit(id, by, s.path("method").asText(null));
+                case "SPLIT_AGREE" -> incidents.agreeSplit(id, by);
+                default -> log.warn("모르는 대본 동작: {}", s.path("do").asText());
+            }
+        }
+        incidents.openOf(sid).ifPresent(i -> incidents.await(i.id));
+    }
+
+    /** 대본의 role 은 역할 카드 순서 (1부터) */
+    private long roleId(long incidentId, JsonNode s) { return incidents.view(incidentId).roles().get(s.path("role").asInt() - 1).roleId(); }
+
+    private static void sleep(long ms) {
+        if (ms <= 0) return;
+        try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+}

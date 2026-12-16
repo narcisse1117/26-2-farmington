@@ -1,0 +1,104 @@
+package com.meonjeobom.incident;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+/** 사고 대응(v2)에서 쓰는 값 모양. 앱으로 나가는 JSON과 같은 이름을 쓴다 (docs/api.md) */
+public final class Model {
+    private Model() {}
+
+    public enum IncidentType {
+        FRACTURE("외상골절", true), ACUTE("급성통증", true), MISSING("안전실종", false),
+        COGNITIVE("인지장애", false), ISOLATION("심리고립", false);
+        public final String label;
+        public final boolean admitted;
+        IncidentType(String label, boolean admitted) { this.label = label; this.admitted = admitted; }
+    }
+
+    public enum AgentKind {
+        CARE("치료·회복"), COST("비용"), ADMIN("행정"), MEDIATOR("중재"), PREVENT("예방");
+        public final String label;
+        AgentKind(String label) { this.label = label; }
+    }
+
+    public enum RunState { WAITING, RUNNING, DONE, SKIPPED, FAILED }
+
+    /** FIRST 첫 칸 · PLANNING 에이전트 실행 · DECIDING 자녀 결정 대기 · CARE 입원 중 · DISCHARGE 퇴원 준비 · CLOSED */
+    public enum Stage { FIRST, PLANNING, DECIDING, CARE, DISCHARGE, CLOSED }
+
+    /** 결과마다 붙는 출처 칩 */
+    public record Source(String label, LocalDateTime at) {
+        public static Source of(String label) { return new Source(label, null); }
+        public static Source now(String label) { return new Source(label, LocalDateTime.now()); }
+    }
+
+    public record Finding(String text, Source source) {}
+
+    public record FirstItem(String name, String detail, Double lat, Double lng, String tel, Source source) {}
+
+    /** 첫 칸 카드. chosen = 자녀가 고른 항목 이름 */
+    public record First(String title, List<FirstItem> items, String chosen) {}
+
+    public record AgentLane(AgentKind agent, String label, RunState state, String headline, List<Finding> findings) {}
+
+    /** state: OPEN · ACCEPTED · DONE */
+    public record RoleCard(long roleId, String title, String detail, LocalDateTime due, Long suggested, String suggestedName,
+                           Long assignee, String assigneeName, String state, List<Long> declined, String note) {}
+
+    public record Option(String key, String title, long burden, String burdenLabel, List<String> notes, List<Source> sources) {}
+
+    /** state: OPEN · DECIDED. votes: 자녀 id → "A"/"B"/null */
+    public record DecisionCard(long decisionId, String question, String why, List<Option> options,
+                               Map<Long, String> votes, String state, String decided) {}
+
+    public record Deadline(String title, LocalDate due, String dueLabel, Long owner, String ownerName, boolean done, Source source) {}
+
+    public record CostItem(String item, long total, long insurance, long support, long self) {}
+
+    public record Covered(String insurer, String coverage, long amount, String note) {}
+
+    public record Support(String id, String name, long amount, String status, String timing, Source source) {}
+
+    /** 사실: 전부 코드가 계산한 숫자 */
+    public record Facts(long estimate, List<CostItem> items, List<Covered> insurance, List<Support> support,
+                        long insuranceTotal, long supportTotal, long net) {}
+
+    /** kind: CARE_DAY(간병한 날) · PAID(먼저 낸 돈) · VISIT(병원 동행) */
+    public record Contribution(long guardianId, String name, String kind, Integer days, Long amount, long worth) {}
+
+    public record SplitShare(long guardianId, String name, long amount) {}
+
+    /** state: PROPOSED · AGREED */
+    public record Split(String method, List<SplitShare> plan, List<Long> agreed, String state, String explain) {}
+
+    public record Money(Facts facts, List<Contribution> contributions, Split split, String note) {}
+
+    public record TimelineItem(LocalDateTime at, String who, String text) {}
+
+    // ---------- 평소에 등록해 두는 정보 ----------
+
+    public record Consent(boolean basic, boolean health, boolean insurance, boolean callSummary, String notice, LocalDateTime updatedAt) {
+        public static final String NOTICE = "보험 정보로 자녀들이 병원비·간병비를 계산하고 나눕니다. 그 의논은 어머님 화면에는 나오지 않습니다.";
+        public static Consent basicOnly() { return new Consent(true, false, false, false, NOTICE, LocalDateTime.now()); }
+    }
+
+    public record Health(List<String> medicines, List<String> conditions, List<String> allergies, String hospital) {
+        public static Health empty() { return new Health(List.of(), List.of(), List.of(), null); }
+    }
+
+    /** unit: DAY 하루당 · ONCE 한 번 · RATE 비율. tags 는 이름에서 코드가 읽어 낸 뜻 */
+    public record Coverage(String name, long amount, String unit, List<String> tags) {}
+
+    public record Period(String from, String to) {}
+
+    /** kind: SILSON 실손 · FIXED 정액 */
+    public record Policy(long policyId, String insurer, String product, String version, String kind, Integer silsonGeneration,
+                         Period period, boolean active, int coverageCount, List<Coverage> coverages, String source) {}
+
+    /** 자녀 한 명. lat/lng 는 사는 곳 근처 (모르면 null) */
+    public record Guardian(long id, String name, String relation, String lives, Double lat, Double lng) {}
+
+    public record SeniorInfo(long id, String name, String gu, Double lat, Double lng) {}
+}

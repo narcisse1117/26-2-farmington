@@ -1,0 +1,437 @@
+package com.meonjeobom.incident.tool;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.meonjeobom.external.MapLive;
+import com.meonjeobom.incident.Incident;
+import com.meonjeobom.incident.Model.*;
+import com.meonjeobom.incident.calc.*;
+import com.meonjeobom.incident.data.GeoData;
+import com.meonjeobom.incident.data.GeoData.Place;
+import com.meonjeobom.incident.data.Profiles;
+import com.meonjeobom.incident.engine.Tool;
+import com.meonjeobom.incident.engine.Tool.Result;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.*;
+
+import static com.meonjeobom.incident.calc.CostCalculator.man;
+import static com.meonjeobom.incident.calc.CostCalculator.won;
+
+/**
+ * 에이전트가 쓰는 도구 모음 (플레이북 tools 에 적는 이름 → 도구).
+ * 데이터 조회와 계산은 전부 여기서 코드로 한다. 결과마다 출처(Source)를 단다.
+ * DEMO_MODE=true 면 외부 실시간 API 대신 시연 대본 값을 쓴다 (시연이 외부 상태에 흔들리지 않게).
+ */
+@Component
+public class ToolBox {
+    private final GeoData geo;
+    private final MapLive live;
+    private final Profiles profiles;
+    private final boolean demoMode;
+    private final Map<String, Tool> tools = new LinkedHashMap<>();
+
+    public ToolBox(GeoData geo, MapLive live, Profiles profiles, @Value("${demo.mode:false}") boolean demoMode) {
+        this.geo = geo;
+        this.live = live;
+        this.profiles = profiles;
+        this.demoMode = demoMode;
+        tools.put("nearestEr", this::nearestEr);
+        tools.put("nearestPolice", this::nearestPolice);
+        tools.put("safe182Count", this::safe182Count);
+        tools.put("dementiaCenter", this::dementiaCenter);
+        tools.put("contactLadder", this::contactLadder);
+        tools.put("matchCoverages", this::matchCoverages);
+        tools.put("estimateCost", this::estimateCost);
+        tools.put("supportPrograms", this::supportPrograms);
+        tools.put("ltcGrade", this::ltcGrade);
+        tools.put("compareHospitals", this::compareHospitals);
+        tools.put("durElderly", this::durElderly);
+        tools.put("homecareCenters", this::homecareCenters);
+        tools.put("detectConflicts", this::detectConflicts);
+        tools.put("makeRoles", this::makeRoles);
+        tools.put("makeDecisions", this::makeDecisions);
+        tools.put("makeDeadlines", this::makeDeadlines);
+        tools.put("homeHazards", this::homeHazards);
+        tools.put("accidentSpots", this::accidentSpots);
+        tools.put("nextEntrance", this::nextEntrance);
+    }
+
+    public Map<String, Tool> all() { return Collections.unmodifiableMap(tools); }
+
+    // =====================================================================
+    // 첫 칸
+    // =====================================================================
+
+    /** 가까운 응급실 3곳 + 실시간 병상 */
+    Result nearestEr(Incident inc) {
+        List<Place> near = geo.nearest("er", inc.senior.lat(), inc.senior.lng(), 3);
+        Map<String, MapLive.Beds> beds = Map.of();
+        boolean liveOk = false;
+        if (!demoMode) {
+            try { beds = live.now().er(); liveOk = !beds.isEmpty(); } catch (RuntimeException e) { /* 병상 없이 거리만 */ }
+        }
+        JsonNode demoEr = profiles.demo().path("er");
+        List<FirstItem> items = new ArrayList<>();
+        int i = 0;
+        for (Place p : near) {
+            Integer bed = liveOk && p.id() != null && beds.get(p.id()) != null ? beds.get(p.id()).er() : null;
+            if (!liveOk && demoMode && i < demoEr.size()) bed = demoEr.get(i).path("beds").asInt();
+            long minutes = Math.max(3, Math.round(p.km() * 4 + 1));
+            String detail = (bed == null ? "병상 확인 필요" : "응급실 병상 " + Math.max(bed, 0)) + " · " + p.km() + "km · 차로 " + minutes + "분";
+            Source src = liveOk ? Source.now("응급의료포털 실시간 병상")
+                    : demoMode ? Source.now("응급의료포털 실시간 병상 (시연 값)") : Source.of(geo.sourceOf("er"));
+            items.add(new FirstItem(p.name(), detail, p.lat(), p.lng(), p.tel(), src));
+            i++;
+        }
+        String chosen = inc.hospital();
+        inc.first(new First(firstTitle(inc, "가까운 응급실"), List.copyOf(items), chosen));
+        if (items.isEmpty()) return Result.of("가까운 응급실을 찾지 못했어요 · 119에 물어봐 주세요");
+        FirstItem top = items.get(0);
+        return Result.of("가까운 응급실 " + items.size() + "곳을 찾았어요 · 가장 가까운 곳 " + top.name(),
+                new Finding(top.name() + " · " + top.detail(), top.source()));
+    }
+
+    /** 가까운 지구대·파출소 */
+    Result nearestPolice(Incident inc) {
+        List<Place> near = geo.nearest("police", inc.senior.lat(), inc.senior.lng(), 3);
+        Source src = Source.of("경찰청 지구대·파출소 현황");
+        List<FirstItem> items = near.stream().map(p -> new FirstItem(p.name(), p.km() + "km · " + (p.addr() == null ? "" : p.addr()),
+                p.lat(), p.lng(), "112", src)).toList();
+        inc.first(new First(firstTitle(inc, "112 신고 · 가까운 지구대"), items, null));
+        if (items.isEmpty()) return Result.of("112에 바로 신고해 주세요");
+        return Result.of("112 신고 · 가까운 곳은 " + items.get(0).name() + " (" + near.get(0).km() + "km)",
+                new Finding("가까운 지구대 · " + items.get(0).name() + " " + near.get(0).km() + "km", src));
+    }
+
+    /** 실종경보 건수만. 이름·사진·주소는 쓰지 않는다 */
+    Result safe182Count(Incident inc) {
+        if (demoMode) return Result.none();
+        try {
+            MapLive.Missing m = live.now().missing();
+            if (m == null) return Result.none();
+            return new Result(null, List.of(new Finding("지금 전국 실종경보 " + m.total() + "건 (치매 어르신 " + m.dementia() + "건) · 신고가 빠를수록 빨리 찾아요",
+                    Source.now("경찰청 안전Dream 실종경보 (건수만)"))));
+        } catch (RuntimeException e) { return Result.none(); }
+    }
+
+    /** 치매안심센터 + 구별 치매 현황 */
+    Result dementiaCenter(Incident inc) {
+        List<Place> near = geo.nearest("dementia", inc.senior.lat(), inc.senior.lng(), 2);
+        Source src = Source.of("중앙치매센터 치매안심센터 현황");
+        List<FirstItem> items = near.stream().map(p -> new FirstItem(p.name(), p.km() + "km · " + nullToEmpty(p.tel()), p.lat(), p.lng(), p.tel(), src)).toList();
+        inc.first(new First(firstTitle(inc, "치매안심센터 검진 예약"), items, null));
+        List<Finding> f = new ArrayList<>();
+        if (!items.isEmpty()) f.add(new Finding("무료 선별검사 · " + items.get(0).name() + " " + nullToEmpty(near.get(0).tel()), src));
+        for (JsonNode s : geo.file("dementia_stats").path("items"))
+            if (s.path("gu").asText().equals(inc.senior.gu()))
+                f.add(new Finding(inc.senior.gu() + " 65세 이상 치매 추정 " + s.path("rate").asDouble() + "% · 경도인지장애 " + s.path("mciRate").asDouble() + "%",
+                        Source.of(geo.sourceOf("dementia_stats"))));
+        return new Result(items.isEmpty() ? "치매안심센터에 검진을 예약해 주세요" : items.get(0).name() + "에서 무료 검진을 받을 수 있어요", f);
+    }
+
+    /** 연락 사다리: 자녀 → 주민센터 → 119 */
+    Result contactLadder(Incident inc) {
+        Source src = Source.of("연락 사다리 규칙");
+        List<FirstItem> items = List.of(
+                new FirstItem("1단계 · 자녀 " + inc.family.size() + "명에게 동시에 알림", "먼저 연락해 본 사람이 결과를 남겨요", null, null, null, src),
+                new FirstItem("2단계 · 주민센터 확인 요청", "자녀가 모두 연락이 안 되면", null, null, null, src),
+                new FirstItem("3단계 · 119", "주민센터도 확인이 안 되면", null, null, "119", src));
+        inc.first(new First(firstTitle(inc, "연락 사다리"), items, null));
+        return Result.of("자녀 " + inc.family.size() + "명에게 먼저 알렸어요 · 안 되면 주민센터, 그다음 119");
+    }
+
+    // =====================================================================
+    // 비용
+    // =====================================================================
+
+    /** 담보 중 이번 사고에 걸리는 것만 고른다 */
+    Result matchCoverages(Incident inc) {
+        if (!inc.consent.insurance()) return Result.of("보험 공유에 동의하지 않으셔서 보험 없이 계산해요");
+        if (inc.policies.isEmpty()) return Result.of("등록된 보험이 없어요 · 보험 캡처를 올리면 다시 계산해요");
+        Set<String> wanted = switch (inc.type()) {
+            case FRACTURE -> Set.of(CoverageTagger.CARE_DAY, CoverageTagger.INTEGRATED_WARD, CoverageTagger.DISEASE_SURGERY, CoverageTagger.INJURY_SURGERY,
+                    CoverageTagger.INJURY_DISABILITY, CoverageTagger.FRACTURE_DX, CoverageTagger.HOSPITAL_DAY);
+            default -> Set.of(CoverageTagger.CARE_DAY, CoverageTagger.INTEGRATED_WARD, CoverageTagger.DISEASE_SURGERY, CoverageTagger.HOSPITAL_DAY);
+        };
+        int total = 0;
+        List<Finding> f = new ArrayList<>();
+        for (Policy p : inc.policies) {
+            total += Math.max(p.coverageCount(), p.coverages().size());
+            Source src = Source.of("보험 캡처 · " + p.insurer() + " 약관 " + p.version());
+            if ("SILSON".equals(p.kind()))
+                f.add(new Finding("실손의료비 " + (p.silsonGeneration() == null ? "" : p.silsonGeneration() + "세대") + " · 입원 진료비 "
+                        + Math.round(CostCalculator.facts(List.of(new Rules.CostLine("x", 100, "SILSON_COVERED", 0, null)), List.of(p), null).insuranceTotal()) + "%", src));
+            for (Coverage c : p.coverages()) {
+                if (Collections.disjoint(c.tags(), wanted)) continue;
+                String amount = switch (c.unit()) { case "DAY" -> "1일 " + won(c.amount()); case "ONCE" -> won(c.amount()); default -> "해당 시"; };
+                f.add(new Finding(c.name() + " · " + amount, src));
+            }
+        }
+        inc.memo("coverageCount", f.size());
+        return new Result("담보 " + total + "개 중 " + f.size() + "개 해당", f);
+    }
+
+    /** 예상 비용. 퇴원 통보 뒤에는 선택지별 비용도 계산해 둔다 */
+    Result estimateCost(Incident inc) {
+        var plan = Rules.get().cost(inc.type()).orElse(null);
+        if (plan == null) return Result.of("이번 사고는 병원비 계산 대상이 아니에요");
+        Facts base = CostCalculator.facts(plan.base(), inc.policies, null);
+        inc.facts(base);
+        Source src = Source.of("비용 규칙표 (평균 예상값) · 영수증이 오면 다시 계산");
+        if (inc.dischargeDate() != null && !plan.options().isEmpty()) {
+            Map<String, Facts> options = new LinkedHashMap<>();
+            for (Rules.CostOption o : plan.options()) options.put(o.key(), CostCalculator.option(o, inc.policies));
+            inc.memo("optionFacts", options);
+            StringBuilder sb = new StringBuilder();
+            for (Rules.CostOption o : plan.options()) {
+                if (sb.length() > 0) sb.append(" · ");
+                sb.append(o.title()).append(" 실부담 약 ").append(man(options.get(o.key()).net()));
+            }
+            return Result.of("퇴원 뒤 비용: " + sb, new Finding(sb.toString(), src));
+        }
+        return Result.of("예상 " + man(base.estimate()) + " · 보험 " + man(base.insuranceTotal()) + " · 지원 " + man(base.supportTotal())
+                + " · 실부담 " + man(base.net()), new Finding("예상 총비용 " + man(base.estimate()) + ", 실제 부담 " + man(base.net()), src));
+    }
+
+    // =====================================================================
+    // 행정
+    // =====================================================================
+
+    /** 지원 제도: 규칙표에서 이번 사고에 맞는 것만 */
+    Result supportPrograms(Incident inc) {
+        Set<String> flags = new HashSet<>();
+        if (inc.admitted()) flags.add("admitted");
+        if (inc.dischargeDate() != null) flags.add("discharge");
+        flags.add(inc.type().name().toLowerCase());
+        List<Finding> f = new ArrayList<>();
+        List<Support> list = new ArrayList<>();
+        for (Rules.SupportRule r : Rules.get().support()) {
+            boolean ok = r.when().stream().anyMatch(flags::contains);
+            if (!ok) continue;
+            Source src = Source.of(r.source());
+            String money = r.amount() > 0 ? " · " + man(r.amount()) : r.limit() > 0 ? " · " + man(r.limit()) + " 한도" : "";
+            f.add(new Finding(r.name() + money + " · " + r.timing() + " · " + r.status(), src));
+            list.add(new Support(r.id(), r.name(), r.amount(), r.status(), r.timing(), src));
+        }
+        inc.memo("support", List.copyOf(list));
+        return new Result(f.isEmpty() ? "해당하는 지원 제도를 찾지 못했어요" : "받을 수 있는 지원 제도 " + f.size() + "개를 찾았어요 · 신청은 가족이 해요", f);
+    }
+
+    /** 장기요양 등급 안내 + 가까운 A등급 기관 */
+    Result ltcGrade(Incident inc) {
+        List<Place> best = geo.nearest("ltc", inc.senior.lat(), inc.senior.lng(), 2, it -> "A".equals(it.path("grade").asText()));
+        List<Finding> f = new ArrayList<>();
+        f.add(new Finding("장기요양 등급을 받으면 방문요양·방문간호·복지용구를 15% 부담으로 써요 · 퇴원 전 신청 권장",
+                Source.of("국민건강보험공단 노인장기요양보험")));
+        for (Place p : best) f.add(new Finding("평가 A등급 기관 · " + p.name() + " " + p.km() + "km", Source.of("장기요양기관 평가등급")));
+        return new Result("장기요양 등급 신청을 준비했어요 · 가까운 A등급 기관 " + best.size() + "곳", f);
+    }
+
+    // =====================================================================
+    // 치료·회복
+    // =====================================================================
+
+    Result compareHospitals(Incident inc) {
+        First first = inc.first();
+        List<Finding> f = new ArrayList<>();
+        if (first != null) for (FirstItem it : first.items()) f.add(new Finding("입원 후보 · " + it.name() + " · " + it.detail(), it.source()));
+        if (f.isEmpty()) return Result.of("입원할 병원을 정하면 다시 비교해 드려요");
+        return new Result("입원 병원 " + f.size() + "곳 비교", f);
+    }
+
+    /** 복용약 확인: 수술 전 꼭 알릴 약, 넘어지기 쉬운 약 (건강 공유에 동의했을 때만) */
+    Result durElderly(Incident inc) {
+        if (!inc.consent.health()) return Result.none();
+        Source src = Source.of("DUR 노인주의 의약품");
+        List<Finding> f = new ArrayList<>();
+        for (String m : inc.health.medicines()) {
+            if (containsAny(m, "아스피린", "와파린", "클로피도그렐", "플라빅스")) {
+                String name = m.split(" ")[0];
+                inc.memo("medCard", name + "을 드시고 있어요. 수술 전 의료진에게 먼저 말해 주세요.");
+                f.add(new Finding(name + " 복용 중 · 수술 전 의료진에게 꼭 알리기", src));
+            }
+            if (containsAny(m, "수면제", "졸피뎀", "디아제팜", "로라제팜", "알프라졸람"))
+                f.add(new Finding(m.split(" ")[0] + " · 넘어질 위험이 커질 수 있어요 · 다음 진료 때 여쭤보세요", src));
+        }
+        for (String a : inc.health.allergies()) f.add(new Finding(a + " 알레르기 · 병원에 전하기", Source.of("가족이 등록한 건강 정보")));
+        return new Result(null, f);
+    }
+
+    /** 재택의료·통합돌봄 자원. 골절·급성 퇴원 때는 회복 장소 권고도 낸다 */
+    Result homecareCenters(Incident inc) {
+        List<Finding> f = new ArrayList<>();
+        String file = inc.type() == IncidentType.ISOLATION ? "mental" : "homecare";
+        for (Place p : geo.nearest(file, inc.senior.lat(), inc.senior.lng(), 3))
+            f.add(new Finding((file.equals("mental") ? "정신건강 기관 · " : "재택의료센터 · ") + p.name() + " " + p.km() + "km", Source.of(geo.sourceOf(file))));
+        if (inc.dischargeDate() != null && inc.type().admitted) {
+            inc.memo("recommendLocation", "요양병원");
+            f.add(0, new Finding("퇴원 후 4주는 재활이 집중돼야 해서 요양병원 회복을 권해요", Source.of("치료·회복 규칙 (골절 후 재활 기간)")));
+            return new Result("퇴원 후 회복은 요양병원을 권해요 · 집에서 하면 방문 재활이 필요해요", f);
+        }
+        return new Result("집 근처에서 도움받을 수 있는 곳 " + f.size() + "곳", f);
+    }
+
+    // =====================================================================
+    // 중재
+    // =====================================================================
+
+    Result detectConflicts(Incident inc) {
+        var c = ConflictDetector.detect(inc.memoText("recommendLocation"), inc.policies);
+        if (c.isEmpty()) { inc.memo("conflict", null); return Result.none(); }
+        inc.memo("conflict", c.get().why());
+        return new Result("에이전트 의견이 부딪혀요 · 가족이 골라 주세요", List.of(new Finding(c.get().why(),
+                Source.of(c.get().insurer() + " 약관 · 간병인 사용일당"))));
+    }
+
+    /** 역할 카드: 가까운 사람은 현장, 먼 사람은 서류·연락. 추천일 뿐 강제가 아니다 */
+    Result makeRoles(Incident inc) {
+        if (!inc.roles().isEmpty()) return Result.none();
+        List<Guardian> near = byDistance(inc);
+        if (near.isEmpty()) return Result.of("연결된 가족이 없어요");
+        Guardian nearest = near.get(0), farthest = near.get(near.size() - 1), middle = near.size() >= 3 ? near.get(1) : nearest;
+        LocalDateTime now = LocalDateTime.now();
+        record R(String title, String detail, LocalDateTime due, Guardian who) {}
+        List<R> plan = switch (inc.type()) {
+            case FRACTURE, ACUTE -> List.of(
+                    new R("병원 가서 입원 수속", "신분증·복용약 목록 챙기기", now.plusHours(2), nearest),
+                    new R("보험 청구 서류 준비", "진료비 영수증·세부내역서 요청", now.plusDays(7), farthest),
+                    new R("이번 주 간병 일정", "간호간병통합 병동이 아니면 간병인이 필요해요", now.plusDays(1), middle));
+            case MISSING -> List.of(
+                    new R("집 주변·시장 찾기", "자주 다니시는 길부터", now.plusHours(1), nearest),
+                    new R("경찰과 연락 유지", "112 신고 뒤 담당 경찰관 연락 받기", now.plusHours(1), farthest),
+                    new R("자주 가시던 곳 전화", "경로당·복지관·친구분", now.plusHours(1), middle));
+            case COGNITIVE -> List.of(
+                    new R("치매안심센터 검진 모시고 가기", "신분증 챙기기 · 무료 선별검사", now.plusDays(7), nearest),
+                    new R("장기요양 등급 신청", "공단 지사 또는 온라인", now.plusDays(14), farthest),
+                    new R("평소와 달라진 점 적어 두기", "검진 때 의사에게 보여 드려요", now.plusDays(7), middle));
+            case ISOLATION -> List.of(
+                    new R("이번 주 찾아뵙기", "집 안 상태도 같이 살펴보기", now.plusDays(3), nearest),
+                    new R("매일 안부 전화 당번", "요일을 나눠 맡아요", now.plusDays(1), farthest),
+                    new R("복지관 프로그램 알아보기", "노인맞춤돌봄 신청 포함", now.plusDays(7), middle));
+        };
+        List<RoleCard> roles = new ArrayList<>();
+        for (R r : plan)
+            roles.add(new RoleCard(inc.nextId(), r.title(), r.detail(), r.due(), r.who().id(), r.who().name(), null, null, "OPEN", List.of(), null));
+        inc.roles(roles);
+        return Result.of("역할 " + roles.size() + "개 나눔");
+    }
+
+    /** 결정 카드: 퇴원 뒤 선택지를 비용과 함께 */
+    Result makeDecisions(Incident inc) {
+        var plan = Rules.get().cost(inc.type()).orElse(null);
+        @SuppressWarnings("unchecked")
+        Map<String, Facts> facts = (Map<String, Facts>) inc.memo("optionFacts");
+        if (plan == null || facts == null || plan.options().isEmpty()) return Result.none();
+        if (inc.decisions().stream().anyMatch(d -> d.question().equals(plan.question()))) return Result.none();
+        String conflict = inc.memoText("conflict");
+        List<Option> options = new ArrayList<>();
+        for (Rules.CostOption o : plan.options()) {
+            Facts f = facts.get(o.key());
+            List<String> notes = new ArrayList<>(o.notes());
+            List<Source> sources = new ArrayList<>();
+            for (Covered c : f.insurance()) {
+                if (c.note() == null) continue;
+                boolean careDay = CoverageTagger.tags(c.coverage()).contains(CoverageTagger.CARE_DAY);
+                if (careDay && c.amount() == 0) { notes.add(0, "간병인 일당 보장 안 됨"); sources.add(Source.of(c.insurer() + " 약관 · 간병인 사용일당")); }
+                else if (careDay) { notes.add(0, "간병인 일당 " + c.note() + " 보장"); sources.add(Source.of(c.insurer() + " 약관 · 간병인 사용일당")); }
+            }
+            for (Support s : f.support()) sources.add(new Source(s.source().label() + " · " + s.name(), null));
+            options.add(new Option(o.key(), o.title(), f.net(), "실부담 약 " + man(f.net()), List.copyOf(notes), List.copyOf(sources)));
+        }
+        Map<Long, String> votes = new LinkedHashMap<>();
+        inc.family.forEach(g -> votes.put(g.id(), null));
+        inc.addDecision(new DecisionCard(inc.nextId(), plan.question(),
+                conflict != null ? conflict : "선택지마다 드는 비용과 필요한 일이 달라요. 가족이 같이 골라 주세요.", List.copyOf(options), votes, "OPEN", null));
+        inc.stage(Stage.DECIDING);
+        return Result.of("결정이 필요해요 · " + plan.question());
+    }
+
+    /** 마감: 누가 언제까지. 역할을 맡은 사람이 그 일의 마감도 맡는다 */
+    Result makeDeadlines(Incident inc) {
+        if (!inc.type().admitted) return Result.none();
+        Map<String, Boolean> wasDone = new HashMap<>();
+        inc.deadlines().forEach(d -> wasDone.put(d.title(), d.done()));
+        List<RoleCard> roles = inc.roles();
+        Long admit = ownerOf(roles, 0), papers = ownerOf(roles, 1), care = ownerOf(roles, 2);
+        LocalDate opened = inc.openedAt.toLocalDate(), out = inc.dischargeDate();
+        List<Deadline> list = new ArrayList<>();
+        list.add(deadline(inc, "입원 수속", opened, null, admit, wasDone, Source.of("역할 카드")));
+        if (out != null) {
+            list.add(deadline(inc, "장기요양 등급 신청 (퇴원 전)", out.minusDays(1), null, care, wasDone, Source.of("국민건강보험공단 노인장기요양보험")));
+            list.add(deadline(inc, "퇴원 · 집 간병인 시작", out, null, papers, wasDone, Source.of("퇴원 통보")));
+            list.add(deadline(inc, "퇴원환자 단기 돌봄 신청 (구청)", out.plusDays(14), "퇴원 후 14일 이내", care, wasDone, Source.of("통합돌봄 서비스 자원")));
+        }
+        list.add(deadline(inc, "실손 보험금 청구", opened.plusYears(3), null, papers, wasDone, Source.of("상법 · 보험금 청구 3년")));
+        inc.deadlines(list);
+        return Result.of("마감 " + list.size() + "개를 정리했어요");
+    }
+
+    // =====================================================================
+    // 예방
+    // =====================================================================
+
+    Result homeHazards(Incident inc) {
+        long n = 0;
+        for (JsonNode it : geo.file("care").path("items")) {
+            if (!it.path("gu").asText().equals(inc.senior.gu())) continue;
+            for (JsonNode s : it.path("services")) if (s.path("sub").asText().equals("주거공간개선")) { n++; break; }
+        }
+        if (n == 0) return Result.none();
+        return new Result("집 안 낙상 위험을 고쳐 주는 곳 " + n + "곳", List.of(new Finding(inc.senior.gu() + " 주거공간개선 기관 " + n + "곳 · 화장실 손잡이, 문턱 없애기",
+                Source.of("통합돌봄 서비스 자원"))));
+    }
+
+    Result accidentSpots(Incident inc) {
+        List<Place> spots = geo.nearest("oldman_spots", inc.senior.lat(), inc.senior.lng(), 5).stream().filter(p -> p.km() <= 1.5).toList();
+        if (spots.isEmpty()) return Result.none();
+        return new Result(null, List.of(new Finding("집 근처 노인 보행사고 잦은 곳 " + spots.size() + "곳 · " + spots.get(0).name(), Source.of("보행노인 사고다발지역"))));
+    }
+
+    Result nextEntrance(Incident inc) {
+        String text = switch (inc.type()) {
+            case FRACTURE, ACUTE -> "회복 중 같은 말을 반복하시는 등 변화가 보이면 '기억이나 행동이 이상해요'로 바로 넘어가요";
+            case MISSING -> "찾은 뒤 지문 사전등록을 안내해요 · 배회가 반복되면 '기억이나 행동이 이상해요'로 이어져요";
+            case COGNITIVE -> "길을 잃으신 적이 있다면 지문 사전등록을 해 두세요 · 연락이 안 되면 '어디 계신지 몰라요'로 넘어가요";
+            case ISOLATION -> "연락이 다시 끊기면 연락 사다리가 다시 돌아요";
+        };
+        return new Result("다시 일어나지 않게 할 일을 정리했어요", List.of(new Finding(text, Source.of("다음 입구 규칙"))));
+    }
+
+    // =====================================================================
+
+    private static String firstTitle(Incident inc, String fallback) {
+        String t = inc.memoText("firstTitle");
+        return t == null ? fallback : t;
+    }
+
+    /** 어머님 집에서 가까운 순 (위치를 모르는 사람은 뒤) */
+    private static List<Guardian> byDistance(Incident inc) {
+        double la = inc.senior.lat() == null ? 37.5636 : inc.senior.lat(), lo = inc.senior.lng() == null ? 126.9976 : inc.senior.lng();
+        return inc.family.stream().sorted(Comparator.comparingDouble((Guardian g) ->
+                g.lat() == null ? Double.MAX_VALUE : GeoData.km(la, lo, g.lat(), g.lng())).thenComparingLong(Guardian::id)).toList();
+    }
+
+    public static double kmFromSenior(Incident inc, Guardian g) {
+        if (g.lat() == null) return Double.MAX_VALUE;
+        double la = inc.senior.lat() == null ? 37.5636 : inc.senior.lat(), lo = inc.senior.lng() == null ? 126.9976 : inc.senior.lng();
+        return GeoData.km(la, lo, g.lat(), g.lng());
+    }
+
+    private static Long ownerOf(List<RoleCard> roles, int i) {
+        if (i >= roles.size()) return roles.isEmpty() ? null : ownerOf(roles, 0);
+        RoleCard r = roles.get(i);
+        return r.assignee() != null ? r.assignee() : r.suggested();
+    }
+
+    private static Deadline deadline(Incident inc, String title, LocalDate due, String label, Long owner, Map<String, Boolean> wasDone, Source src) {
+        String dueLabel = label != null ? label : due.getMonthValue() + "월 " + due.getDayOfMonth() + "일";
+        if (due.getYear() > LocalDate.now().getYear() + 1) dueLabel = due.getYear() + "년 " + due.getMonthValue() + "월까지";
+        return new Deadline(title, due, dueLabel, owner, inc.nameOf(owner), wasDone.getOrDefault(title, false), src);
+    }
+
+    private static boolean containsAny(String s, String... keys) { for (String k : keys) if (s.contains(k)) return true; return false; }
+    private static String nullToEmpty(String s) { return s == null ? "" : s; }
+}

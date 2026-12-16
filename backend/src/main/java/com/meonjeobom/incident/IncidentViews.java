@@ -1,0 +1,59 @@
+package com.meonjeobom.incident;
+
+import com.meonjeobom.incident.Model.*;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import static com.meonjeobom.incident.calc.CostCalculator.man;
+
+/** 앱으로 나가는 사고 화면 모양 (docs/api.md 5·7절) */
+public final class IncidentViews {
+    private IncidentViews() {}
+
+    public static final String MONEY_NOTE = "숫자는 서버 코드가 계산하고, AI는 설명만 씁니다";
+
+    /** 자녀용: 돈·투표까지 전부 */
+    public record IncidentView(long incidentId, long seniorId, String seniorName, String type, String typeLabel, boolean admitted,
+                               String stage, boolean running, LocalDateTime openedAt, String openedBy, String note, String hospital,
+                               LocalDate dischargeDate, First first, List<AgentLane> agents, String medCard,
+                               List<RoleCard> roles, List<DecisionCard> decisions, List<Deadline> deadlines,
+                               Money money, List<Guardian> family, List<TimelineItem> timeline) {}
+
+    public record Who(String name, String doing) {}
+    public record InsuranceLine(String text, List<String> docs) {}
+
+    /** 부모님용: 형제 분담·투표는 넣지 않는다. 보험금은 어머님 돈이라 넣는다 */
+    public record SeniorIncidentView(long incidentId, String typeLabel, String headline, String sub, List<Who> who,
+                                     List<InsuranceLine> insurance, String moneyLine) {}
+
+    public static IncidentView guardian(Incident inc, boolean running) {
+        Facts facts = inc.facts();
+        Money money = facts == null ? null : new Money(facts, inc.contributions(), inc.split(), MONEY_NOTE);
+        return new IncidentView(inc.id, inc.senior.id(), inc.senior.name(), inc.type().name(), inc.type().label, inc.admitted(),
+                inc.stage().name(), running, inc.openedAt, inc.openedBy, inc.note, inc.hospital(), inc.dischargeDate(), inc.first(),
+                inc.lanes(), inc.memoText("medCard"), inc.roles(), inc.decisions(), inc.deadlines(), money, inc.family, inc.timeline());
+    }
+
+    public static SeniorIncidentView senior(Incident inc) {
+        List<Who> who = new ArrayList<>();
+        for (RoleCard r : inc.roles()) if (r.assignee() != null) who.add(new Who(r.assigneeName(), "DONE".equals(r.state()) ? r.title() + " ✓" : r.title()));
+        Facts f = inc.facts();
+        List<InsuranceLine> ins = new ArrayList<>();
+        if (f != null && f.insuranceTotal() > 0)
+            ins.add(new InsuranceLine("보험에서 약 " + man(f.insuranceTotal()) + "이 나와요", List.of("진료비 영수증", "진료비 세부내역서")));
+        String headline = switch (inc.type()) {
+            case MISSING -> "자녀들이 찾고 있어요";
+            case COGNITIVE -> "자녀들이 검진을 알아보고 있어요";
+            case ISOLATION -> "자녀들이 안부를 챙기고 있어요";
+            default -> inc.dischargeDate() != null ? "자녀들이 퇴원 뒤를 준비하고 있어요" : "자녀들이 병원과 간병을 정리하고 있어요";
+        };
+        long days = java.time.temporal.ChronoUnit.DAYS.between(inc.openedAt.toLocalDate(), LocalDate.now()) + 1;
+        String sub = inc.admitted() ? "입원 " + days + "일째" : days + "일째";
+        Split s = inc.split();
+        String moneyLine = f == null ? null : s != null && "AGREED".equals(s.state()) ? "병원비는 자녀들이 정리했어요" : "병원비는 자녀들이 챙기고 있어요";
+        return new SeniorIncidentView(inc.id, inc.type().label, headline, sub, List.copyOf(who), List.copyOf(ins), moneyLine);
+    }
+}

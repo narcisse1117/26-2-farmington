@@ -1,0 +1,50 @@
+# 예상 비용 규칙표 (estimateCost 도구). 금액은 시연용 평균값(원)이고, 영수증이 오면 실제 값으로 바뀌어야 한다.
+# rule: 보험이 어떻게 붙는지
+#   SILSON_COVERED    실손 급여 (4세대 80%)
+#   SILSON_UNCOVERED  실손 비급여 (4세대 70%)
+#   SILSON_OUTPATIENT 실손 통원 (한도 때문에 20%만 잡는다)
+#   CARE_DAY          간병인 사용일당 × days (요양병원 제외 담보는 요양병원에서 0)
+#   NONE              보험 없음
+# support: rules/support.yml 의 id (금액이 있는 제도만)
+FRACTURE:
+  base:
+    - {item: "수술·입원", total: 1600000, rule: SILSON_COVERED}
+    - {item: "비급여", total: 600000, rule: SILSON_UNCOVERED}
+    - {item: "간병 2주", total: 1200000, rule: CARE_DAY, days: 14, support: DISCHARGE_SHORT_CARE}
+    - {item: "재활 8주", total: 600000, rule: SILSON_OUTPATIENT}
+    - {item: "상급병실", total: 200000, rule: NONE}
+  question: 퇴원 후 어디서 회복하실까요?
+  options:
+    A:
+      title: 요양병원 4주
+      location: 요양병원
+      items:
+        - {item: "요양병원 병원비 4주", total: 1200000, rule: SILSON_COVERED}
+        - {item: "간병 4주", total: 2240000, rule: CARE_DAY, days: 28}
+    B:
+      title: 집 + 간병인 2주 + 방문요양
+      location: 집
+      notes: [장기요양 등급 신청 필요]
+      items:
+        - {item: "간병인 2주", total: 1200000, rule: CARE_DAY, days: 14, support: DISCHARGE_SHORT_CARE}
+        - {item: "방문요양·방문재활 4주", total: 340000, rule: NONE}
+ACUTE:
+  base:
+    - {item: "시술·입원", total: 2400000, rule: SILSON_COVERED}
+    - {item: "비급여 검사", total: 500000, rule: SILSON_UNCOVERED}
+    - {item: "간병 1주", total: 600000, rule: CARE_DAY, days: 7}
+    - {item: "재활 4주", total: 400000, rule: SILSON_OUTPATIENT}
+  question: 퇴원 후 어디서 회복하실까요?
+  options:
+    A:
+      title: 재활병원 4주
+      location: 요양병원
+      items:
+        - {item: "재활병원 병원비 4주", total: 1600000, rule: SILSON_COVERED}
+        - {item: "간병 4주", total: 2240000, rule: CARE_DAY, days: 28}
+    B:
+      title: 집 + 외래 재활
+      location: 집
+      items:
+        - {item: "간병인 2주", total: 1200000, rule: CARE_DAY, days: 14, support: DISCHARGE_SHORT_CARE}
+        - {item: "외래 재활 4주", total: 400000, rule: SILSON_OUTPATIENT}
