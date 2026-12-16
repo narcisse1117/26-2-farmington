@@ -53,5 +53,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.retrofit)
     implementation(libs.retrofit.gson)
+    // 약 봉투 글자 읽기 (한국어 OCR, 모델이 앱에 들어 있어 폰 안에서만 읽는다)
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
     debugImplementation(libs.androidx.ui.tooling)
 }

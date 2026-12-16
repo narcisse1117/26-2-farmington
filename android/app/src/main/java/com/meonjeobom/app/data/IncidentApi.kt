@@ -20,6 +20,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 // ---------- 서버 모양 (docs/api.md "사고 대응") ----------
 
@@ -64,6 +65,8 @@ data class Incident(
 }
 
 data class Consent(val basic: Boolean, val health: Boolean, val insurance: Boolean, val callSummary: Boolean, val notice: String?)
+/** 지병·알레르기 찾기 결과. 지병은 code에 KCD-8 코드 */
+data class CatalogItem(val name: String, val code: String?, val group: String)
 data class Health(val medicines: List<String>?, val conditions: List<String>?, val allergies: List<String>?, val hospital: String?)
 data class SeniorWho(val name: String, val doing: String)
 data class InsuranceLine(val text: String, val docs: List<String>)
@@ -138,6 +141,20 @@ interface IncidentService {
 
     @GET("api/senior/{seniorId}/health")
     suspend fun health(@Path("seniorId") seniorId: Long): Health
+
+    @GET("api/catalog/conditions")
+    suspend fun findConditions(@Query("q") q: String): List<CatalogItem>
+
+    @GET("api/catalog/allergies")
+    suspend fun findAllergies(@Query("q") q: String): List<CatalogItem>
+
+    /** 약·지병 저장 (부모님 앱). 약 봉투 사진에서 읽은 약 이름만 보낸다 */
+    @PUT("api/senior/{seniorId}/health")
+    suspend fun saveHealth(@Path("seniorId") seniorId: Long, @Body body: Health): Health
+
+    /** 약·지병 저장 (자녀 앱, 온보딩에서 대신 넣기) */
+    @PUT("api/guardian/parents/{seniorId}/health")
+    suspend fun saveHealthByGuardian(@Path("seniorId") seniorId: Long, @Body body: Health): Health
 
     @POST("api/senior/{seniorId}/insurance/demo")
     suspend fun demoInsurance(@Path("seniorId") seniorId: Long): List<Policy>

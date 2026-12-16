@@ -63,6 +63,12 @@
 | --- | --- | --- | --- |
 | 약·지병 보기 | GET | /api/guardian/parents/{seniorId}/health | |
 | 약·지병 저장 | PUT | /api/guardian/parents/{seniorId}/health | `{"medicines":["아모디핀 5mg 아침"],"conditions":["고혈압"],"allergies":["페니실린"]}` |
+| 약·지병 저장 (부모님 앱) | PUT | /api/senior/{seniorId}/health | 위와 같음 |
+| 지병 찾기 | GET | /api/catalog/conditions?q=당뇨&limit=12 | → `[{"name":"2형 당뇨병","code":"E11","group":"내분비·대사"}]` |
+| 알레르기 찾기 | GET | /api/catalog/allergies?q=계란 | → `[{"name":"알류(달걀 등)","code":null,"group":"식품"}]` |
+
+- 약 이름은 앱이 약 봉투 사진(카메라·갤러리·파일)에서 **폰 안에서** 읽어 채운다 (ML Kit 한국어 OCR). 사진은 서버로 보내지 않고, 고른 약 이름만 저장한다.
+- 찾기 목록은 `resources/catalog/*.json` (지병은 KCD-8 코드). 이름 앞부분 일치 > 이름 포함 > 흔히 부르는 이름·코드 포함 순서. `q`가 비면 앞에서부터.
 
 ### 3. 보험 등록 (평소 한 번)
 
