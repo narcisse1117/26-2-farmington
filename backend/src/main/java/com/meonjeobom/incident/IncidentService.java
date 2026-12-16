@@ -108,16 +108,37 @@ public class IncidentService {
     public Optional<IncidentView> openView(long seniorId) { return openOf(seniorId).map(this::view); }
     public Optional<SeniorIncidentView> seniorView(long seniorId) { return openOf(seniorId).map(IncidentViews::senior); }
     public IncidentView view(long incidentId) { return view(inc(incidentId)); }
-    /** 관제용: 돈·결정 카드는 뺀다 */
+    /** 관제(구청)용: 돈·보험·건강 정보·결정 카드는 뺀다. 무엇이 진행 중인지만 보인다 */
     public List<IncidentView> allForOps() {
         return all().stream().map(v -> new IncidentView(v.incidentId(), v.seniorId(), v.seniorName(), v.type(), v.typeLabel(), v.admitted(), v.stage(),
-                v.running(), v.openedAt(), v.openedBy(), v.note(), v.hospital(), v.dischargeDate(), v.first(), v.agents(), null, v.roles(), List.of(),
-                v.deadlines(), null, v.family(), v.timeline())).toList();
+                v.running(), v.openedAt(), v.openedBy(), null, v.hospital(), v.dischargeDate(), v.first(), opsLanes(v.agents()), null, v.roles(), List.of(),
+                v.deadlines(), null, v.family(), v.timeline().stream().map(IncidentService::opsLine).toList())).toList();
     }
     public Map<String, Object> agentsForOps(long incidentId) {
         Incident i = inc(incidentId);
-        return Map.of("incidentId", i.id, "type", i.type().name(), "agents", i.lanes(), "steps", i.stepLog);
+        return Map.of("incidentId", i.id, "type", i.type().name(), "agents", opsLanes(i.lanes()), "steps", i.stepLog);
     }
+
+    private static final String FAMILY_ONLY = "내용은 가족에게만 보여요";
+
+    private static boolean privateText(String text, Source source) {
+        String label = source == null ? "" : source.label();
+        return label.contains("보험") || label.contains("약관") || label.contains("건강 정보") || label.contains("DUR")
+                || text.contains("만원") || text.contains("담보") || text.contains("복용") || text.contains("알레르기") || text.contains("실손");
+    }
+
+    private static List<AgentLane> opsLanes(List<AgentLane> lanes) {
+        return lanes.stream().map(l -> {
+            if (l.agent() == AgentKind.COST) return new AgentLane(l.agent(), l.label(), l.state(), l.state() == RunState.DONE ? "비용·보험 계산 끝 · " + FAMILY_ONLY : l.headline(), List.of());
+            String headline = l.headline() != null && privateText(l.headline(), null) ? FAMILY_ONLY : l.headline();
+            return new AgentLane(l.agent(), l.label(), l.state(), headline, l.findings().stream().filter(f -> !privateText(f.text(), f.source())).toList());
+        }).toList();
+    }
+
+    private static TimelineItem opsLine(TimelineItem t) {
+        return t.who().equals(AgentKind.COST.name()) || privateText(t.text(), null) ? new TimelineItem(t.at(), t.who(), FAMILY_ONLY) : t;
+    }
+
     public List<IncidentView> all() { return incidents.values().stream().sorted(Comparator.comparingLong((Incident i) -> i.id).reversed()).map(this::view).toList(); }
 
     private IncidentView view(Incident inc) {

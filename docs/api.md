@@ -235,7 +235,7 @@
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | /api/ops/incidents | 사고 목록 (Incident 모양에서 `money`·`decisions`·`medCard`를 뺀 것) |
+| GET | /api/ops/incidents | 사고 목록 (Incident 모양에서 `money`·`decisions`·`medCard`·`note`를 빼고, 비용 레인 내용과 금액·보험·약·알레르기가 든 문장은 "내용은 가족에게만 보여요"로 바꾼 것). 대시보드 '사고 대응' 화면이 쓴다 |
 | GET | /api/ops/incidents/{incidentId}/agents | 에이전트 레인 + 단계별 기록 `steps: [{stepId, agent, result, start, end}]` (시연 화면용) |
 | POST | /api/ops/demo/replay?scenario=fracture&speed=5&until=40 | 시연 재생: 사고 건을 지우고 `demo/{scenario}.json` 대본을 실제 API와 같은 호출로 차례대로 실행. `scenario` fracture · missing, `speed` 대본 1초를 몇 배 빠르게(기본 5), `until` 그 초까지만(없으면 끝까지) |
 | POST | /api/ops/incidents/reset | 사고 건을 모두 지우고 시연 가구 동의·보험을 처음 값으로 |

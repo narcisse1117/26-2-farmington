@@ -125,6 +125,13 @@ class IncidentFlowTest {
         assertThat(senior).contains("보험에서 약 210만원이 나와요").contains("병원비는 자녀들이 정리했어요");
         assertThat(senior).doesNotContain("split").doesNotContain("votes").doesNotContain("contributions").doesNotContain("750000").doesNotContain("decisions");
 
+        // 관제(구청) 화면: 금액·보험·약·알레르기는 나가지 않는다
+        String ops = mvc.perform(get("/api/ops/incidents")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(ops).contains("통합돌봄").doesNotContain("만원").doesNotContain("담보").doesNotContain("아스피린").doesNotContain("페니실린")
+                .doesNotContain("실손 급여").doesNotContain("\"money\":{").doesNotContain("750000");
+        String opsAgents = mvc.perform(get("/api/ops/incidents/" + id + "/agents")).andReturn().getResponse().getContentAsString();
+        assertThat(opsAgents).doesNotContain("만원").doesNotContain("아스피린");
+
         // 마무리하면 진행 중인 사고가 없다
         post("/api/guardian/incidents/" + id + "/close", "{\"guardianId\":101}");
         mvc.perform(get("/api/guardian/parents/1/incident")).andExpect(status().isNoContent());
