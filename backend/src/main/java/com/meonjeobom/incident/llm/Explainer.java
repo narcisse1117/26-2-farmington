@@ -89,7 +89,7 @@ public class Explainer implements PlaybookRunner.Polisher {
     public record Image(String mime, byte[] bytes) {}
 
     public String askJsonWithImages(String prompt, List<Image> images, Duration timeout) {
-        if (!enabled) return null;
+        if (!enabled || System.currentTimeMillis() < pausedUntil) return null;
         List<Map<String, Object>> parts = new java.util.ArrayList<>();
         for (Image i : images)
             parts.add(Map.of("inline_data", Map.of("mime_type", i.mime(), "data", java.util.Base64.getEncoder().encodeToString(i.bytes()))));
@@ -109,7 +109,39 @@ public class Explainer implements PlaybookRunner.Polisher {
         return send(List.of(Map.of("text", prompt)), jsonOnly, TIMEOUT);
     }
 
+    /**
+     * 사고 하나에 단계 문장이 몇 초 안에 8~10개씩 몰린다 → 동시에 보내는 건 두 개까지만 (분당 한도 보호).
+     * 자리를 오래 못 얻으면 기다리지 않고 템플릿 문장으로 둔다.
+     */
+    private volatile java.util.concurrent.Semaphore slots = new java.util.concurrent.Semaphore(2, true);
+    private volatile long maxWaitMs = 20_000;
+
+    /** 동시 요청 수와 최대 대기 시간 (테스트·설정용) */
+    public void limit(int concurrent, long waitMs) {
+        this.slots = new java.util.concurrent.Semaphore(concurrent, true);
+        this.maxWaitMs = waitMs;
+    }
+
     private String send(List<Map<String, Object>> parts, boolean jsonOnly, Duration timeout) {
+        var mySlots = slots;
+        try {
+            if (!mySlots.tryAcquire(maxWaitMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                log.info("Gemini 요청이 밀려 이번 문장은 템플릿으로 둡니다");
+                return null;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        try {
+            if (System.currentTimeMillis() < pausedUntil) return null; // 기다리는 사이 한도 초과가 났으면 보내지 않음
+            return sendNow(parts, jsonOnly, timeout);
+        } finally {
+            mySlots.release();
+        }
+    }
+
+    private String sendNow(List<Map<String, Object>> parts, boolean jsonOnly, Duration timeout) {
         try {
             Map<String, Object> config = new java.util.HashMap<>();
             if (model.startsWith("gemini-3")) config.put("thinkingConfig", Map.of("thinkingLevel", "low")); // 생각을 줄여 빨리 받는다
