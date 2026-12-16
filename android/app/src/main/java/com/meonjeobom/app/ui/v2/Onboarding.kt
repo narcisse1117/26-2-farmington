@@ -97,12 +97,12 @@ private fun Segments(options: List<String>, selected: String, onSelect: (String)
 fun StartScreen(onStart: () -> Unit, onInvited: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Beige).systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(64.dp))
-        Text("향덕", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.meonjeobom.app.R.drawable.logo_wordmark), contentDescription = "함께이음", modifier = Modifier.height(56.dp))
         Spacer(Modifier.height(12.dp))
         Text("부모님께 일이 생긴 날\n형제가 함께 움직여요", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 39.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(36.dp))
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0x66FFFFFF)), contentAlignment = Alignment.Center) {
-            Text("캐릭터 이미지 자리", fontSize = 13.sp, color = Color(0xFF8B6B4A))
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.meonjeobom.app.R.drawable.logo), contentDescription = null, modifier = Modifier.size(180.dp))
         }
         Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Btn("시작하기", onStart)
@@ -374,7 +374,7 @@ fun OnboardFamilyScreen(onBack: () -> Unit, onNext: () -> Unit) {
         }
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { P("초대 링크", 13); H("hyangdeok.app/i/[코드]", 15) }
+                Column(Modifier.weight(1f)) { P("초대 링크", 13); H("hamkkeieum.app/i/[코드]", 15) }
                 Text(if (copied) "복사됨" else "복사", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.ChipInk,
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(C.ChipBg).clickable { copied = true }.padding(horizontal = 12.dp, vertical = 7.dp))
             }
@@ -397,7 +397,7 @@ fun OnboardConnectScreen(onBack: () -> Unit, onDone: () -> Unit) {
             Text("482 917", fontSize = 42.sp, fontWeight = FontWeight.Bold, color = C.Blue, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), letterSpacing = 6.sp)
         }
         Card {
-            listOf("1 · 어머니 폰에 향덕 설치" to ("완료" to Tone.GREEN), "2 · '부모님이에요' 고르고 숫자 입력" to ("기다리는 중" to Tone.ORANGE),
+            listOf("1 · 어머니 폰에 함께이음 설치" to ("완료" to Tone.GREEN), "2 · '부모님이에요' 고르고 숫자 입력" to ("기다리는 중" to Tone.ORANGE),
                 "3 · 알려 줄 항목 고르기 (동의)" to ("다음" to Tone.GRAY), "4 · 보험 등록" to ("다음" to Tone.GRAY)).forEachIndexed { i, (t, c) ->
                 if (i > 0) Divider()
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

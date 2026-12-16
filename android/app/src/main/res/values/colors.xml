@@ -1,4 +1,4 @@
 <resources>
-    <!-- 임시 로고의 배경 남색 -->
-    <color name="ic_launcher_background">#0B0447</color>
+    <!-- 함께이음 앱 아이콘 바탕 (흰색) -->
+    <color name="ic_launcher_background">#FFFFFF</color>
 </resources>

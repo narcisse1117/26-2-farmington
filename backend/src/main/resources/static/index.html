@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>향덕 통합돌봄 관제</title>
+<title>함께이음 통합돌봄 관제</title>
+<link rel="icon" type="image/png" href="/img/icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
@@ -166,7 +167,7 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
 <body>
 <div class="app">
 <nav>
-  <div class="brand"><i>향</i><div><b>향덕</b><small>구청 통합돌봄 관제</small></div></div>
+  <div class="brand"><img src="/img/shield.png" alt="" style="width:36px;height:36px;object-fit:contain"><div><b>함께이음</b><small>구청 통합돌봄 관제</small></div></div>
   <button class="ni on" data-v="incident">사고 대응<small>에이전트 5명이 움직이는 모습</small></button>
   <button class="ni" data-v="live">실시간 관제<small>지금 확인 중인 건과 가구</small></button>
   <button class="ni" data-v="house">가구별 기록<small>통화와 확인 기록</small></button>
@@ -181,7 +182,7 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
 </nav>
 <main>
   <section class="hd">
-    <div><h1>향덕 통합돌봄 관제</h1><div class="kpis" id="kpis"></div></div>
+    <div><h1>함께이음 통합돌봄 관제</h1><div class="kpis" id="kpis"></div></div>
     <div class="clock"><span id="date"></span><b id="clk">--:--:--</b></div>
   </section>
   <div id="mapview">
@@ -234,7 +235,7 @@ function stream() {
   es.onerror = () => ok(false);
 }
 
-// ---------- 사고 대응 (향덕 v2) ----------
+// ---------- 사고 대응 (함께이음 v2) ----------
 const A_LABEL = {DONE: '완료', RUNNING: '진행 중', WAITING: '대기', SKIPPED: '건너뜀', FAILED: '확인 못 함'};
 const STAGE = {FIRST: '첫 칸', PLANNING: '에이전트 실행 중', DECIDING: '가족 결정 대기', CARE: '입원 중', DISCHARGE: '퇴원 준비', CLOSED: '마침'};
 const ihm = t => String(t || '').slice(11, 16);
