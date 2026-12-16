@@ -57,6 +57,22 @@ public class CheckAgent {
     public record SavedCall(long seniorId, String callId, Instant startedAt, Script script, boolean retry,
                             CallResult result, CallSummarizer.CheckSummary mine, boolean summaryDone, boolean reported) {}
 
+    /** 부모님 등록 해제: 통화 기록(전사 포함)을 지운다 */
+    public void forget(long seniorId) {
+        records.removeIf(r -> r.seniorId == seniorId);
+        retries.remove(seniorId);
+        dailyCount.remove(seniorId);
+        changed();
+    }
+
+    /** 보관 기한: 오래된 통화 기록(전사 포함)을 지운다 */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "0 40 4 * * *")
+    public void retention() {
+        Instant cutoff = Instant.now().minus(Duration.ofDays(callDays));
+        if (records.removeIf(r -> r.startedAt.isBefore(cutoff))) changed();
+    }
+    @Value("${retention.call-days:30}") private int callDays = 30;
+
     private void changed() {
         if (store != null) store.mark("calls", () -> records.stream()
                 .map(r -> new SavedCall(r.seniorId, r.callId, r.startedAt, r.script, r.retry, r.result, r.mine, r.summaryDone, r.reported)).toList());

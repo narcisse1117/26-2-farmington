@@ -62,6 +62,14 @@ public class BuddyService {
     private final Map<Long, Deque<Relay>> relays = new ConcurrentHashMap<>();
     /** 부모님이 '응, 전해 줘'를 누르면 보낼 말 */
     private final Map<Long, String> pending = new ConcurrentHashMap<>();
+
+    /** 부모님 등록 해제: 말벗 대화·전달 기록을 지운다 */
+    public void forget(long seniorId) {
+        chats.remove(seniorId);
+        relays.remove(seniorId);
+        pending.remove(seniorId);
+        trendSent.keySet().removeIf(k -> k.startsWith(seniorId + ":"));
+    }
     /** 같은 추세 관찰을 일주일에 한 번만 보낸다: seniorId:kind → 보낸 시각 */
     private final Map<String, LocalDateTime> trendSent = new ConcurrentHashMap<>();
     private final AtomicLong ids = new AtomicLong();

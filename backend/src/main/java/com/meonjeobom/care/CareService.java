@@ -551,6 +551,22 @@ public class CareService {
         return done(h);
     }
 
+    /** 부모님 등록 해제: 관제에서 가구와 그 기록을 지운다 */
+    public synchronized void unregister(long householdId) {
+        households.remove(householdId);
+        cases.values().removeIf(c -> c.getHouseholdId() == householdId);
+        log.removeIf(e -> e.householdId() == householdId);
+        sse.broadcast("change", Map.of("householdId", householdId));
+    }
+
+    /** 형제 한 명이 탈퇴 */
+    public synchronized void removeGuardian(long householdId, long guardianId) {
+        Household h = households.get(householdId);
+        if (h == null) return;
+        h.removeGuardian(guardianId);
+        done(h);
+    }
+
     /** 형제가 초대 번호로 들어옴 */
     public synchronized void addGuardian(long householdId, Person guardian) {
         Household h = h(householdId);

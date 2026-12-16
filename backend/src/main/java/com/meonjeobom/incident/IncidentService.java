@@ -153,6 +153,38 @@ public class IncidentService {
     public Optional<SeniorIncidentView> seniorView(long seniorId) { return openOf(seniorId).map(IncidentViews::senior); }
     public IncidentView view(long incidentId) { return view(inc(incidentId)); }
 
+    /** 부모님 등록 해제: 그 부모님의 사고를 모두 지운다 (진행 중이면 멈춤) */
+    public synchronized int forgetSenior(long seniorId) {
+        List<Incident> gone = incidents.values().stream().filter(i -> i.senior.id() == seniorId).toList();
+        for (Incident i : gone) {
+            i.cancelled = true;
+            incidents.remove(i.id);
+            running.remove(i.id);
+        }
+        if (!gone.isEmpty() && store != null) store.mark("incidents", this::snapshot);
+        return gone.size();
+    }
+
+    /** 보관 기한: 마친 사고 가운데 마지막 기록이 cutoff 보다 오래된 것을 지운다 */
+    public synchronized int purgeClosedBefore(java.time.LocalDateTime cutoff) {
+        List<Incident> old = incidents.values().stream().filter(i -> i.stage() == Stage.CLOSED).filter(i -> {
+            List<TimelineItem> t = i.timeline();
+            java.time.LocalDateTime last = t.isEmpty() ? i.openedAt : t.get(t.size() - 1).at();
+            return last.isBefore(cutoff);
+        }).toList();
+        old.forEach(i -> { incidents.remove(i.id); running.remove(i.id); });
+        if (!old.isEmpty() && store != null) store.mark("incidents", this::snapshot);
+        return old.size();
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${retention.closed-incident-days:90}") private int closedDays = 90;
+
+    @org.springframework.scheduling.annotation.Scheduled(cron = "0 30 4 * * *")
+    public void retention() {
+        int n = purgeClosedBefore(java.time.LocalDateTime.now().minusDays(closedDays));
+        if (n > 0) org.slf4j.LoggerFactory.getLogger(IncidentService.class).info("보관 기한({}일)이 지난 마친 사고 {}건을 지웠어요", closedDays, n);
+    }
+
     /** 권한 검사용: 사고의 부모님. 없는 사고면 빈 값 */
     public Optional<Long> seniorOf(long incidentId) {
         Incident i = incidents.get(incidentId);

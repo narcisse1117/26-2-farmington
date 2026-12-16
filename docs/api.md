@@ -3,6 +3,13 @@
 앱·대시보드·서버가 이 문서를 기준으로 맞춘다. 가입 정보·사고·동의·보험·통화 기록은 DB에 남아 서버를 다시 켜도 그대로다.
 틀린 순서로 부르면 `400 {"error": "이유"}`.
 
+## 개인정보 보관
+
+- 어머님이 동의를 거두면(`PUT /api/senior/{id}/consent`에 `health:false`·`insurance:false`) 그 정보는 숨기는 게 아니라 **지운다**. 다시 동의하면 처음부터 다시 넣는다
+- 마친 사고는 마지막 기록부터 90일(`RETENTION_CLOSED_INCIDENT_DAYS`), AI 통화 기록(전사 포함)은 30일(`RETENTION_CALL_DAYS`)이 지나면 매일 새벽에 지운다
+- 오류 응답은 `{"error":"이유"}`만. 예상 못 한 오류는 `500 {"error":"잠시 문제가 생겼어요 (번호)"}`이고 자세한 내용은 서버 로그에만 남는다
+- `/api/**` 응답은 `Cache-Control: no-store`
+
 ## 로그인과 권한 (앱이 먼저 할 일)
 
 앱은 로그인해서 받은 `token`을 모든 요청에 `Authorization: Bearer <token>`으로 보낸다. 토큰은 기기에 안전하게(EncryptedSharedPreferences 등) 두고 180일 쓴다.
@@ -335,6 +342,8 @@ DB(H2 파일, `backend/data/`)에 저장돼서 서버를 다시 켜도 남는다
 | 형제 참여 | POST | /api/accounts/guardians/{guardianId}/join | `{"inviteCode":"LFP8N6","relation":"아들"}` → Parent |
 | 부모님 앱 번호 네 자리 | POST | /api/accounts/seniors/link | `{"code":"3165"}` → `{seniorId, name, token}`. 이미 쓴 번호면 400 |
 | 부모님 폰 바꿈 | POST | /api/accounts/guardians/{guardianId}/parents/{seniorId}/link-code | → Parent (새 `linkCode`, `linked:false`) |
+| 부모님 등록 해제 | DELETE | /api/accounts/guardians/{guardianId}/parents/{seniorId} | → `{deleted}`. 그 부모님의 사고·동의·건강·보험·통화·말벗 기록과 부모님 폰 로그인을 모두 지움 |
+| 탈퇴 | DELETE | /api/accounts/guardians/{guardianId} | → `{deleted}`. 계정·토큰·기기를 지움. 혼자 돌보던 부모님은 위처럼 모두 지우고, 형제가 있으면 연결만 끊음 |
 | 당번 가입 | POST | /api/accounts/helpers | `{"name","phone","dong":"필동","role":"통장"}` → `{helperId, name, role, dong, households}` |
 
 Parent: `{seniorId, name, dong, address, relation, linked, linkCode, inviteCode, careService, callTimes, status}`

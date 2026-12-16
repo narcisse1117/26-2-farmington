@@ -36,6 +36,12 @@ public class ParentMemory {
     private final Map<Long, Deque<Note>> notes = new ConcurrentHashMap<>();
     private final Map<Long, Deque<Signal>> signals = new ConcurrentHashMap<>();
 
+    /** 부모님 등록 해제 */
+    public void forget(long seniorId) {
+        notes.remove(seniorId);
+        signals.remove(seniorId);
+    }
+
     public void add(long seniorId, Source source, String text, List<String> concerns) {
         if ((text == null || text.isBlank()) && (concerns == null || concerns.isEmpty())) return;
         Deque<Note> d = notes.computeIfAbsent(seniorId, k -> new ConcurrentLinkedDeque<>());

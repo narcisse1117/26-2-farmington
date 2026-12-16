@@ -98,6 +98,8 @@ public class Household {
         return this;
     }
 
+    void removeGuardian(long id) { guardians.removeIf(g -> g.id() == id); }
+
     void addGuardian(Person p) {
         if (guardians.stream().noneMatch(g -> g.id() == p.id())) guardians.add(p);
     }

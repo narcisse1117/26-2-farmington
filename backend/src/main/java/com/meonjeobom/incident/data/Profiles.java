@@ -127,9 +127,25 @@ public class Profiles {
         Consent c = new Consent(true, health == null ? old.health() : health, insurance == null ? old.insurance() : insurance,
                 callSummary == null ? old.callSummary() : callSummary, Consent.NOTICE, LocalDateTime.now());
         consents.put(seniorId, c);
+        // 동의를 거두면 그 정보는 지운다 (숨기기만 하지 않음)
+        if (!c.health()) healths.remove(seniorId);
+        if (!c.insurance()) policies.remove(seniorId);
         changed();
         return c;
     }
+
+    /** 부모님 등록 해제: 동의·건강·보험을 모두 지운다 */
+    public void forget(long seniorId) {
+        consents.remove(seniorId);
+        healths.remove(seniorId);
+        policies.remove(seniorId);
+        changed();
+    }
+
+    /** 테스트·점검용: 동의와 상관없이 저장된 값 */
+    public Health healthRaw(long seniorId) { return healths.get(seniorId); }
+
+    public List<Policy> policiesRaw(long seniorId) { return policies.getOrDefault(seniorId, List.of()); }
 
     // ---------- 건강 (health 동의 필요) ----------
     public Health health(long seniorId) {
