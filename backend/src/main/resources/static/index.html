@@ -44,6 +44,8 @@ main{padding:20px 24px 48px;display:grid;gap:16px;align-content:start}
 .orch{border:1.5px solid var(--pri);border-radius:14px;padding:12px 14px;margin:12px 0 0;background:#f3faf8}
 .orch .oh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.orch .oh b{font-size:15px}.orch .oh .tag{background:var(--pri);color:#fff;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700}
 .orch .trig{font-size:13px;color:var(--dim);margin:4px 0 8px}
+.orch .warn{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1.5px solid var(--dan);background:#fff3f3;border-radius:10px;padding:8px 12px;margin:8px 0;font-size:13.5px}.orch .warn b{color:var(--dan)}.orch .warn small{color:var(--dim)}
+.node.call{border-color:var(--dan);background:#fff3f3}
 .dag{display:flex;align-items:stretch;gap:6px;overflow-x:auto;padding-bottom:4px}
 .dag .col{display:grid;gap:6px;align-content:center;min-width:92px}
 .dag .arrow{display:flex;align-items:center;color:var(--dim);font-size:18px}
@@ -290,7 +292,8 @@ function orchView(i) {
   }).join('');
   return `<div class="orch"><div class="oh"><span class="tag">종합 에이전트</span><b>${esc(o.headline)}</b></div>
     <div class="trig">시작 · ${esc(o.trigger)}</div>
-    <div class="dag">${cols}</div>
+    ${i.warning ? `<div class="warn"><b>⚠ ${esc(i.warning.title)}</b><span>${esc(i.warning.action)}</span><small>${esc(i.warning.via)} · 안부전화 에이전트 · ${esc(i.warning.note)}</small></div>` : ''}
+    <div class="dag">${i.warning ? `<div class="when">통화가 끝나면</div><div class="col"><div class="node DONE call">안부전화<small>위험 신호 판단</small></div></div><div class="arrow">→</div>` : ''}${cols}</div>
     <div class="hand">${o.handoffs.map(h => `<span>${esc(h.fromLabel)} → ${esc(h.toLabel)} · ${esc(h.what)}</span>`).join('')}</div>
     ${o.events.length ? `<div class="oev">${o.events.slice(-3).map(esc).join(' &nbsp;·&nbsp; ')}</div>` : ''}</div>`;
 }

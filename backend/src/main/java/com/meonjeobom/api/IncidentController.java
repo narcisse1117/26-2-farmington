@@ -23,6 +23,7 @@ public class IncidentController {
     private final Profiles profiles;
     private final SseHub sse;
     private final com.meonjeobom.incident.DemoReplay replay;
+    private final com.meonjeobom.incident.CallWatchAgent watch;
 
     // ---------- 1. 동의 ----------
     public record ConsentBody(Boolean health, Boolean insurance, Boolean callSummary) {}
@@ -222,6 +223,14 @@ public class IncidentController {
                                                 @RequestParam(required = false) Integer until) {
         replay.start(scenario, speed, until);
         return java.util.Map.of("started", scenario);
+    }
+
+    /** 시연: 실제 전화 없이 안부전화가 끝난 것처럼 부모님 말을 넣는다. 안부전화 에이전트가 실제와 똑같이 판단한다 */
+    public record DemoCallBody(String text) {}
+
+    @PostMapping("/ops/demo/call")
+    public com.meonjeobom.incident.CallWatchAgent.Heard demoCall(@RequestBody DemoCallBody b) {
+        return watch.hear(profiles.demoSeniorId(), b.text());
     }
 
     /** 사고 건을 모두 지우고 시연 가구를 처음 값으로 */

@@ -216,12 +216,16 @@
 - 이미 열린 사고가 있으면 409 `{"error":"진행 중인 사고가 있습니다","incidentId":7}`.
 - 심리고립의 첫 칸은 연락 사다리: `first.items[].state` = `DONE` 완료 · `NOW` 지금 · `NEXT` 대기 · `SKIPPED` 필요 없음. 2단계는 어머님 집에서 가장 가까운 주민센터(한파쉼터 목록에서 찾음).
 - 심리고립은 사람이 열지 않는다: AI 안부전화를 받지 않으면 서버가 `ISOLATION`으로 연다 (`openedBy: "AI 안부전화"`). 이미 열린 사고가 있으면 그대로 둔다.
+- **안부전화 에이전트**: 안부전화를 받으시면 부모님이 하신 말만 읽어 위험 신호를 본다. 응급이면 사람이 누르기 전에 `ACUTE`로 연다 (`openedBy: "안부전화 에이전트"`, 가족이 종류를 바꿀 수 있음). 이미 열린 사고가 있으면 새로 열지 않고 `warning`만 붙인다.
+  - 판정은 코드 규칙(`RedFlagRules`)만 한다. 뇌출혈 전조(두통·어지럼 / 구토·메스꺼움 / 뒷목 세 묶음이 다 있으면 응급, 둘이면 진료 권함) · 뇌졸중(말 어눌·한쪽 힘 빠짐·얼굴 처짐 중 하나면 응급) · 심장(가슴 통증 + 식은땀이나 숨참이면 응급, 가슴 통증만이면 진료 권함). 아니라고 한 말("어지럽진 않아", "안 토했어")은 세지 않는다.
+  - Gemini는 사투리·돌려 말한 증상을 **근거 구절과 함께** 보탤 수만 있다 (`callSummary` 동의 시, 숫자는 가려서 보냄). 근거가 실제 말에 없거나 목록에 없는 증상이면 버린다. 키가 없으면 낱말 규칙만으로 같은 판정.
+  - 진료 권함·살펴봄은 사고를 열지 않고 가족 기록(확인 건 타임라인)에 '살펴볼 점'으로 남긴다. 119 신고는 사람이 한다.
 
 ### 5. 사고 화면 (자녀 앱)
 
 | 화면 | 메서드 | 경로 | 설명 |
 | --- | --- | --- | --- |
-| 사고 화면 | GET | /api/guardian/incidents/{incidentId} | → Incident (자녀용, 돈 포함) |
+| 사고 화면 | GET | /api/guardian/incidents/{incidentId} | → Incident (자녀용, 돈 포함). 안부전화 에이전트가 경고를 달았으면 `warning` (아래) |
 | 실시간 갱신 | GET | /api/incidents/{incidentId}/stream | SSE. `change` (`{"incidentId":7,"seniorId":1}`) 오면 다시 읽기. 앱은 2초 폴링으로 대신해도 됨 |
 | 첫 칸에서 고르기 | POST | /api/guardian/incidents/{incidentId}/first/choose | `{"guardianId":101,"name":"국립중앙의료원"}` (입원형이면 `hospital`이 됨) |
 | 찾았어요 (실종만) | POST | /api/guardian/incidents/{incidentId}/found | `{"guardianId":101,"hurt":false}` → 예방 에이전트가 돈다 |
@@ -302,11 +306,21 @@
 | --- | --- | --- | --- |
 | 퇴원 통보 받았어요 | POST | /api/guardian/incidents/{incidentId}/discharge | `{"guardianId":101,"date":"2026-12-22"}` |
 
+`warning` (안부전화 에이전트, 없으면 null):
+
+```json
+{"level": "EMERGENCY", "title": "뇌출혈 전조일 수 있는 신호",
+ "signs": ["어지러움", "구토", "뒷목 뻐근함"], "quotes": ["어지럽", "토했", "뒷목이 너무 뻐근"],
+ "action": "지금 응급실 확인 · 의식이 흐리거나 심해지면 바로 119", "note": "진단이 아니라 경고예요",
+ "source": "위험 신호 규칙 · 지주막하 출혈 증상 (서울대학교병원 의학정보·MSD 매뉴얼)", "via": "AI 안부전화",
+ "at": "2026-12-17T09:02:10", "aiSigns": []}   // aiSigns: Gemini가 근거와 함께 보탠 증상 코드
+```
+
 ### 5-0. 종합 에이전트 (`orchestrator`, 사고 화면·관제에 같이 옴)
 
 `{label:"종합", headline, trigger, playbook, steps:[{id, agent, agentLabel, when, whenLabel, needs:[stepId], state}], handoffs:[{from, fromLabel, to, toLabel, what}], events:["20:57 퇴원 통보가 오면 → 급성통증 4단계 계획 · …"]}`
 
-- `trigger`: 사고 종류를 무엇으로 정했는지 (부모님 '도와주세요' · 안부전화 무응답 · 자녀가 고른 입구 · 메모를 낱말 규칙/AI로 분류)
+- `trigger`: 사고 종류를 무엇으로 정했는지 (부모님 '도와주세요' · 안부전화 무응답 · 안부전화 에이전트의 응급 위험 신호 · 자녀가 고른 입구 · 메모를 낱말 규칙/AI로 분류)
 - `steps`: 플레이북의 단계와 지금 상태 (`WAITING`·`RUNNING`·`DONE`·`SKIPPED`·`FAILED`). `needs`가 있는 단계는 그 단계 결과를 받아 움직인다
 - `handoffs`: 누구 결과가 누구 입력이 되는지 (예: 행정 → 비용 · 지원 제도·산정특례)
 - `events`: 다시 짠 기록 (퇴원 통보, 찾았어요, 종류 바꿈, 역할 거절 → 중재 다시)
@@ -360,7 +374,8 @@
  "who": [{"name": "김민지", "doing": "병원 수속"}, {"name": "김민수", "doing": "보험 청구"}],
  "insurance": [{"text": "보험에서 약 210만원이 나와요", "docs": ["진료비 영수증", "진료비 세부내역서"]}],
  "moneyLine": "병원비는 자녀들이 정리했어요",
- "recovering": false}      // 퇴원 통보 뒤면 true → 부모님 앱이 '오늘 할 일' 화면을 보여 준다
+ "recovering": false,      // 퇴원 통보 뒤면 true → 부모님 앱이 '오늘 할 일' 화면을 보여 준다
+ "alert": null}            // 안부전화 에이전트가 경고를 달았으면 "AI 안부전화에서 걱정되는 말씀을 듣고 자녀들에게 알렸어요. … 바로 119에 전화하세요"
 ```
 
 - 보험금은 어머님 돈이라 어머님도 본다. 자녀끼리 나누는 금액·투표는 보내지 않는다.
@@ -394,9 +409,10 @@ Gemini: `GEMINI_BUDDY_MODEL`(기본 gemini-3.5-flash-lite, REST). 키가 없거�
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | /api/ops/incidents | 사고 목록 (Incident 모양에서 `money`·`decisions`·`medCard`·`note`를 빼고, 비용 레인 내용과 금액·보험·약·알레르기가 든 문장은 "내용은 가족에게만 보여요"로 바꾼 것). 대시보드 '사고 대응' 화면이 쓴다 |
+| GET | /api/ops/incidents | 사고 목록 (Incident 모양에서 `money`·`decisions`·`medCard`·`note`를 빼고, 비용 레인 내용과 금액·보험·약·알레르기가 든 문장은 "내용은 가족에게만 보여요"로 바꾼 것). `warning`은 `title: "AI 안부전화 응급 신호"`로 바꾸고 `signs`·`quotes`·`source`를 비움, 안부전화 에이전트 기록 줄도 증상 없이. 대시보드 '사고 대응' 화면이 쓴다 |
 | GET | /api/ops/incidents/{incidentId}/agents | 에이전트 레인 + 단계별 기록 `steps: [{stepId, agent, result, start, end}]` (시연 화면용) |
-| POST | /api/ops/demo/replay?scenario=fracture&speed=5&until=40 | 시연 재생: 사고 건을 지우고 `demo/{scenario}.json` 대본을 실제 API와 같은 호출로 차례대로 실행. `scenario` acute(발표 시연: 혈압약 어머니 '도와주세요') · fracture · missing, `speed` 대본 1초를 몇 배 빠르게(기본 5), `until` 그 초까지만(없으면 끝까지) |
+| POST | /api/ops/demo/replay?scenario=fracture&speed=5&until=40 | 시연 재생: 사고 건을 지우고 `demo/{scenario}.json` 대본을 실제 API와 같은 호출로 차례대로 실행. `scenario` acute(발표 시연: AI 안부전화에서 '어지럽고 토했고 뒷목이 뻐근' → 안부전화 에이전트가 급성통증으로 엶) · fracture · missing, `speed` 대본 1초를 몇 배 빠르게(기본 5), `until` 그 초까지만(없으면 끝까지) |
+| POST | /api/ops/demo/call | 시연: 실제 전화 없이 통화가 끝난 것처럼 부모님 말을 넣는다 `{"text":"머리가 어지럽고, 아침엔 토했어. 뒷목이 너무 뻐근하네."}` → `{seniorId, level, title, signs:[{code,label,quote}], aiHelped, incidentId}` (시연 가구) |
 | GET | /api/ops/status | 개발자용: `{"gemini":true,"demoMode":false,"call":true,"demoPhoneSet":true}` 키가 채워졌는지만 (값은 내보내지 않음) |
 | POST | /api/ops/incidents/{incidentId}/ladder/next | 시연: 심리고립 연락 사다리를 다음 단계로 (원래는 `INCIDENT_LADDER_MINUTES`(기본 10분)마다 저절로) |
 | POST | /api/ops/incidents/reset | 사고 건을 모두 지우고 시연 가구 동의·보험을 처음 값으로 |

@@ -25,6 +25,7 @@ public class DemoReplay {
     private final IncidentService incidents;
     private final Profiles profiles;
     private final ObjectMapper json;
+    private CallWatchAgent watch;
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
 
     public DemoReplay(IncidentService incidents, Profiles profiles, ObjectMapper json) {
@@ -32,6 +33,9 @@ public class DemoReplay {
         this.profiles = profiles;
         this.json = json;
     }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setWatch(CallWatchAgent watch) { this.watch = watch; }
 
     /** speed: 대본의 1초를 몇 배 빠르게 (0 이면 기다리지 않고 끝까지). until: 이 초까지만 재생 (null 이면 끝까지) */
     public void start(String scenario, double speed, Integer until) {
@@ -70,6 +74,7 @@ public class DemoReplay {
             if (id != null) incidents.await(id);
             switch (s.path("do").asText()) {
                 case "SOS" -> incidents.openFromSos(sid);
+                case "CALL" -> { if (watch != null) watch.hear(sid, s.path("text").asText()); }
                 case "OPEN_INCIDENT" -> {
                     IncidentType type = IncidentType.valueOf(s.path("type").asText());
                     if (id == null) incidents.open(sid, by, type, s.path("note").asText(""), null);

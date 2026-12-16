@@ -258,7 +258,7 @@ public class IncidentService {
     private static boolean privateText(String text, Source source) {
         String label = source == null ? "" : source.label();
         return label.contains("보험") || label.contains("약관") || label.contains("건강 정보") || label.contains("DUR")
-                || text.contains("만원") || text.contains("담보") || text.contains("복용") || text.contains("알레르기") || text.contains("실손");
+                || text.contains("만원") || text.contains("담보") || text.contains("혈압약") || text.contains("복용") || text.contains("알레르기") || text.contains("실손");
     }
 
     private static List<AgentLane> opsLanes(List<AgentLane> lanes) {
