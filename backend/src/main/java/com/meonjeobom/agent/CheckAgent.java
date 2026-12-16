@@ -1,5 +1,6 @@
 package com.meonjeobom.agent;
 
+import com.meonjeobom.buddy.ParentMemory;
 import com.meonjeobom.care.AccidentRule;
 import com.meonjeobom.care.CareService;
 import com.meonjeobom.care.Weather;
@@ -66,6 +67,12 @@ public class CheckAgent {
         this.retryMinutes = retryMinutes;
     }
 
+    /** 말벗 봄이와 같이 쓰는 '최근 이야기'. 테스트처럼 없으면 이어 묻기 없이 건다 */
+    private volatile ParentMemory memory;
+
+    @Autowired(required = false)
+    public void setMemory(ParentMemory memory) { this.memory = memory; }
+
     /** 부모님께 지금 안부전화를 건다 */
     public synchronized CallView call(long seniorId) {
         retries.remove(seniorId); // 직접 걸면 예약된 다시 걸기는 취소
@@ -84,7 +91,10 @@ public class CheckAgent {
             throw new TooSoon("방금 전화를 걸었어요. 1분 뒤에 다시 걸 수 있어요.");
         }
         Script script = script(seniorId);
-        String callId = voice.startCall(to, script);
+        // 봄이 대화·지난 통화에서 이어 물어볼 것이 있으면 이 통화에만 안내로 붙인다
+        ParentMemory m = memory;
+        String brief = m == null ? null : m.callBrief(seniorId);
+        String callId = brief == null ? voice.startCall(to, script) : voice.startCall(to, script, brief);
         Record r = new Record(seniorId, callId, Instant.now(), script, retry);
         records.addFirst(r);
         while (records.size() > KEEP) records.pollLast();
@@ -140,6 +150,9 @@ public class CheckAgent {
             r.reported = false; // 다음 확인 때 다시
             return;
         }
+        // 봄이가 이어서 말할 수 있게 통화 요약을 '최근 이야기'에 적는다
+        ParentMemory m = memory;
+        if (answered && m != null) m.add(r.seniorId, ParentMemory.Source.CALL, summary, v.followUps());
         // 대응 규칙: 특보 날 집중 확인 가구가 안 받으면 한 번 더 건다 (다시 건 전화는 또 걸지 않음)
         if (!answered && !r.retry && retryMinutes > 0 && care.focus(r.seniorId)) {
             retries.put(r.seniorId, Instant.now().plus(Duration.ofMinutes(retryMinutes)));

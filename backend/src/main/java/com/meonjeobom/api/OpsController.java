@@ -21,6 +21,8 @@ public class OpsController {
     private final SseHub sse;
     private final CareService care;
     private final WeatherWatch weather;
+    private final com.meonjeobom.buddy.BuddyService buddy;
+    private final com.meonjeobom.buddy.ParentMemory memory;
 
     /** 화면 전체를 한 번에: 요약, 가구, 진행 중·끝난 확인 건, 최근 기록 */
     @GetMapping("/snapshot")
@@ -63,6 +65,8 @@ public class OpsController {
     @PostMapping("/reset")
     public Map<String, Object> reset() {
         care.reset();
+        buddy.reset();
+        memory.reset();
         return Map.of("reset", true);
     }
 

@@ -156,6 +156,7 @@ private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit
             }
             P("걸음 수가 평소보다 3일째 20% 적어요. 수면과 식사는 평소와 같아요. (예시 값)")
         }
+        BuddyNotesCard()
         Card {
             H("어머니께 일이 생겼나요?")
             P("연락을 받았다면 알려 주세요. 다음 일을 함께 정해 드려요.")
@@ -292,6 +293,36 @@ private fun Checklist(title: String, items: List<String>) {
                 Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(C.Bg))
                 Gap(12.dp)
                 Text(item, fontSize = 15.sp, color = C.Sub, lineHeight = 22.sp)
+            }
+        }
+    }
+}
+
+/** 말벗 봄이가 전한 말: 어머님이 '전해 줘'라고 하신 말 · 긴급 · 7일 추세 관찰 (최근 3개) */
+@Composable
+private fun BuddyNotesCard() {
+    var notes by remember { mutableStateOf<List<com.meonjeobom.app.data.BuddyRelay>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            runCatching { IncidentStore.api.buddyNotes(com.meonjeobom.app.data.Session.seniorId) }.onSuccess { notes = it }
+            kotlinx.coroutines.delay(5000)
+        }
+    }
+    if (notes.isEmpty()) return
+    Card(color = C.BlueBg) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("말벗 봄이가 전해요", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
+            Text("어머님이 전해 달라고 하신 말", fontSize = 12.sp, color = C.Gray)
+        }
+        notes.take(3).forEach { n ->
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.Top) {
+                Chip(n.kind, when (n.kind) { "긴급" -> Tone.RED; "관찰" -> Tone.ORANGE; else -> Tone.BLUE })
+                Spacer(Modifier.size(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(n.text, fontSize = 15.sp, color = C.Ink, lineHeight = 22.sp)
+                    Text(hhmm(n.at), fontSize = 12.sp, color = C.Gray)
+                }
             }
         }
     }

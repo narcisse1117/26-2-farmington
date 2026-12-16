@@ -22,6 +22,11 @@ public class GuardianController {
     private final CareService care;
     private final CheckAgent checkAgent;
     private final com.meonjeobom.incident.data.Profiles profiles;
+    private final com.meonjeobom.buddy.BuddyService buddy;
+
+    /** 말벗 봄이가 전한 말 (최신순). 부모님이 '전해 줘'라고 하신 말, 긴급, 동의가 있을 때의 관찰 */
+    @GetMapping("/parents/{seniorId}/buddy-notes")
+    public List<com.meonjeobom.buddy.BuddyService.Relay> buddyNotes(@PathVariable long seniorId) { return buddy.relays(seniorId); }
 
     /** 홈 '오늘 상태 카드'. 앱 ParentStatus(seniorId, name, status, updatedAt) 모양 유지 */
     @GetMapping("/parents/{seniorId}/status")

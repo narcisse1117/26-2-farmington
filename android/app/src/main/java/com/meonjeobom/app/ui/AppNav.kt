@@ -12,6 +12,7 @@ import com.meonjeobom.app.ui.v2.AlarmScreen
 import com.meonjeobom.app.ui.v2.DeadlinesScreen
 import com.meonjeobom.app.ui.v2.DecisionScreen
 import com.meonjeobom.app.ui.v2.GuardianShell
+import com.meonjeobom.app.ui.v2.ParentBuddyScreen
 import com.meonjeobom.app.ui.v2.IncidentNav
 import com.meonjeobom.app.ui.v2.MoneyScreen
 import com.meonjeobom.app.ui.v2.ParentConsentScreen
@@ -76,7 +77,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         composable(Routes.PARENT_SOS) { ParentSosScreen(sent = true, onBack = back, onStatus = { go(Routes.PARENT_STATUS) }) }
         composable(Routes.PARENT_MEDICAL) { ParentSosScreen(sent = false, onBack = back, onStatus = {}, onLockCard = { go(Routes.PARENT_LOCK) }) }
         composable(Routes.PARENT_STATUS) { ParentStatusScreen(onBack = back) }
-        composable(Routes.PARENT_BUDDY) { BuddyScreen(onBack = back) }
+        composable(Routes.PARENT_BUDDY) { ParentBuddyScreen(onBack = back) }
         composable(Routes.PARENT_LOCK) { LockCardScreen(onBack = back) }
         composable(Routes.PARENT_RECOVERY) { ParentRecoveryScreen(onBack = back, onSos = { go(Routes.PARENT_SOS) }, onStatus = { go(Routes.PARENT_STATUS) }) }
 

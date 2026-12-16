@@ -72,6 +72,44 @@ public class CallSummarizer {
         return !apiKey.isBlank();
     }
 
+    /**
+     * 범용: 시스템 안내 + 입력 → JSON 응답 글자 그대로. 실패하면 null. (말벗 봄이가 쓴다)
+     * Spring AI 클라이언트가 새 형식 키(AQ.)를 거절해서, 같은 REST 호출을 쓴다.
+     */
+    public String generateJson(String system, String user, Duration timeout) { return generateJson(model, system, user, timeout); }
+
+    /** 모델을 골라 부른다 (대화는 빠른 flash-lite) */
+    public String generateJson(String model, String system, String user, Duration timeout) {
+        if (!ready()) return null;
+        try {
+            Map<String, Object> body = Map.of(
+                    "systemInstruction", Map.of("parts", List.of(Map.of("text", system))),
+                    "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", user)))),
+                    // 대화는 빨리 답해야 해서 생각을 줄인다 (기본은 30초 가까이 걸릴 때가 있음). 3.x 모델만 이 칸을 받는다
+                    "generationConfig", model.startsWith("gemini-3")
+                            ? Map.of("responseMimeType", "application/json", "thinkingConfig", Map.of("thinkingLevel", "low"))
+                            : Map.of("responseMimeType", "application/json"));
+            HttpRequest req = HttpRequest.newBuilder(URI.create(API + model + ":generateContent"))
+                    .timeout(timeout)
+                    .header("x-goog-api-key", apiKey)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() / 100 != 2) {
+                log.warn("Gemini 실패({}): {}", res.statusCode(), res.body().length() > 300 ? res.body().substring(0, 300) : res.body());
+                return null;
+            }
+            return json.readTree(res.body()).at("/candidates/0/content/parts/0/text").asText(null);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (Exception e) {
+            log.warn("Gemini 실패: {}", e.getMessage());
+            return null;
+        }
+    }
+
     /** lines: AI / 부모님 대화 기록 */
     public CheckSummary summarize(List<CheckAgent.CallView.Line> lines) {
         return summarize(lines, VoiceCallPort.Script.NORMAL);

@@ -17,6 +17,9 @@ public interface VoiceCallPort {
     /** 대본을 골라 건다. 특보 날 집중 확인 가구는 한파·폭염 대본을 쓴다 */
     default String startCall(String to, Script script) { return startCall(to); }
 
+    /** 이 통화에만 붙일 안내(말벗 대화·지난 통화에서 이어 물어볼 것)와 함께 건다. 지원하지 않는 구현은 안내 없이 건다 */
+    default String startCall(String to, Script script, String instruction) { return startCall(to, script); }
+
     /** AI 대본. 통화사 에이전트 하나가 대본 하나다 */
     enum Script {
         NORMAL(null), COLD("한파 대본"), HEAT("폭염 대본");

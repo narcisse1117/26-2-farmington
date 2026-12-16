@@ -63,18 +63,39 @@ public class KatVoiceCall implements VoiceCallPort {
 
     /** 한파·폭염 에이전트가 설정에 없으면 평소 에이전트로 건다 */
     @Override
-    public String startCall(String to, Script script) {
+    public String startCall(String to, Script script) { return startCall(to, script, null); }
+
+    /**
+     * instruction: 이 통화에만 붙는 안내 (말벗 대화·지난 통화에서 이어 물어볼 것). 저장된 에이전트 프롬프트 뒤에 붙는다.
+     * 통화사가 CallContext 를 거절(400)하면 안내 없이 다시 건다 (400이면 전화는 걸리지 않은 상태).
+     */
+    @Override
+    public String startCall(String to, Script script, String instruction) {
         String agent = switch (script) {
             case COLD -> coldAgentId.isBlank() ? agentId : coldAgentId;
             case HEAT -> heatAgentId.isBlank() ? agentId : heatAgentId;
             case NORMAL -> agentId;
         };
-        Map<String, Object> body = Map.of(
+        Map<String, Object> body = new java.util.LinkedHashMap<>(Map.of(
                 "To", to,
                 "From", fromNumber,
                 "AgentId", agent,
-                "Timeout", 30,   // 벨 30초 뒤 안 받으면 no-answer
-                "Record", true); // 녹음이 있어야 받아쓰기·요약이 생긴다
+                "Timeout", 30,    // 벨 30초 뒤 안 받으면 no-answer
+                "Record", true)); // 녹음이 있어야 받아쓰기·요약이 생긴다
+        if (instruction != null && !instruction.isBlank()) {
+            String text = instruction.length() > 3900 ? instruction.substring(0, 3900) : instruction; // 통화사 한도 4,000자
+            body.put("CallContext", Map.of("Instruction", text));
+            try {
+                return post(body);
+            } catch (IllegalStateException e) {
+                if (!String.valueOf(e.getMessage()).contains("응답 400")) throw e;
+                body.remove("CallContext");
+            }
+        }
+        return post(body);
+    }
+
+    private String post(Map<String, Object> body) {
         HttpRequest req = request("/calls")
                 .header("Content-Type", "application/json")
                 .header("Idempotency-Key", UUID.randomUUID().toString())

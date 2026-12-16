@@ -231,6 +231,25 @@
 
 - 보험금은 어머님 돈이라 어머님도 본다. 자녀끼리 나누는 금액·투표는 보내지 않는다.
 
+### 7-1. 말벗 봄이 (부모님 앱 P07)
+
+부모님이 먼저 말을 건다. 봄이는 AI 안부전화와 같은 '최근 이야기'(`buddy/ParentMemory`)를 보고 이어서 말한다.
+자녀에게는 부모님이 '응, 전해 줘'를 누른 말만 간다. 넘어졌어·숨이 차 같은 말은 규칙(`AccidentRule`)으로 바로 '도와주세요'와 같은 흐름(사고 `ACUTE`)을 연다.
+초조·혼란·고립 신호는 7일에 3번 이상이고 `callSummary` 동의가 있을 때만 '관찰'로 자녀에게 간다 (하신 말과 횟수만, 진단하지 않음).
+
+| 화면 | 메서드 | 경로 | 바디 → 응답 |
+|---|---|---|---|
+| 대화창 열기 | GET | /api/senior/{seniorId}/buddy | → BuddyView (처음이면 봄이가 최근 통화로 먼저 말을 건다) |
+| 말하기 | POST | /api/senior/{seniorId}/buddy | `{"text":"무릎이 쑤셔"}` → BuddyView |
+| 응, 전해 줘 / 자녀에게 전할 말 | POST | /api/senior/{seniorId}/buddy/relay | 없음(봄이가 제안한 말) 또는 `{"text":"..."}` → BuddyView |
+| 괜찮아 | POST | /api/senior/{seniorId}/buddy/decline | → BuddyView |
+| 자녀 앱: 봄이가 전한 말 | GET | /api/guardian/parents/{seniorId}/buddy-notes | → `[{id, at, kind: 전할 말·관찰·긴급, text}]` 최신순 |
+
+`BuddyView = {messages:[{who: BUDDY·PARENT, text, at}], quick:["응, 전해 줘","괜찮아"], pendingRelay, emergency}`
+
+안부전화와 잇기: 봄이 대화에서 이어 물을 것(`followUp`)이 생기면, 다음 안부전화를 걸 때 한국AI통신 `CallContext.Instruction`으로 이 통화에만 붙인다 ("지난번에 무릎 쑤신다고 하셨는데 지금은 어떠세요?"). 통화사가 400을 주면 안내 없이 다시 건다.
+Gemini: `GEMINI_BUDDY_MODEL`(기본 gemini-3.5-flash-lite, REST). 키가 없거나 `DEMO_MODE`·실패면 키워드 규칙과 정해진 문장으로 답한다. 대화·기록은 메모리에만 (서버를 끄면 사라짐).
+
 ### 8. 관제 대시보드 (구청 통합돌봄 담당자)
 
 | 메서드 | 경로 | 설명 |

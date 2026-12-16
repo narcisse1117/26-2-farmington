@@ -72,6 +72,12 @@ data class SeniorIncident(
 )
 data class Policy(val insurer: String?, val product: String, val version: String?, val kind: String?, val silsonGeneration: Int?, val coverageCount: Int)
 
+/** who: BUDDY(봄이) · PARENT(부모님) */
+data class BuddyMsg(val who: String, val text: String, val at: String)
+data class BuddyView(val messages: List<BuddyMsg>, val quick: List<String>?, val pendingRelay: String?, val emergency: Boolean)
+/** kind: 전할 말 · 관찰 · 긴급 */
+data class BuddyRelay(val id: Long, val at: String, val kind: String, val text: String)
+
 private typealias Json = Map<String, @JvmSuppressWildcards Any>
 
 interface IncidentService {
@@ -132,6 +138,23 @@ interface IncidentService {
 
     @POST("api/guardian/incidents/{id}/messages")
     suspend fun message(@Path("id") id: Long, @Body body: Json): Incident
+
+    // 말벗 봄이 (P07)
+    @GET("api/senior/{seniorId}/buddy")
+    suspend fun buddy(@Path("seniorId") seniorId: Long): BuddyView
+
+    @POST("api/senior/{seniorId}/buddy")
+    suspend fun buddySay(@Path("seniorId") seniorId: Long, @Body body: Json): BuddyView
+
+    @POST("api/senior/{seniorId}/buddy/relay")
+    suspend fun buddyRelay(@Path("seniorId") seniorId: Long, @Body body: Json): BuddyView
+
+    @POST("api/senior/{seniorId}/buddy/decline")
+    suspend fun buddyDecline(@Path("seniorId") seniorId: Long): BuddyView
+
+    /** 자녀 앱: 봄이가 전한 말 */
+    @GET("api/guardian/parents/{seniorId}/buddy-notes")
+    suspend fun buddyNotes(@Path("seniorId") seniorId: Long): List<BuddyRelay>
 }
 
 /** 이 폰이 누구인지. 시연 가구: 어머니 1, 자녀 101 민지 · 102 민수 · 103 민서 (설정 탭에서 바꾼다) */

@@ -41,6 +41,8 @@ safe182:
 gemini:
   api-key: ${GEMINI_API_KEY:}
   model: ${GEMINI_MODEL:gemini-3.5-flash}
+  # 말벗 봄이 대화용 (빨리 답해야 해서 flash-lite)
+  buddy-model: ${GEMINI_BUDDY_MODEL:gemini-3.5-flash-lite}
 
 # 에이전트용 Spring AI (같은 GEMINI_API_KEY·GEMINI_MODEL 사용). 1.1.x는 설정 키에 .options 가 들어간다
 # 키가 비어도 서버는 뜨게 Gemini 클라이언트는 agent/AiConfig 에서 직접 만든다 (호출만 실패)
