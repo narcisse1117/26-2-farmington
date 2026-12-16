@@ -181,12 +181,13 @@ public class IncidentController {
     @org.springframework.beans.factory.annotation.Value("${demo.parent-phone:}") private String demoPhone = "";
     @org.springframework.beans.factory.annotation.Value("${demo.mode:false}") private boolean demoMode;
     private final com.meonjeobom.incident.llm.Explainer explainer;
+    private final com.meonjeobom.security.OpsLock opsLock;
 
     /** 개발자용: 키가 채워졌는지만 알려 준다 (값은 절대 내보내지 않는다) */
     @GetMapping("/ops/status")
     public java.util.Map<String, Object> status() {
         boolean kat = !katKey.isBlank() && !katAccount.isBlank() && !katAgent.isBlank() && !katFrom.isBlank();
-        return java.util.Map.of("gemini", explainer.enabled(), "demoMode", demoMode, "call", kat && !demoPhone.isBlank(), "demoPhoneSet", !demoPhone.isBlank());
+        return java.util.Map.of("gemini", explainer.enabled(), "demoMode", demoMode, "call", kat && !demoPhone.isBlank(), "demoPhoneSet", !demoPhone.isBlank(), "opsLocked", opsLock.locked());
     }
 
     @GetMapping("/ops/incidents")

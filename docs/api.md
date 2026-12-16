@@ -264,6 +264,12 @@ Gemini: `GEMINI_BUDDY_MODEL`(기본 gemini-3.5-flash-lite, REST). 키가 없거�
 
 ### 8. 관제 대시보드 (구청 통합돌봄 담당자)
 
+> **잠금**: 서버 `.env`에 `OPS_KEY`가 있으면 `/api/ops/**`, `/api/calls/**`, `/api/helper/**`, `POST /api/accounts/helpers`는 관제 키가 있어야 한다. 없으면 `401 {"error":"관제 키가 필요해요"}`.
+> - 스크립트·curl: 헤더 `X-Ops-Key: <키>`
+> - 대시보드: `POST /api/ops/login {"key":"…"}` → `ops` 쿠키(HttpOnly, 12시간, 키 대신 해시). 틀리면 401, 같은 주소에서 5번 틀리면 5분 동안 429. `POST /api/ops/logout`으로 지움
+> - `OPS_KEY`가 비어 있으면 잠그지 않는다(개발용). `/api/ops/status`의 `opsLocked`로 확인
+> - 앱이 쓰는 `/api/senior/**`, `/api/guardian/**`, `/api/catalog/**`는 이 잠금과 관계없다
+
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | GET | /api/ops/incidents | 사고 목록 (Incident 모양에서 `money`·`decisions`·`medCard`·`note`를 빼고, 비용 레인 내용과 금액·보험·약·알레르기가 든 문장은 "내용은 가족에게만 보여요"로 바꾼 것). 대시보드 '사고 대응' 화면이 쓴다 |

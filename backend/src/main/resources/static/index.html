@@ -162,6 +162,14 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
 .leaflet-popup-content{font:13px/1.5 "Pretendard Variable",Pretendard,system-ui,sans-serif;margin:10px 12px}
 .leaflet-popup-content b{font-size:14px}
 .leaflet-popup-content small{color:var(--dim)}
+.login{position:fixed;inset:0;background:rgba(16,24,40,.55);display:none;align-items:center;justify-content:center;z-index:2000}
+.login.on{display:flex}
+.login form{background:#fff;border-radius:16px;padding:28px 28px 22px;width:340px;display:grid;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.login h2{margin:0;font-size:20px}.login p{margin:0;color:var(--dim);font-size:13.5px}
+.login input{border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:15px}
+.login button{border:0;border-radius:10px;padding:11px;background:var(--pri);color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+.login .err{color:var(--dan);font-size:13px;min-height:16px}
+.warnbar{background:#fff4e5;border:1px solid #f5c26b;color:#8a5300;border-radius:10px;padding:8px 12px;font-size:13.5px;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -198,6 +206,10 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
 </main>
 </div>
 <div class="toast" id="toast"></div>
+<div class="login" id="login"><form id="loginForm" autocomplete="off">
+  <h2>함께이음 관제</h2><p>관제 키를 넣어 주세요. 12시간 동안 유지됩니다.</p>
+  <input id="opsKey" type="password" placeholder="관제 키" autocomplete="current-password">
+  <div class="err" id="loginErr"></div><button type="submit">들어가기</button></form></div>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -211,21 +223,32 @@ let S = null, INC = [], CALLS = [], ST = {}, view = 'incident', sel = 1, lastSyn
 // ---------- 데이터 ----------
 async function api(method, path, body) {
   const r = await fetch(path, {method, headers: body ? {'Content-Type': 'application/json'} : {}, body: body ? JSON.stringify(body) : undefined});
+  if (r.status === 401 && path !== '/api/ops/login') { needLogin(); throw new Error('관제 키가 필요해요'); }
   if (r.status === 204) return null;
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
   return j;
 }
+let es = null, locked = false;
+function needLogin() { if (locked) return; locked = true; $('login').classList.add('on'); setTimeout(() => $('opsKey').focus(), 50); }
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  try { await api('POST', '/api/ops/login', {key: $('opsKey').value}); }
+  catch (err) { $('loginErr').textContent = err.message; return; }
+  $('opsKey').value = ''; $('loginErr').textContent = ''; locked = false; $('login').classList.remove('on');
+  stream(); refresh();
+});
 let pending = null;
 function refresh() {
   clearTimeout(pending);
   pending = setTimeout(async () => {
     try { [S, INC, CALLS, ST] = await Promise.all([api('GET', '/api/ops/snapshot'), api('GET', '/api/ops/incidents').catch(() => []), api('GET', '/api/guardian/parents/1/calls').catch(() => []), api('GET', '/api/ops/status').catch(() => ({}))]); lastSync = Date.now(); render(); }
-    catch (e) { toast('불러오기 실패: ' + e.message, true); }
+    catch (e) { if (!locked) toast('불러오기 실패: ' + e.message, true); }
   }, 80);
 }
 function stream() {
-  const es = new EventSource('/api/ops/stream');
+  if (es) es.close();
+  es = new EventSource('/api/ops/stream');
   const ok = v => { $('conn').classList.toggle('bad', !v); $('conn').querySelector('span').textContent = v ? '실시간 연결됨' : '다시 연결 중'; };
   es.addEventListener('hello', () => { ok(true); refresh(); });
   es.addEventListener('change', refresh);
@@ -264,7 +287,8 @@ function devPanel() {
   const on = (v, yes, no) => `<span class="badge ${v ? 'a-DONE' : 'a-WAITING'}">${v ? yes : no}</span>`;
   const rows = (CALLS || []).slice(0, 6).map(c => `<div class="irow"><b>${ihm(c.startedAt) || esc(c.startedAt)} · ${esc(c.statusLabel || c.status)}${c.retry ? ' (다시 건 전화)' : ''}${c.emergency ? ' · 위급 신호' : ''}</b>
       <span>${c.durationSec != null ? c.durationSec + '초 · ' : ''}${c.done ? '' : '진행 중 · '}${c.summary ? esc(c.summary.slice(0, 60)) : '내용은 통화 요약 동의가 켜져 있을 때만'}</span></div>`).join('') || '<div class="irow"><span>아직 통화 기록이 없습니다</span></div>';
-  return `<section class="panel"><div class="ph"><h2 style="font-size:16px">개발자 도구</h2><small>시연 가구(김순자 어머님) 기준 · 키는 채워졌는지만 표시</small></div>
+  return `<section class="panel"><div class="ph"><h2 style="font-size:16px">개발자 도구</h2><small>시연 가구(김순자 어머님) 기준 · 키는 채워졌는지만 표시</small>${ST.opsLocked ? '<button data-logout style="margin-left:auto">로그아웃</button>' : ''}</div>
+    ${ST.opsLocked === false ? '<div class="warnbar">관제 키(OPS_KEY)가 비어 있어 이 화면과 관제 API가 누구에게나 열려 있어요. 서버 .env 에 OPS_KEY 를 넣어 주세요.</div>' : ''}
     <div class="chips" style="margin-bottom:8px">${on(ST.gemini, 'Gemini 켜짐', ST.demoMode ? 'Gemini 끔 (DEMO_MODE)' : 'Gemini 키 없음 · 템플릿 문장')} ${on(ST.call, '전화 발신 준비됨', ST.demoPhoneSet ? '한국AI통신 키 비어 있음' : '받는 번호(DEMO_PARENT_PHONE) 없음')}</div>
     <div class="chips"><button data-m="POST" data-p="/api/guardian/parents/1/calls" data-confirm="DEMO_PARENT_PHONE 번호로 실제 전화가 갑니다. 팀원 번호가 맞나요?"><span>AI 안부전화 실제로 걸기</span></button>
       <button data-m="POST" data-p="/api/calls/1/result" data-b='{"answered":false}'><span>안 받음 흉내 (전화 안 감)</span></button>
@@ -337,6 +361,7 @@ document.addEventListener('click', async e => {
   if (!t) return;
   if (t.dataset.focus) { if (view !== 'map') go('map'); MAP.focus(+t.dataset.focus, true); scrollTo({top: 0, behavior: 'smooth'}); return; }
   try {
+    if ('logout' in t.dataset) { await api('POST', '/api/ops/logout'); if (es) es.close(); needLogin(); return; }
     if (t.dataset.confirm && !confirm(t.dataset.confirm)) return;
     if (t.dataset.m) { await api(t.dataset.m, t.dataset.p, t.dataset.b ? JSON.parse(t.dataset.b) : undefined); toast(t.querySelector('span').textContent + ' → 보냄'); }
   } catch (err) { toast(err.message, true); }
