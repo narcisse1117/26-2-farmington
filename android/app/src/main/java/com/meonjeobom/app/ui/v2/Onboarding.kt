@@ -8,10 +8,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.alpha
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -119,13 +129,60 @@ fun StartScreen(onStart: () -> Unit, onInvited: () -> Unit) {
     }
 }
 
-/** 02 권한 안내 (바텀시트) */
+/**
+ * 02 권한 안내 → 봄이 연결 중 (한 화면 안에서 이어짐)
+ * 허용하기를 누르면 시트가 내려가고 어두운 막이 걷히며 위쪽만 바탕색이 된다. 같은 사람이 손 모은 영상에서 휴대폰을 보는 영상으로 겹쳐 바뀐다.
+ * 진행 막대가 다 차면 [onAllow]로 다음 화면(번호 입력)에 간다.
+ */
 @Composable
 fun PermissionScreen(onAllow: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Color(0xFF8A8076))) {
-        Spacer(Modifier.weight(1f))
+    var connecting by remember { mutableStateOf(false) }
+    var clipShown by remember { mutableStateOf(false) }
+    val sheetOut by animateFloatAsState(if (connecting) 1f else 0f, tween(350, easing = FastOutSlowInEasing), label = "sheet")
+    val veil by animateFloatAsState(if (connecting) 1f else 0f, tween(550, delayMillis = 150), label = "veil")
+    val clipAlpha by animateFloatAsState(if (clipShown) 1f else 0f, tween(900, delayMillis = 200), label = "clip")
+    val totalMs = 5600
+
+    LaunchedEffect(connecting) {
+        if (!connecting) return@LaunchedEffect
+        delay(totalMs.toLong())
+        onAllow()
+    }
+
+    Box(Modifier.fillMaxSize().background(C.Bg)) {
+        // 1) 시작 화면과 같은 영상 + 어두운 막. 새 영상이 나타나는 만큼 사라진다
+        LoopVideo(com.meonjeobom.app.R.raw.start_video, Modifier.fillMaxSize().alpha(1f - clipAlpha), play = !connecting) // 누르는 순간 멈춰 디코더를 새 영상에 양보
+        Box(Modifier.fillMaxSize().background(Color(0x73000000)).alpha(1f - veil))
+        // 2) 위쪽만 바탕색으로 서서히 덮는다 (사람은 계속 보이게)
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).alpha(veil)
+            .background(Brush.verticalGradient(0f to C.Bg, 0.62f to C.Bg, 1f to Color(0x00FFFFFF))))
+        // 3) 휴대폰을 보는 영상: 처음부터 미리 불러 두고, 연결이 시작되면 재생하며 같은 사람 위로 겹쳐 바뀐다
+        // 영상 비율(9:16) 그대로 화면 폭에 맞춰 아래에 붙인다 → 잘리는 곳 없음. 영상 맨 위는 커튼뿐이라 글 아래로 살짝 겹쳐도 된다
+        Box(Modifier.fillMaxWidth().aspectRatio(9f / 16f).align(Alignment.BottomCenter).alpha(clipAlpha)) {
+            LoopVideo(com.meonjeobom.app.R.raw.connect_video, Modifier.fillMaxSize(),
+                play = connecting, crossfade = false, onStarted = { clipShown = true })
+            Box(Modifier.fillMaxWidth().height(80.dp).align(Alignment.TopCenter)
+                .background(Brush.verticalGradient(listOf(C.Bg, Color(0x00FFFFFF)))))
+        }
+
+        // 위쪽 글: 인사(흰 글씨) → 연결 중(검은 글씨 + 진행 표시)
+        Column(Modifier.fillMaxWidth().systemBarsPadding().padding(top = 72.dp, start = 24.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(contentAlignment = Alignment.TopCenter) {
+                Text("만나서 반가워요!\n가족이 함께 움직이도록 도와드릴게요", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                    lineHeight = 32.sp, textAlign = TextAlign.Center, modifier = Modifier.alpha(1f - veil))
+                Text("봄이가 먼저 인사드리고 싶대요\n잠시만 기다려 주세요", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = C.Ink,
+                    lineHeight = 34.sp, textAlign = TextAlign.Center, modifier = Modifier.alpha(veil))
+            }
+            Column(Modifier.alpha(veil), horizontalAlignment = Alignment.CenterHorizontally) {
+                ConnectingStatus(active = connecting, totalMs = totalMs)
+            }
+        }
+
+        // 아래 시트: 허용하기를 누르면 아래로 빠진다
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(C.Bg).systemBarsPadding().padding(20.dp),
+            Modifier.fillMaxWidth().align(Alignment.BottomCenter)
+                .graphicsLayer { translationY = size.height * sheetOut }
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(C.Bg).systemBarsPadding().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Spacer(Modifier.height(8.dp))
@@ -137,8 +194,34 @@ fun PermissionScreen(onAllow: () -> Unit) {
                     Column { H(t.first, 17); P(t.second) }
                 }
             }
-            Btn("허용하기", onAllow)
+            Btn("허용하기", { if (!connecting) connecting = true })
         }
+    }
+}
+
+/** 점 3개 + "봄이 연결 중..." + 진행 막대. 자주 바뀌는 상태를 여기 가둬서 영상이 있는 바깥 화면은 다시 그리지 않게 한다 */
+@Composable
+private fun ConnectingStatus(active: Boolean, totalMs: Int) {
+    val progress by animateFloatAsState(if (active) 1f else 0f, tween(totalMs, easing = LinearEasing), label = "progress")
+    var dot by remember { mutableIntStateOf(0) }
+    LaunchedEffect(active) {
+        while (active) { delay(420); dot = (dot + 1) % 3 }
+    }
+    Spacer(Modifier.height(26.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        repeat(3) { i ->
+            Box(Modifier.padding(horizontal = 4.dp).size(if (i == dot) 10.dp else 8.dp).clip(CircleShape)
+                .background(if (i == dot) C.Blue else C.Line))
+        }
+        Spacer(Modifier.size(10.dp))
+        Text("봄이 연결 중...", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+    }
+    Spacer(Modifier.height(18.dp))
+    Box(Modifier.fillMaxWidth(0.72f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(C.ChipBg)) {
+        // 막대 길이는 그리기 단계에서만 읽어서, 매 프레임 레이아웃·재구성이 일어나지 않게
+        Box(Modifier.fillMaxSize().drawWithContent {
+            drawRoundRect(C.Blue, size = size.copy(width = size.width * progress), cornerRadius = CornerRadius(size.height / 2))
+        })
     }
 }
 
@@ -326,26 +409,37 @@ fun OnboardParentScreen(onBack: () -> Unit, onNext: () -> Unit) {
 @Composable
 fun OnboardHealthScreen(onBack: () -> Unit, onNext: () -> Unit) {
     var health by remember { mutableStateOf<Health?>(null) }
-    LaunchedEffect(Unit) { runCatching { IncidentStore.api.health(Session.seniorId) }.onSuccess { health = it } }
-    Page("건강 정보", onBack, bottom = { Btn("다음", onNext) }) {
+    var meds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var conds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var allergies by remember { mutableStateOf<List<String>>(emptyList()) }
+    var changed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        runCatching { IncidentStore.api.health(Session.seniorId) }.onSuccess {
+            health = it
+            if (!changed) { meds = it.medicines.orEmpty(); conds = it.conditions.orEmpty(); allergies = it.allergies.orEmpty() }
+        }
+    }
+    fun next() {
+        if (!changed) { onNext(); return }
+        scope.launch {
+            val h = health ?: Health(null, null, null, null)
+            runCatching { IncidentStore.api.saveHealthByGuardian(Session.seniorId, h.copy(medicines = meds, conditions = conds, allergies = allergies)) }
+            onNext()
+        }
+    }
+    Page("건강 정보", onBack, bottom = { Btn("다음", { next() }) }) {
         Steps(2)
         H("사고가 나면 바로 쓸\n어머니 정보를 넣어 주세요", 23)
-        Card {
-            H("사진으로 한 번에")
-            RowGap {
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.5.dp, C.BlueLine, RoundedCornerShape(14.dp)).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    H("처방전·약 봉투", 15); Text("약 ${health?.medicines?.size ?: 3}개 읽음", fontSize = 13.sp, color = C.Blue, fontWeight = FontWeight.Bold)
-                }
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, C.Line, RoundedCornerShape(14.dp)).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    H("보험증권", 15); P("어머니 폰에서 올려도 돼요", 13)
-                }
-            }
-        }
+        MedScan(big = false) { read -> meds = MedOcr.merge(meds, read); changed = true }
+        MedListEditor(meds, big = false) { meds = it; changed = true }
+        TagSearch("지병", "찾기 (예: 혈압, 당뇨, I10)", conds, Tone.GREEN, big = false,
+            search = { IncidentStore.api.findConditions(it) }) { conds = it; changed = true }
+        TagSearch("알레르기", "찾기 (예: 페니실린, 계란)", allergies, Tone.RED, big = false,
+            search = { IncidentStore.api.findAllergies(it) }) { allergies = it; changed = true }
         Card {
             val h = health
-            KeyValue("지병", h?.conditions?.joinToString(", ") ?: "고혈압, 당뇨"); Divider()
             KeyValue("혈액형", "A형 Rh+"); Divider()
-            KeyValue("알레르기", h?.allergies?.joinToString(", ") ?: "페니실린", C.Red); Divider()
             KeyValue("다니는 병원", h?.hospital ?: "[예시] 성모내과"); Divider()
             KeyValue("장기요양 등급", "없음", C.Gray)
         }
@@ -460,7 +554,7 @@ fun ParentCodeScreen(onNext: () -> Unit) {
 fun ParentConfirmScreen(onYes: () -> Unit, onNo: () -> Unit) {
     Page(bottom = { Btn("네, 맞아요", onYes, height = 62.dp, fontSize = 20); GrayBtn("아니에요", onNo) }) {
         Spacer(Modifier.height(24.dp))
-        Text("우리 가족이\n맞나요?", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 39.sp)
+        Text("우리 가족이 맞나요?", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 39.sp, maxLines = 1, softWrap = false)
         Card {
             demoFamily.forEachIndexed { i, (id, name, info) ->
                 if (i > 0) Divider()
@@ -476,38 +570,47 @@ fun ParentConfirmScreen(onYes: () -> Unit, onNo: () -> Unit) {
     }
 }
 
-/** 17 약과 지병 (부모님) */
+/** 17 약과 지병 (부모님): 약 봉투 사진(카메라·갤러리·파일)으로 약 이름을 채우고, 지병·알레르기는 찾아서 넣고, 고쳐서 저장 */
 @Composable
 fun ParentHealthScreen(onNext: () -> Unit) {
     var health by remember { mutableStateOf<Health?>(null) }
+    var meds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var conds by remember { mutableStateOf<List<String>>(emptyList()) }
+    var allergies by remember { mutableStateOf<List<String>>(emptyList()) }
+    var changed by remember { mutableStateOf(false) }
     var off by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { runCatching { IncidentStore.api.health(Session.seniorId) }.onSuccess { health = it }.onFailure { off = true } }
-    Page(bottom = { Btn("다음", onNext, height = 62.dp, fontSize = 20) }) {
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        runCatching { IncidentStore.api.health(Session.seniorId) }
+            .onSuccess {
+                health = it
+                if (!changed) { meds = it.medicines.orEmpty(); conds = it.conditions.orEmpty(); allergies = it.allergies.orEmpty() }
+            }
+            .onFailure { off = true }
+    }
+    fun next() {
+        if (!changed || off) { onNext(); return }
+        saving = true
+        scope.launch {
+            val h = health ?: Health(null, null, null, null)
+            runCatching { IncidentStore.api.saveHealth(Session.seniorId, h.copy(medicines = meds, conditions = conds, allergies = allergies)) }
+            saving = false
+            onNext()
+        }
+    }
+    Page(bottom = { Btn(if (saving) "저장 중..." else "다음", { if (!saving) next() }, height = 62.dp, fontSize = 20) }) {
         Spacer(Modifier.height(24.dp))
         Text("드시는 약을\n알려 주세요", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 39.sp)
         if (off) {
             Card(color = C.ChipBg) { P("'약·지병' 공유를 꺼 두셨어요. 넘어가셔도 돼요.", 17, C.Sub) }
         } else {
-            Card(color = C.Bg, border = C.Blue) {
-                H("📷  약 봉투 사진 찍기", 19)
-                P("글자를 읽어서 약 이름을 채워요 (시연: 등록된 예시 값)", 15)
-            }
-            val meds = health?.medicines.orEmpty()
-            Card {
-                H("읽은 약 ${meds.size}가지", 18)
-                meds.forEach { m ->
-                    Divider()
-                    val parts = m.split(" ")
-                    KeyValue(parts.dropLast(1).joinToString(" ").ifBlank { m }, parts.lastOrNull() ?: "", C.Gray)
-                }
-            }
-            Card {
-                H("지병과 알레르기", 18)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    health?.conditions.orEmpty().forEach { Chip(it, Tone.GREEN) }
-                    health?.allergies.orEmpty().forEach { Chip("$it 알레르기", Tone.RED) }
-                }
-            }
+            MedScan(big = true) { read -> meds = MedOcr.merge(meds, read); changed = true }
+            MedListEditor(meds, big = true) { meds = it; changed = true }
+            TagSearch("앓고 계신 병", "찾기 (예: 혈압, 당뇨, 관절)", conds, Tone.GREEN, big = true,
+                search = { IncidentStore.api.findConditions(it) }) { conds = it; changed = true }
+            TagSearch("알레르기", "찾기 (예: 페니실린, 계란)", allergies, Tone.RED, big = true,
+                search = { IncidentStore.api.findAllergies(it) }) { allergies = it; changed = true }
             P("자녀가 대신 넣어도 돼요. 이 정보는 119와 병원에만 전해요.", 16)
         }
     }
