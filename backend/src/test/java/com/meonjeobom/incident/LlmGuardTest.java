@@ -10,7 +10,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Gemini 는 설명만: 없던 숫자가 섞인 답은 버린다. 키가 없어도 종류 분류·문장은 코드로 끝까지 */
-@SpringBootTest(properties = {"care.auto-call=false"})
+// 개발자 PC의 .env 에 실제 키가 있어도 이 테스트는 Gemini 를 부르지 않는다 (키 없음 상황을 확인하는 테스트)
+@SpringBootTest(properties = {"care.auto-call=false", "gemini.api-key="})
 class LlmGuardTest {
     @Autowired Explainer explainer;
     @Autowired TypeClassifier classifier;

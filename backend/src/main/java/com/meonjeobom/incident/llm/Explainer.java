@@ -4,18 +4,21 @@ import com.meonjeobom.incident.Incident;
 import com.meonjeobom.incident.Model.AgentKind;
 import com.meonjeobom.incident.Model.Finding;
 import com.meonjeobom.incident.engine.PlaybookRunner;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -29,13 +32,26 @@ public class Explainer implements PlaybookRunner.Polisher {
     private static final Logger log = LoggerFactory.getLogger(Explainer.class);
     private static final Pattern NUMBER = Pattern.compile("\\d[\\d,.]*");
 
-    private final ChatModel model;
+    private static final Duration TIMEOUT = Duration.ofSeconds(12);
+
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private final ObjectMapper json;
+    private final String apiKey;
+    private final String model;
+    private final String api;
     private final boolean enabled;
 
-    public Explainer(ObjectProvider<ChatModel> model, @Value("${gemini.api-key:}") String key,
-                     @Value("${demo.mode:false}") boolean demoMode, @Value("${incident.llm:true}") boolean llmOn) {
-        this.model = model.getIfAvailable();
-        this.enabled = this.model != null && !key.isBlank() && !demoMode && llmOn;
+    /**
+     * Spring AI 클라이언트는 새 형식 키(AQ.)를 거절해서 REST 로 직접 부른다 (CallSummarizer 와 같은 방식).
+     */
+    public Explainer(ObjectMapper json, @Value("${gemini.api-key:}") String key, @Value("${gemini.model:gemini-3.5-flash}") String model,
+                     @Value("${demo.mode:false}") boolean demoMode, @Value("${incident.llm:true}") boolean llmOn,
+                     @Value("${gemini.base-url:https://generativelanguage.googleapis.com/v1beta/models/}") String api) {
+        this.json = json;
+        this.api = api;
+        this.apiKey = key;
+        this.model = model;
+        this.enabled = !key.isBlank() && !demoMode && llmOn;
     }
 
     public boolean enabled() { return enabled; }
@@ -63,11 +79,38 @@ public class Explainer implements PlaybookRunner.Polisher {
         return true;
     }
 
-    /** 한 번 묻고 답을 받는다. 8초 안에 안 오거나 실패하면 null */
+    /** 한 번 묻고 답을 받는다. 12초 안에 안 오거나 실패하면 null (실패 이유는 로그에 남긴다) */
     public String ask(String prompt) {
         if (!enabled) return null;
         try {
-            return CompletableFuture.supplyAsync(() -> model.call(prompt)).get(8, TimeUnit.SECONDS);
+            Map<String, Object> config = model.startsWith("gemini-3")
+                    ? Map.of("thinkingConfig", Map.of("thinkingLevel", "low"))  // 한 문장이라 생각을 줄여 빨리 받는다
+                    : Map.of();
+            Map<String, Object> body = Map.of(
+                    "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", prompt)))),
+                    "generationConfig", config);
+            HttpRequest req = HttpRequest.newBuilder(URI.create(api + model + ":generateContent"))
+                    .timeout(TIMEOUT)
+                    .header("x-goog-api-key", apiKey)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() / 100 != 2) {
+                String b = res.body();
+                log.warn("Gemini 호출 실패({}) → 템플릿 문장 사용: {}", res.statusCode(), b.length() > 300 ? b.substring(0, 300) : b);
+                return null;
+            }
+            // 생각 요약(thought) 조각은 건너뛰고 답 글자만 모은다
+            StringBuilder out = new StringBuilder();
+            for (var part : json.readTree(res.body()).at("/candidates/0/content/parts")) {
+                if (part.path("thought").asBoolean(false)) continue;
+                out.append(part.path("text").asText(""));
+            }
+            return out.isEmpty() ? null : out.toString();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
         } catch (Exception e) {
             log.warn("Gemini 호출 실패 → 템플릿 문장 사용: {}", e.toString());
             return null;
