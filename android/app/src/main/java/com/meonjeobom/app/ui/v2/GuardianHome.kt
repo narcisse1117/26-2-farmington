@@ -65,9 +65,12 @@ fun GuardianShell(startTab: Int, nav: IncidentNav, onAlarm: () -> Unit, onLogout
     var tab by rememberSaveable { mutableIntStateOf(startTab) }
     val inc by IncidentStore.incident.collectAsState()
     LaunchedEffect(Unit) { IncidentStore.start() }
+    AskNotificationPermission()
+    val context = LocalContext.current
     // 부모님이 '도와주세요'를 누르면 긴급 알림 화면을 한 번 띄운다
     LaunchedEffect(inc?.incidentId) {
         val i = inc
+        if (i != null) notifyIncidentOnce(context, i) // 앱을 내려 둔 자녀에게도 휴대폰 알림
         if (i != null && i.openedBy == "부모님 앱" && i.type == "ACUTE" && Session.alarmShownFor != i.incidentId) {
             Session.alarmShownFor = i.incidentId
             onAlarm()

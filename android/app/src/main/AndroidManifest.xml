@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 사고(119) 알림. Android 13부터 앱이 물어본다 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- usesCleartextTraffic: 개발 중 로컬 서버(http) 접속용. 배포 시 https로 바꾸고 제거 -->
     <application
