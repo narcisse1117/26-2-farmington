@@ -80,12 +80,17 @@ public class Explainer implements PlaybookRunner.Polisher {
     }
 
     /** 한 번 묻고 답을 받는다. 12초 안에 안 오거나 실패하면 null (실패 이유는 로그에 남긴다) */
-    public String ask(String prompt) {
+    public String ask(String prompt) { return call(prompt, false); }
+
+    /** JSON 으로만 답하게 한다 (중재 에이전트의 판단처럼 코드가 검사할 답). 실패하면 null */
+    public String askJson(String prompt) { return call(prompt, true); }
+
+    private String call(String prompt, boolean jsonOnly) {
         if (!enabled) return null;
         try {
-            Map<String, Object> config = model.startsWith("gemini-3")
-                    ? Map.of("thinkingConfig", Map.of("thinkingLevel", "low"))  // 한 문장이라 생각을 줄여 빨리 받는다
-                    : Map.of();
+            Map<String, Object> config = new java.util.HashMap<>();
+            if (model.startsWith("gemini-3")) config.put("thinkingConfig", Map.of("thinkingLevel", "low")); // 생각을 줄여 빨리 받는다
+            if (jsonOnly) config.put("responseMimeType", "application/json");
             Map<String, Object> body = Map.of(
                     "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", prompt)))),
                     "generationConfig", config);

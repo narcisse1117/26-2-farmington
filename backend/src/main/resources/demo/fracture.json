@@ -65,7 +65,7 @@
     {"at": 5, "do": "OPEN_INCIDENT", "by": 101, "type": "FRACTURE"},
     {"at": 8, "do": "PICK_HOSPITAL", "by": 101, "hospital": "국립중앙의료원"},
     {"at": 20, "do": "ROLE_ACCEPT", "by": 101, "role": 1},
-    {"at": 25, "do": "ROLE_DECLINE", "by": 102, "role": 2, "reason": "출장"},
+    {"at": 25, "do": "ROLE_DECLINE", "by": 102, "role": 2, "reason": "평일엔 출장이라 못 가요. 주말 간병은 할 수 있어요"},
     {"at": 30, "do": "ROLE_ACCEPT", "by": 103, "role": 2},
     {"at": 40, "do": "DISCHARGE", "by": 101, "date": "+4d"},
     {"at": 55, "do": "VOTE", "by": 101, "option": "B"},

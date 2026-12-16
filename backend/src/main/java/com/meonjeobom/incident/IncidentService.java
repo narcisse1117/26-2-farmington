@@ -27,11 +27,14 @@ public class IncidentService {
     private final TypeClassifier classifier;
     private final PlaybookRunner runner;
     private final ToolBox tools;
+    private final com.meonjeobom.incident.llm.MediatorAI mediatorAI;
     private final Map<Long, Incident> incidents = new ConcurrentHashMap<>();
     private final Map<Long, CompletableFuture<Void>> running = new ConcurrentHashMap<>();
     private final AtomicLong seq = new AtomicLong();
 
-    public IncidentService(Profiles profiles, SseHub sse, ToolBox tools, Explainer explainer, TypeClassifier classifier) {
+    public IncidentService(Profiles profiles, SseHub sse, ToolBox tools, Explainer explainer, TypeClassifier classifier,
+                           com.meonjeobom.incident.llm.MediatorAI mediatorAI) {
+        this.mediatorAI = mediatorAI;
         this.profiles = profiles;
         this.sse = sse;
         this.classifier = classifier;
@@ -232,12 +235,14 @@ public class IncidentService {
                             .thenComparingLong(Guardian::id))
                     .orElse(null);
             String note;
+            RoleCard swapped = null;
             if (next == null) note = "모두 어렵다면 유료 동행·대행 서비스를 알아볼게요";
             else {
                 // 맞바꾸기: 새로 맡을 사람에게 제안돼 있던 다른 일은 못 한다고 한 사람에게 제안한다
                 RoleCard other = roles.stream().filter(o -> o.roleId() != roleId && o.assignee() == null && Objects.equals(o.suggested(), next.id())
                         && !o.declined().contains(guardianId)).findFirst().orElse(null);
                 String swap = other == null ? null : other.title();
+                swapped = other;
                 if (other != null) inc.role(new RoleCard(other.roleId(), other.title(), other.detail(), other.due(), g.id(), g.name(),
                         null, null, "OPEN", other.declined(), null));
                 note = next.name().substring(1) + "님이 맡고, " + g.name().substring(1) + "님은 " + (swap == null ? "다른 일" : "'" + swap + "'") + "을 도울까요?";
@@ -247,9 +252,49 @@ public class IncidentService {
             syncDeadlineOwners(inc);
             inc.say(g.name(), "'" + r.title() + "' 못 해요" + (reason == null || reason.isBlank() ? "" : " (" + reason + ")"));
             inc.say(AgentKind.MEDIATOR.name(), "다시 제안: " + note);
+            if (next != null && mediatorAI.enabled()) askMediator(inc, roleId, g, List.copyOf(declined), reason, swapped);
         }
         changed(inc);
         return view(inc);
+    }
+
+    /**
+     * 규칙으로 먼저 다시 제안해 두고(바로 보이게), Gemini 가 사정을 읽고 판단하면 그 판단으로 바꾼다.
+     * 그사이 누가 수락하거나 또 거절했으면 AI 판단은 버린다.
+     */
+    private void askMediator(Incident inc, long roleId, Guardian decliner, List<Long> declined, String reason, RoleCard ruleSwapped) {
+        AgentLane before = inc.lane(AgentKind.MEDIATOR);
+        inc.lane(new AgentLane(AgentKind.MEDIATOR, AgentKind.MEDIATOR.label, RunState.RUNNING, "형제 사정을 보고 다시 나누는 중이에요", before.findings()));
+        Thread.ofVirtual().start(() -> {
+            RoleCard role = role(inc, roleId);
+            var proposal = mediatorAI.reassign(inc, role, decliner.id(), declined, reason);
+            synchronized (inc) {
+                RoleCard now = role(inc, roleId);
+                boolean same = "OPEN".equals(now.state()) && now.assignee() == null && now.declined().equals(declined);
+                if (proposal.isPresent() && same) {
+                    var p = proposal.get();
+                    Guardian to = member(inc, p.assignTo());
+                    // 규칙이 해 둔 맞바꾸기를 되돌리고 AI 판단으로
+                    if (ruleSwapped != null) {
+                        RoleCard s = role(inc, ruleSwapped.roleId());
+                        if ("OPEN".equals(s.state()) && s.assignee() == null) inc.role(ruleSwapped);
+                    }
+                    if (p.giveDecliner() != null) {
+                        RoleCard o = role(inc, p.giveDecliner());
+                        inc.role(new RoleCard(o.roleId(), o.title(), o.detail(), o.due(), decliner.id(), decliner.name(), null, null, "OPEN", o.declined(), null));
+                    }
+                    inc.role(new RoleCard(now.roleId(), now.title(), now.detail(), now.due(), to.id(), to.name(), null, null, "OPEN", now.declined(), p.reason()));
+                    syncDeadlineOwners(inc);
+                    inc.say(AgentKind.MEDIATOR.name(), "AI 판단: " + p.reason());
+                    List<Finding> f = new ArrayList<>(before.findings());
+                    f.add(new Finding("AI 판단 · " + p.reason(), Source.of("중재 에이전트 (Gemini 판단 · 코드 검사)")));
+                    inc.lane(new AgentLane(AgentKind.MEDIATOR, AgentKind.MEDIATOR.label, RunState.DONE, "사정을 보고 다시 나눴어요", List.copyOf(f)));
+                } else {
+                    inc.lane(before);
+                }
+            }
+            changed(inc);
+        });
     }
 
     public IncidentView doneRole(long incidentId, long roleId, long guardianId) {
