@@ -47,6 +47,7 @@ import com.meonjeobom.app.data.body
 import com.meonjeobom.app.ui.guardian.CallHistoryTab
 import com.meonjeobom.app.ui.guardian.CallTimesCard
 import com.meonjeobom.app.ui.theme.C
+import kotlinx.coroutines.launch
 
 @Composable
 private fun TabBody(content: @Composable () -> Unit) {
@@ -67,7 +68,8 @@ private fun SettingRow(title: String, value: String, onClick: (() -> Unit)? = nu
     if (onClick != null) m = m.clickable(onClick = onClick)
     Row(m.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, fontSize = 15.sp, color = C.Ink, modifier = Modifier.weight(1f))
-        Text("$value ›", fontSize = 14.sp, color = C.Gray)
+        // 누를 수 있는 줄에만 화살표
+        Text(if (onClick != null) "$value ›" else value, fontSize = 14.sp, color = C.Gray)
     }
 }
 
@@ -147,7 +149,7 @@ fun CallLogScreen(onBack: () -> Unit) {
 
 /** 23 어머니 정보: 동의한 항목만 보인다 */
 @Composable
-fun ParentInfoScreen(onBack: () -> Unit) {
+fun ParentInfoScreen(onBack: () -> Unit, open: (String) -> Unit = {}) {
     var consent by remember { mutableStateOf<Consent?>(null) }
     var health by remember { mutableStateOf<Health?>(null) }
     var policies by remember { mutableStateOf<List<Policy>>(emptyList()) }
@@ -169,15 +171,20 @@ fun ParentInfoScreen(onBack: () -> Unit) {
                 Divider(); KeyValue("약", h.medicines.orEmpty().joinToString(" · ") { it.substringBefore(" ") }, C.Gray)
                 Divider(); KeyValue("지병", h.conditions.orEmpty().joinToString(", "), C.Gray)
                 Divider(); KeyValue("알레르기", h.allergies.orEmpty().joinToString(", "), C.Red)
+                Divider(); KeyValue("혈액형", h.bloodType ?: "모름", C.Gray)
+                Divider(); KeyValue("다니는 병원", h.hospital ?: "-", C.Gray)
+                Divider(); KeyValue("장기요양 등급", h.careGrade ?: "모름", C.Gray)
+                SmallBtn("건강 정보 고치기", { open("healthEdit") }, Modifier.fillMaxWidth(), primary = false)
             } else P("어머니가 공유를 꺼 두셨어요")
         }
         Card {
             Row { Text("보험", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f)); Share(consent?.insurance) }
-            if (policies.isEmpty()) P(if (consent?.insurance == true) "아직 등록된 보험이 없어요. 어머니 폰에서 올려요." else "어머니가 공유를 꺼 두셨어요")
+            if (policies.isEmpty()) P(if (consent?.insurance == true) "아직 등록된 보험이 없어요." else "어머니가 공유를 꺼 두셨어요")
             policies.forEach { p ->
                 Divider()
                 KeyValue(if (p.kind == "SILSON") "실손 ${p.silsonGeneration ?: ""}세대 (${p.version ?: ""})" else "건강보험 (${p.version ?: ""})", "담보 ${p.coverageCount}개", C.Gray)
             }
+            if (consent?.insurance == true) SmallBtn(if (policies.isEmpty()) "보험 올리기" else "보험 다시 올리기", { open("insuranceEdit") }, Modifier.fillMaxWidth(), primary = false)
         }
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -216,31 +223,57 @@ private fun AlertRow(dot: Color, title: String, sub: String?, time: String) {
     }
 }
 
-/** 25 설정 (탭 '설정') */
+/** 25 설정 (탭 '설정'). 다시 걸기·연락 순서·넘기기는 서버에 저장돼 가족이 같이 쓴다 */
 @Composable
 fun SettingsTab(open: (String) -> Unit, onLogout: () -> Unit) {
-    val me by Session.guardianId.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var consent by remember { mutableStateOf<Consent?>(null) }
-    LaunchedEffect(Unit) { runCatching { IncidentStore.api.consent(Session.seniorId) }.onSuccess { consent = it } }
+    var settings by remember { mutableStateOf<com.meonjeobom.app.data.FamilySettings?>(null) }
+    var notify by remember { mutableStateOf(Session.notify) }
+    var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching { IncidentStore.api.consent(Session.seniorId) }.onSuccess { consent = it }
+        runCatching { IncidentStore.api.settings(Session.seniorId) }.onSuccess { settings = it }
+    }
+    fun save(vararg pairs: Pair<String, Any?>) {
+        scope.launch {
+            runCatching { IncidentStore.api.saveSettings(Session.seniorId, body(*pairs)) }
+                .onSuccess { settings = it; message = null }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+        }
+    }
     TabBody {
         H("설정", 20)
-        SectionLabel("이 폰은 누구인가요 (시연용)")
-        Card {
-            P("고른 사람으로 수락·투표·동의가 나가요.")
-            RowGap { demoFamily.forEach { (id, name, _) -> SmallBtn(name, { Session.setGuardian(id) }, Modifier.weight(1f), primary = me == id) } }
-        }
+        if (message != null) P(message!!, 14, C.RedInk)
         SectionLabel("AI 안부전화")
         CallTimesCard()
         Card {
-            SettingRow("안 받으면 다시 걸기", "10분 뒤 1번"); Divider()
+            Text("안 받으시면 다시 걸기", fontSize = 15.sp, color = C.Ink)
+            Options(listOf(0 to "안 함", 5 to "5분 뒤", 10 to "10분 뒤", 30 to "30분 뒤"), settings?.retryMinutes) { save("retryMinutes" to it) }
+            Divider()
             SettingRow("통화 기록", "보기") { open("calls") }
         }
         SectionLabel("알림")
         Card {
-            SettingRow("긴급 연락 받는 순서", "민지 → 민수 → 민서"); Divider()
-            SettingRow("응답 없으면 넘기기", "5분"); Divider()
-            SettingRow("알림 목록", "보기") { open("alerts") }; Divider()
-            SettingRow("낙상 감지 알림 (시연 화면)", "보기") { open("fall") }
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("알림 받기", fontSize = 15.sp, color = C.Ink); P(if (notify) "사고·긴급 알림을 휴대폰으로 받아요" else "꺼 두면 앱을 열어야 알 수 있어요", 13) }
+                Switch(notify) { notify = it; Session.notify = it }
+            }
+            Divider()
+            Text("긴급 연락 받는 순서", fontSize = 15.sp, color = C.Ink, modifier = Modifier.padding(top = 8.dp))
+            val st = settings
+            if (st == null) P("불러오는 중…", 13) else st.contactNames.forEachIndexed { i, name ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${i + 1}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Blue, modifier = Modifier.padding(end = 12.dp))
+                    Text(name, fontSize = 15.sp, color = C.Ink, modifier = Modifier.weight(1f))
+                    Arrow("▲", i > 0) { save("contactOrder" to st.contactOrder.toMutableList().apply { add(i - 1, removeAt(i)) }) }
+                    Arrow("▼", i < st.contactNames.size - 1) { save("contactOrder" to st.contactOrder.toMutableList().apply { add(i + 1, removeAt(i)) }) }
+                }
+            }
+            Divider()
+            Text("앞사람이 응답 없으면 다음 사람에게", fontSize = 15.sp, color = C.Ink, modifier = Modifier.padding(top = 8.dp))
+            Options(listOf(3 to "3분", 5 to "5분", 10 to "10분", 15 to "15분"), settings?.handoffMinutes) { save("handoffMinutes" to it) }
+            Divider()
+            SettingRow("긴급 감지 알림 (시연 화면)", "보기") { open("fall") }
         }
         SectionLabel("어머니 정보")
         Card {
@@ -250,11 +283,40 @@ fun SettingsTab(open: (String) -> Unit, onLogout: () -> Unit) {
         }
         SectionLabel("가족과 동의")
         Card {
-            SettingRow("가족 · 권한", "3명"); Divider()
+            SettingRow("가족", "${settings?.contactNames?.size ?: 3}명"); Divider()
             SettingRow("승인 없이 해도 되는 일", "없음")
         }
         P("신청·서류 제출·가족 돈 정하기는 항상 가족 승인 뒤에 해요. 어머니 동의 항목은 어머니 폰에서만 바뀌어요.", 13)
         GrayBtn("로그아웃", onLogout)
+    }
+}
+
+/** 하나 고르기 (가로 칸) */
+@Composable
+private fun Options(options: List<Pair<Int, String>>, selected: Int?, onPick: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEach { (v, label) ->
+            val on = v == selected
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) C.BlueBg else C.ChipBg).clickable { if (!on) onPick(v) }.padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center) {
+                Text(label, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) C.Blue else C.Sub)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Arrow(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Text(text, fontSize = 14.sp, color = if (enabled) C.Blue else C.Line,
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp))
+}
+
+/** 켜기·끄기 */
+@Composable
+private fun Switch(on: Boolean, onChange: (Boolean) -> Unit) {
+    Box(Modifier.size(width = 52.dp, height = 30.dp).clip(RoundedCornerShape(15.dp)).background(if (on) C.Blue else C.Line).clickable { onChange(!on) }.padding(3.dp),
+        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
+        Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White))
     }
 }
 

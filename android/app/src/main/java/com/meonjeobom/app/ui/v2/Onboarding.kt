@@ -25,6 +25,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -84,11 +90,11 @@ private fun Field(value: String, onChange: (String) -> Unit, placeholder: String
 private fun Label(text: String) = Text(text, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Sub, modifier = Modifier.padding(top = 6.dp))
 
 @Composable
-private fun Steps(done: Int) {
+private fun Steps(done: Int, total: Int = 5) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(4) { i -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (i < done) C.Blue else Color(0xFFE5E0D8))) }
+        repeat(total) { i -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (i < done) C.Blue else Color(0xFFE5E0D8))) }
     }
-    Text("$done/4 단계", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+    Text("$done/$total 단계", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue)
 }
 
 @Composable
@@ -182,10 +188,10 @@ fun PermissionScreen(onAllow: () -> Unit) {
         Column(
             Modifier.fillMaxWidth().align(Alignment.BottomCenter)
                 .graphicsLayer { translationY = size.height * sheetOut }
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(C.Bg).systemBarsPadding().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(C.Bg)
+                .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Spacer(Modifier.height(8.dp))
             Text("권한을 허용하지 않으면\n사고 알림을 받을 수 없어요", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 33.sp)
             listOf("🔔" to ("알림" to "사고 알림, 안부전화 결과, 마감일 알림"), "📞" to ("전화" to "부모님께 바로 전화, 119 연결"), "📷" to ("사진" to "보험 캡처, 약 봉투 사진 올리기")).forEach { (icon, t) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -227,6 +233,32 @@ private fun ConnectingStatus(active: Boolean, totalMs: Int) {
 
 private fun digits(s: String, max: Int) = s.filter { it.isDigit() }.take(max)
 
+/**
+ * 01-1 초대 코드: 시작 화면 '가족에게 초대받았어요'에서 바로 온다.
+ * 형제는 글자+숫자 6자리 초대 코드, 부모님은 자녀가 알려 준 숫자 6자리. 로그인 뒤 그에 맞는 화면으로 바로 간다
+ */
+@Composable
+fun InviteCodeScreen(onClose: () -> Unit, onNext: () -> Unit) {
+    var code by remember { mutableStateOf(Session.inviteCode) }
+    val clean = code.uppercase().filter { it.isLetterOrDigit() }.take(6)
+    Page(bottom = { Btn("다음", { Session.inviteCode = clean; onNext() }, enabled = clean.length == 6) }) {
+        Close(onClose)
+        Title("받은 초대 코드를\n넣어 주세요")
+        P("가족이 카카오톡이나 문자로 보낸 6자리예요.", 15)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            clean, { code = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp),
+            placeholder = { Text("예: K7Q2MX 또는 482917", color = C.Dim) },
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, color = C.Ink),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters),
+        )
+        P("형제는 영문·숫자 코드, 부모님은 숫자만 있는 코드예요. 다음에서 휴대폰 번호로 로그인해요.", 13, C.Dim)
+    }
+}
+
+/** 초대 코드가 숫자만이면 부모님 폰 연결 코드 */
+fun invitedParent(): Boolean = Session.inviteCode.length == 6 && Session.inviteCode.all { it.isDigit() }
+
 /** 03 휴대폰 번호. 시연용: 실제 문자는 보내지 않는다 */
 @Composable
 fun PhoneScreen(onClose: () -> Unit, onNext: () -> Unit) {
@@ -239,7 +271,7 @@ fun PhoneScreen(onClose: () -> Unit, onNext: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         RowGap {
             Field(phone, { phone = digits(it, 11) }, "010-1234-5678", KeyboardType.Phone, Modifier.weight(1f))
-            Btn("인증번호 받기", { Session.phone = phone; onNext() }, Modifier, bg = C.Bg, fg = C.Ink, border = C.Line, fontSize = 15, enabled = ok)
+            Btn("인증번호 받기", { Session.phone = phone; onNext() }, Modifier.width(136.dp), bg = C.Bg, fg = C.Ink, border = C.Line, fontSize = 15, enabled = ok)
         }
         P("시연용 로그인이에요. 아무 번호나 넣어도 되고, 실제 문자는 보내지 않아요.", 13, C.Dim)
     }
@@ -258,7 +290,7 @@ fun CodeScreen(onClose: () -> Unit, onNext: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         RowGap {
             Field(Session.phone, {}, "", KeyboardType.Phone, Modifier.weight(1f), enabled = false)
-            Btn("재전송", { left = 180 }, Modifier, bg = C.Bg, fg = C.Ink, border = C.Line, fontSize = 15)
+            Btn("재전송", { left = 180 }, Modifier.width(104.dp), bg = C.Bg, fg = C.Ink, border = C.Line, fontSize = 15)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Field(code, { code = digits(it, 6) }, "입력", KeyboardType.Number, Modifier.weight(1f))
@@ -302,30 +334,86 @@ private fun Check(on: Boolean) {
 }
 
 /** 07 프로필 입력. 시연 가구의 삼 남매 중 한 명으로 들어간다 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MeScreen(onNext: () -> Unit) {
     var id by remember { mutableStateOf(Session.guardianId.value) }
     var name by remember { mutableStateOf(demoFamily.first { it.first == id }.second) }
     var relation by remember { mutableStateOf(if (id == 102L) "아들" else "딸") }
+    var other by remember { mutableStateOf("") }
     var lives by remember { mutableStateOf(demoFamily.first { it.first == id }.third.substringAfter("· ")) }
-    Page(bottom = { Btn("다음", { Session.myName = name.ifBlank { "김민지" }; Session.setGuardian(id); onNext() }) }) {
-        Spacer(Modifier.height(48.dp))
+    val relations = listOf("딸", "아들", "며느리", "사위", "손주", "조카", "그 밖에")
+    Page(bottom = { Btn("다음", { Session.myName = name.ifBlank { "김민지" }; Session.setGuardian(id); onNext() }, enabled = name.isNotBlank() && (relation != "그 밖에" || other.isNotBlank())) }) {
+        Spacer(Modifier.height(12.dp))
         H("프로필 입력", 25)
         P("형제가 나를 알아볼 수 있도록 입력하세요.", 15)
         Label("이름")
-        Field(name, { name = it })
+        Field(name, { name = it.take(20) })
         Label("부모님과의 관계")
-        Segments(listOf("딸", "아들", "그 밖에"), relation) { relation = it }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            relations.forEach { r -> ChoiceChip(r, r == relation) { relation = r } }
+        }
+        if (relation == "그 밖에") Field(other, { other = it.take(10) }, "예: 사촌, 이모, 이웃")
         Label("사는 곳")
-        Field(lives, { lives = it })
-        P("형제 중 누가 병원에 가까운지 정할 때 써요.", 13)
-        Label("시연 가족에서 고르기")
+        AddressField(lives, regionOnly = true, placeholder = "동네 이름으로 찾기 (예: 마포구)") { lives = it }
+        P("형제 중 누가 병원에 가까운지 정할 때 써요. 구까지만 저장해요.", 13)
+        Label("시연 가족에서 고르기 (시연용)")
         RowGap {
             demoFamily.forEach { (gid, n, info) ->
                 SmallBtn(n, { id = gid; name = n; relation = info.substringBefore(" ·"); lives = info.substringAfter("· ") }, Modifier.weight(1f), primary = id == gid)
             }
         }
     }
+}
+
+/** 고르기 칩 (하나만) */
+@Composable
+fun ChoiceChip(text: String, on: Boolean, onClick: () -> Unit) {
+    Text(text, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (on) C.Blue else C.ChipInk,
+        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) C.BlueBg else C.ChipBg)
+            .border(1.dp, if (on) C.Blue else C.ChipBg, RoundedCornerShape(20.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp))
+}
+
+/**
+ * 주소 고르기: 글자를 넣으면 서버(카카오 주소 검색)에서 실제 주소를 찾아 목록으로 보여 주고, 골라야 들어간다.
+ * regionOnly 면 "서울 마포구"까지만 넣는다. 검색을 못 쓰면(키 없음·연결 안 됨) 적은 그대로 쓴다.
+ */
+@Composable
+fun AddressField(value: String, regionOnly: Boolean, placeholder: String, onPick: (String) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var hits by remember { mutableStateOf<List<com.meonjeobom.app.data.AddressHit>>(emptyList()) }
+    var editing by remember { mutableStateOf(value.isBlank()) }
+    var offline by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(query) {
+        if (query.length < 2) { hits = emptyList(); note = null; return@LaunchedEffect }
+        delay(350)
+        runCatching { IncidentStore.api.findAddress(query) }
+            .onSuccess { hits = it; offline = false; note = if (it.isEmpty()) "찾는 주소가 없어요. 동 이름이나 도로명으로 찾아 보세요" else null }
+            .onFailure { hits = emptyList(); offline = true; note = "주소 검색을 쓸 수 없어 적은 그대로 넣어요" }
+    }
+    if (!editing) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, C.Line, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(value, fontSize = 16.sp, color = C.Ink, modifier = Modifier.weight(1f))
+            Text("바꾸기", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue, modifier = Modifier.clickable { editing = true; query = "" }.padding(4.dp))
+        }
+        return
+    }
+    Field(query, { query = it.take(60) }, placeholder)
+    hits.take(6).forEach { h ->
+        val shown = if (regionOnly) h.region else h.label
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.Card).clickable { onPick(shown); editing = false; query = ""; hits = emptyList() }
+            .padding(horizontal = 14.dp, vertical = 11.dp)) {
+            Text(shown, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+            if (!regionOnly && !h.jibun.isNullOrBlank() && h.jibun != h.label) Text(h.jibun, fontSize = 13.sp, color = C.Gray)
+            if (regionOnly) Text(h.label, fontSize = 13.sp, color = C.Gray)
+        }
+    }
+    if (note != null) P(note!!, 13, if (offline) C.Gray else C.Sub)
+    if (offline && query.isNotBlank()) Text("'$query'(으)로 넣기", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue,
+        modifier = Modifier.clickable { onPick(query.trim()); editing = false }.padding(vertical = 6.dp))
 }
 
 /** 08 환영 */
@@ -342,51 +430,48 @@ fun WelcomeScreen(onNext: () -> Unit) {
     }
 }
 
-/** 09 서비스 소개 */
+/** 09 서비스 소개: 한 화면에 다 보이게 (작은 폰이면 가운데만 스크롤) */
 @Composable
 fun IntroScreen(onNext: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.Bg)) {
-        Column(Modifier.fillMaxWidth().background(Beige).systemBarsPadding().padding(20.dp)) {
-            Spacer(Modifier.height(40.dp))
-            Title("AI 에이전트가\n우리 가족의 결정을\n도와드려요")
-            Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().height(100.dp).background(Color(0x66FFFFFF)), contentAlignment = Alignment.Center) { Text("캐릭터 이미지 자리", fontSize = 13.sp, color = Color(0xFF8B6B4A)) }
+        Column(Modifier.fillMaxWidth().background(Beige).systemBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 22.dp)) {
+            Text("AI 에이전트가\n우리 가족의 결정을 도와드려요", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 34.sp)
         }
-        Column(Modifier.weight(1f).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            H("이용 가능한 서비스", 19)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            H("이용 가능한 서비스", 18)
             listOf(
                 listOf(Triple("🚨", "사고 대응", "응급실·112를 먼저 찾고 할 일을 정리해요"), Triple("👥", "역할 나누기", "형제가 누가 무엇을 할지 함께 정해요")),
-                listOf(Triple("🧾", "비용·보험 계산", "걸리는 담보와 실제 부담을 알려 줘요"), Triple("📞", "AI 안부전화", "하루 두 번 안부를 묻고 결과를 알려요")),
+                listOf(Triple("🧾", "비용·보험 계산", "걸리는 담보와 실제 부담을 알려 줘요"), Triple("📞", "AI 안부전화", "정한 시간에 안부를 묻고 결과를 알려요")),
             ).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { (icon, t, d) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(C.Card).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(icon, fontSize = 24.sp)
-                            H(t, 17)
-                            P(d)
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(C.Card).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(icon, fontSize = 22.sp)
+                            H(t, 16)
+                            P(d, 13)
                         }
                     }
                 }
             }
         }
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp).systemBarsPadding()) { Btn("가족 연결 시작하기", onNext) }
+        Column(Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) { Btn("가족 연결 시작하기", onNext) }
     }
 }
 
 /** 10 부모님 정보 */
 @Composable
 fun OnboardParentScreen(onBack: () -> Unit, onNext: () -> Unit) {
-    var name by remember { mutableStateOf("김순자") }
-    var year by remember { mutableStateOf("1947") }
+    var name by remember { mutableStateOf("") }
+    var year by remember { mutableStateOf("") }
     var call by remember { mutableStateOf("어머니") }
-    var address by remember { mutableStateOf("서울 중구 [예시 주소]") }
-    var phone by remember { mutableStateOf("010-0000-0000") }
-    Page("부모님 정보", onBack, bottom = { Btn("다음", onNext) }) {
+    var address by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    Page("부모님 정보", onBack, bottom = { Btn("다음", onNext, enabled = name.isNotBlank() && address.isNotBlank()) }) {
         Steps(1)
         H("어머니를 알려 주세요", 25)
         RowGap {
-            Column(Modifier.weight(2f)) { Label("이름"); Field(name, { name = it }) }
-            Column(Modifier.weight(1f)) { Label("태어난 해"); Field(year, { year = digits(it, 4) }, keyboard = KeyboardType.Number) }
+            Column(Modifier.weight(2f)) { Label("이름"); Field(name, { name = it.take(20) }, "예: 김순자") }
+            Column(Modifier.weight(1f)) { Label("태어난 해"); Field(year, { year = digits(it, 4) }, "1947", keyboard = KeyboardType.Number) }
         }
         Label("부르는 말")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -397,114 +482,193 @@ fun OnboardParentScreen(onBack: () -> Unit, onNext: () -> Unit) {
             }
         }
         Label("집 주소")
-        Field(address, { address = it })
-        P("가까운 응급실·지구대·센터를 찾는 데만 써요", 13)
+        AddressField(address, regionOnly = false, placeholder = "동·도로명·아파트 이름으로 찾기") { address = it }
+        P("목록에서 골라야 가까운 응급실·지구대·센터를 정확히 찾아요. 동·호수는 넣지 않아요.", 13)
         Label("어머니 전화번호")
-        Field(phone, { phone = it }, keyboard = KeyboardType.Phone)
-        P("안부전화를 이 번호로 걸어요. 시연에서는 등록된 시연 가구(김순자 어머님)로 이어져요.", 13)
+        Field(phone, { phone = digits(it, 11) }, "010-1234-5678", keyboard = KeyboardType.Phone)
+        P("AI 안부전화를 이 번호로 걸어요. 시연에서는 등록된 시연 가구(김순자 어머님)로 이어져요.", 13)
     }
 }
 
-/** 11 건강 정보 */
+/** 11 건강 정보: 빈 칸에서 시작한다. 약 봉투·지병·알레르기·혈액형·다니는 병원·장기요양 등급을 자녀가 넣는다 */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OnboardHealthScreen(onBack: () -> Unit, onNext: () -> Unit) {
-    var health by remember { mutableStateOf<Health?>(null) }
+fun OnboardHealthScreen(onBack: () -> Unit, onNext: () -> Unit, edit: Boolean = false) {
     var meds by remember { mutableStateOf<List<String>>(emptyList()) }
     var conds by remember { mutableStateOf<List<String>>(emptyList()) }
     var allergies by remember { mutableStateOf<List<String>>(emptyList()) }
-    var changed by remember { mutableStateOf(false) }
+    var blood by remember { mutableStateOf<String?>(null) }
+    var hospital by remember { mutableStateOf("") }
+    var grade by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        runCatching { IncidentStore.api.health(Session.seniorId) }.onSuccess {
-            health = it
-            if (!changed) { meds = it.medicines.orEmpty(); conds = it.conditions.orEmpty(); allergies = it.allergies.orEmpty() }
+    // 고치기(어머니 정보에서 열 때)는 저장된 값에서 시작, 처음 가입은 빈 칸에서 시작
+    LaunchedEffect(edit) {
+        if (edit) runCatching { IncidentStore.api.health(Session.seniorId) }.onSuccess {
+            meds = it.medicines.orEmpty(); conds = it.conditions.orEmpty(); allergies = it.allergies.orEmpty()
+            blood = it.bloodType; hospital = it.hospital.orEmpty(); grade = it.careGrade
         }
     }
+    val empty = !edit && meds.isEmpty() && conds.isEmpty() && allergies.isEmpty() && blood == null && hospital.isBlank() && grade == null
     fun next() {
-        if (!changed) { onNext(); return }
+        if (empty) { onNext(); return }
+        saving = true; message = null
         scope.launch {
-            val h = health ?: Health(null, null, null, null)
-            runCatching { IncidentStore.api.saveHealthByGuardian(Session.seniorId, h.copy(medicines = meds, conditions = conds, allergies = allergies)) }
-            onNext()
+            runCatching { IncidentStore.api.saveHealthByGuardian(Session.seniorId, Health(meds, conds, allergies, hospital.ifBlank { null }, blood, grade)) }
+                .onSuccess { saving = false; onNext() }
+                .onFailure { saving = false; message = com.meonjeobom.app.data.errorMessage(it) + " · 나중에 '어머니 정보'에서 넣어도 돼요" }
         }
     }
-    Page("건강 정보", onBack, bottom = { Btn("다음", { next() }) }) {
-        Steps(2)
+    Page("건강 정보", onBack, bottom = {
+        if (message != null) P(message!!, 14, C.RedInk)
+        Btn(if (saving) "저장 중…" else if (edit) "저장" else if (empty) "건너뛰기" else "다음", { if (!saving) next() })
+    }) {
+        if (!edit) Steps(2)
         H("사고가 나면 바로 쓸\n어머니 정보를 넣어 주세요", 23)
-        MedScan(big = false) { read -> meds = MedOcr.merge(meds, read); changed = true }
-        MedListEditor(meds, big = false) { meds = it; changed = true }
+        MedScan(big = false) { read -> meds = MedOcr.merge(meds, read) }
+        MedListEditor(meds, big = false) { meds = it }
         TagSearch("지병", "찾기 (예: 혈압, 당뇨, I10)", conds, Tone.GREEN, big = false,
-            search = { IncidentStore.api.findConditions(it) }) { conds = it; changed = true }
+            search = { IncidentStore.api.findConditions(it) }) { conds = it }
         TagSearch("알레르기", "찾기 (예: 페니실린, 계란)", allergies, Tone.RED, big = false,
-            search = { IncidentStore.api.findAllergies(it) }) { allergies = it; changed = true }
-        Card {
-            val h = health
-            KeyValue("혈액형", "A형 Rh+"); Divider()
-            KeyValue("다니는 병원", h?.hospital ?: "[예시] 성모내과"); Divider()
-            KeyValue("장기요양 등급", "없음", C.Gray)
+            search = { IncidentStore.api.findAllergies(it) }) { allergies = it }
+        Label("혈액형")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("A형 Rh+", "B형 Rh+", "O형 Rh+", "AB형 Rh+", "A형 Rh-", "B형 Rh-", "O형 Rh-", "AB형 Rh-", "모름").forEach { b ->
+                ChoiceChip(b, blood == b) { blood = if (blood == b) null else b }
+            }
         }
-        Card(color = C.BlueBg2) {
-            H("다음 단계에서 할 일", 15)
-            P("3 · 형제 초대 링크 보내기\n4 · 어머니 폰 연결 → 어머니가 건강·보험·통화 요약 공유를 직접 골라요", 14, C.Sub)
+        Label("다니는 병원")
+        Field(hospital, { hospital = it.take(40) }, "예: 성모내과")
+        Label("장기요양 등급")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("없음", "1등급", "2등급", "3등급", "4등급", "5등급", "인지지원등급", "신청 중", "모름").forEach { g ->
+                ChoiceChip(g, grade == g) { grade = if (grade == g) null else g }
+            }
         }
-        P("주민번호와 상세 주소는 받지 않아요. 어머니가 동의하기 전에는 가족에게 보이지 않아요.", 13)
+        P("모르는 칸은 비워 두고 넘어가도 돼요. 주민번호와 상세 주소는 받지 않아요. 어머니가 동의하기 전에는 가족에게 보이지 않아요.", 13)
     }
 }
 
-/** 12 형제 초대 */
+/** 11-1 보험 등록 (자녀): 보장내용 캡처를 올리면 서버가 읽어 담보를 등록한다. 보험은 자녀 쪽에서만 넣는다 */
 @Composable
-fun OnboardFamilyScreen(onBack: () -> Unit, onNext: () -> Unit) {
-    var copied by remember { mutableStateOf(false) }
-    var sent by remember { mutableStateOf(false) }
-    val me = Session.guardianId.value
-    Page("형제 초대", onBack, bottom = {
-        Btn(if (sent) "초대를 보냈어요 (시연: 실제로는 안 나가요)" else "카카오톡으로 초대 보내기", { sent = true }, bg = Color(0xFFFEE500), fg = C.Ink, fontSize = 16)
-        GrayBtn("다음", onNext)
-    }) {
-        Steps(3)
-        H("형제를 초대해요", 25)
-        P("사고가 나면 여기 있는 가족에게 같은 내용이 동시에 가요.", 15)
+fun OnboardInsuranceScreen(onBack: () -> Unit, onNext: () -> Unit, edit: Boolean = false) {
+    val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var policies by remember { mutableStateOf<List<Policy>>(emptyList()) } // 이 화면에서 올린 것만 (예시를 미리 보여 주지 않는다)
+    var message by remember { mutableStateOf<String?>(null) }
+    var reading by remember { mutableStateOf(false) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(10),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        reading = true; message = null
+        scope.launch {
+            runCatching {
+                val parts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    uris.mapIndexed { i, uri ->
+                        val mime = context.contentResolver.getType(uri) ?: "image/png"
+                        val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                        okhttp3.MultipartBody.Part.createFormData("images", "capture$i", okhttp3.RequestBody.create(okhttp3.MediaType.parse(mime), bytes))
+                    }
+                }
+                IncidentStore.api.uploadInsuranceByGuardian(Session.seniorId, parts)
+            }.onSuccess { policies = it }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+            reading = false
+        }
+    }
+    Page("보험 등록", onBack, bottom = { Btn(if (edit) "닫기" else if (policies.isEmpty()) "건너뛰기" else "다음", onNext) }) {
+        if (!edit) Steps(3)
+        H("어머니 보험을\n한 번만 올려 두세요", 23)
         Card {
-            demoFamily.forEach { (id, name, info) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(id, name, 34.dp)
-                    Gap(12.dp)
-                    Column(Modifier.weight(1f)) { H(name + if (id == me) " (나)" else "", 15); P(info, 13) }
-                    if (id == me) Chip("연결", Tone.GREEN) else if (sent) Chip("초대 보냄", Tone.ORANGE) else Chip("수락", Tone.GREEN)
+            P("보험 앱에서 보장내용 화면을 열고 길게 캡처(스크롤 캡처)해 주세요. 여러 장도 돼요.", 15, C.Sub)
+            Box(Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, C.Dim, RoundedCornerShape(14.dp)).clickable(enabled = !reading) {
+                picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }, contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (reading) { H("AI가 캡처를 읽는 중이에요…", 16, C.Blue); P("30초쯤 걸려요", 13) }
+                    else { Text("↑", fontSize = 22.sp, color = C.Sub); H("캡처 올리기", 16, C.Sub) }
                 }
             }
+            if (message != null) P(message!!, 14, C.RedInk)
+            Text("시연용 보험 넣기", fontSize = 13.sp, color = C.Gray, modifier = Modifier.clickable(enabled = !reading) {
+                scope.launch {
+                    runCatching { IncidentStore.api.demoInsuranceByGuardian(Session.seniorId) }.onSuccess { policies = it; message = null }
+                        .onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+                }
+            }.padding(vertical = 4.dp))
         }
-        Card {
+        if (policies.isNotEmpty()) Card(color = C.Bg, border = C.Blue) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { P("초대 링크", 13); H("hamkkeieum.app/i/[코드]", 15) }
-                Text(if (copied) "복사됨" else "복사", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.ChipInk,
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(C.ChipBg).clickable { copied = true }.padding(horizontal = 12.dp, vertical = 7.dp))
+                Text("보험 ${policies.size}개, 담보 ${policies.sumOf { it.coverageCount }}개를 읽었어요", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
+                Chip("완료", Tone.GREEN)
+            }
+            policies.forEach { p ->
+                Divider()
+                KeyValue(p.product.replace("무배당 ", "").let { if (it.length > 26) it.take(26) + "…" else it },
+                    if (p.kind == "SILSON") "${p.silsonGeneration ?: ""}세대 실손" else "담보 ${p.coverageCount}개", C.Gray)
             }
         }
+        P("이름·주민번호·증권번호는 저장하지 않고, 캡처 사진도 서버에 남기지 않아요. 어머니가 '보험' 공유를 켜야 올릴 수 있어요.", 13)
     }
 }
 
-/** 13 어머니 폰 연결 */
+/** 초대 코드·연결 번호를 카카오톡·문자 등 고르는 앱으로 보낸다 (받는 사람은 그 앱에서 고른다) */
+fun shareText(context: android.content.Context, text: String) {
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+    context.startActivity(android.content.Intent.createChooser(send, "보낼 앱 고르기").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+/** 12 형제 초대: 아직 형제 정보는 모른다 → 초대 코드를 보내고, 형제가 들어오면 가족 탭에 보인다 */
 @Composable
-fun OnboardConnectScreen(onBack: () -> Unit, onDone: () -> Unit) {
-    var sent by remember { mutableStateOf(false) }
-    Page("어머니 폰 연결", onBack, bottom = {
-        Btn(if (sent) "보냈어요 (시연: 실제 문자는 안 나가요)" else "어머니께 문자로 보내기", { sent = true })
-        GrayBtn("홈으로", onDone)
+fun OnboardFamilyScreen(onBack: () -> Unit, onNext: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    val code = Session.familyInvite
+    val text = "[함께이음] 어머니 일을 형제가 같이 챙기려고 초대해요.\n앱을 설치하고 '가족에게 초대받았어요'를 눌러 이 코드를 넣어 주세요: $code"
+    Page("형제 초대", onBack, bottom = {
+        Btn("초대 메시지 보내기", { shareText(context, text) })
+        GrayBtn("나중에 할게요", onNext)
     }) {
         Steps(4)
+        H("형제를 초대해요", 25)
+        P("사고가 나면 가족 모두에게 같은 내용이 동시에 가요. 초대를 받은 형제가 들어오면 '가족' 탭에 보여요.", 15)
+        Card(pad = 22.dp) {
+            Text("형제 초대 코드", fontSize = 14.sp, color = C.Gray, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text(code, fontSize = 36.sp, fontWeight = FontWeight.Bold, color = C.Blue, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), letterSpacing = 5.sp)
+            Text(if (copied) "복사했어요" else "코드 복사", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.ChipInk, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.ChipBg)
+                    .clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(code)); copied = true }.padding(vertical = 10.dp))
+        }
+        P("'초대 메시지 보내기'를 누르면 카카오톡·문자 중 보낼 앱과 받을 사람을 고를 수 있어요.", 13)
+    }
+}
+
+/** 13 어머니 폰 연결: 어머니 폰이 연결됐는지는 여기서 알 수 없으니 순서만 보여 준다 */
+@Composable
+fun OnboardConnectScreen(onBack: () -> Unit, onDone: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val code = "482917"
+    Page("어머니 폰 연결", onBack, bottom = {
+        Btn("홈으로", onDone)
+        GrayBtn("코드를 다른 앱으로 보내기", { shareText(context, "[함께이음] 어머니 폰에 함께이음을 설치하고 '부모님이에요'를 고른 뒤 이 숫자를 넣어 주세요: $code") })
+    }) {
+        Steps(5)
         H("어머니 폰에서\n이 숫자를 넣어 주세요", 25)
         Card(pad = 24.dp) {
             Text("가족 코드 · 24시간 동안 쓸 수 있어요", fontSize = 14.sp, color = C.Gray, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            Text("482 917", fontSize = 42.sp, fontWeight = FontWeight.Bold, color = C.Blue, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), letterSpacing = 6.sp)
+            Text(code.chunked(3).joinToString(" "), fontSize = 42.sp, fontWeight = FontWeight.Bold, color = C.Blue, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), letterSpacing = 6.sp)
         }
         Card {
-            listOf("1 · 어머니 폰에 함께이음 설치" to ("완료" to Tone.GREEN), "2 · '부모님이에요' 고르고 숫자 입력" to ("기다리는 중" to Tone.ORANGE),
-                "3 · 알려 줄 항목 고르기 (동의)" to ("다음" to Tone.GRAY), "4 · 보험 등록" to ("다음" to Tone.GRAY)).forEachIndexed { i, (t, c) ->
-                if (i > 0) Divider()
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(t, fontSize = 15.sp, color = C.Ink, modifier = Modifier.weight(1f))
-                    Chip(c.first, c.second)
+            H("어머니 폰에서 할 일", 16)
+            listOf("함께이음 설치", "'부모님이에요' 고르기", "이 숫자 6개 넣기", "자녀에게 알려 줄 항목 고르기 (동의)").forEachIndexed { i, t ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(26.dp).clip(CircleShape).background(C.BlueBg), contentAlignment = Alignment.Center) {
+                        Text("${i + 1}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+                    }
+                    Gap(12.dp)
+                    Text(t, fontSize = 15.sp, color = C.Ink)
                 }
             }
         }
@@ -567,117 +731,5 @@ fun ParentConfirmScreen(onYes: () -> Unit, onNo: () -> Unit) {
             }
         }
         P("맞으면 이 세 사람에게만 어머님 소식이 가요.", 16)
-    }
-}
-
-/** 17 약과 지병 (부모님): 약 봉투 사진(카메라·갤러리·파일)으로 약 이름을 채우고, 지병·알레르기는 찾아서 넣고, 고쳐서 저장 */
-@Composable
-fun ParentHealthScreen(onNext: () -> Unit) {
-    var health by remember { mutableStateOf<Health?>(null) }
-    var meds by remember { mutableStateOf<List<String>>(emptyList()) }
-    var conds by remember { mutableStateOf<List<String>>(emptyList()) }
-    var allergies by remember { mutableStateOf<List<String>>(emptyList()) }
-    var changed by remember { mutableStateOf(false) }
-    var off by remember { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        runCatching { IncidentStore.api.health(Session.seniorId) }
-            .onSuccess {
-                health = it
-                if (!changed) { meds = it.medicines.orEmpty(); conds = it.conditions.orEmpty(); allergies = it.allergies.orEmpty() }
-            }
-            .onFailure { off = true }
-    }
-    fun next() {
-        if (!changed || off) { onNext(); return }
-        saving = true
-        scope.launch {
-            val h = health ?: Health(null, null, null, null)
-            runCatching { IncidentStore.api.saveHealth(Session.seniorId, h.copy(medicines = meds, conditions = conds, allergies = allergies)) }
-            saving = false
-            onNext()
-        }
-    }
-    Page(bottom = { Btn(if (saving) "저장 중..." else "다음", { if (!saving) next() }, height = 62.dp, fontSize = 20) }) {
-        Spacer(Modifier.height(24.dp))
-        Text("드시는 약을\n알려 주세요", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 39.sp)
-        if (off) {
-            Card(color = C.ChipBg) { P("'약·지병' 공유를 꺼 두셨어요. 넘어가셔도 돼요.", 17, C.Sub) }
-        } else {
-            MedScan(big = true) { read -> meds = MedOcr.merge(meds, read); changed = true }
-            MedListEditor(meds, big = true) { meds = it; changed = true }
-            TagSearch("앓고 계신 병", "찾기 (예: 혈압, 당뇨, 관절)", conds, Tone.GREEN, big = true,
-                search = { IncidentStore.api.findConditions(it) }) { conds = it; changed = true }
-            TagSearch("알레르기", "찾기 (예: 페니실린, 계란)", allergies, Tone.RED, big = true,
-                search = { IncidentStore.api.findAllergies(it) }) { allergies = it; changed = true }
-            P("자녀가 대신 넣어도 돼요. 이 정보는 119와 병원에만 전해요.", 16)
-        }
-    }
-}
-
-/** 18 보험 등록 (부모님): 보장내용 캡처를 고르면 서버가 Gemini 로 읽어 담보를 등록한다. 시연용 보험 넣기도 남겨 둔다 */
-@Composable
-fun ParentInsuranceScreen(onDone: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var policies by remember { mutableStateOf<List<Policy>>(emptyList()) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var reading by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { runCatching { IncidentStore.api.insurance(Session.seniorId) }.onSuccess { policies = it } }
-    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(10),
-    ) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        reading = true; message = null
-        scope.launch {
-            runCatching {
-                val parts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    uris.mapIndexed { i, uri ->
-                        val mime = context.contentResolver.getType(uri) ?: "image/png"
-                        val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-                        okhttp3.MultipartBody.Part.createFormData("images", "capture$i", okhttp3.RequestBody.create(okhttp3.MediaType.parse(mime), bytes))
-                    }
-                }
-                IncidentStore.api.uploadInsurance(Session.seniorId, parts)
-            }.onSuccess { policies = it }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
-            reading = false
-        }
-    }
-    Page(bottom = { Btn("다 됐어요", onDone, height = 62.dp, fontSize = 20) }) {
-        Spacer(Modifier.height(16.dp))
-        P("마지막 단계", 15)
-        Text("보험을 한 번만\n올려 두세요", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 39.sp)
-        Card {
-            P("보험 앱에서 보장내용 화면을 열고 길게 캡처(스크롤 캡처)해 주세요.", 16, C.Sub)
-            Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, C.Dim, RoundedCornerShape(14.dp)).clickable(enabled = !reading) {
-                picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }, contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (reading) { H("AI가 캡처를 읽는 중이에요…", 17, C.Blue); P("30초쯤 걸려요", 14) }
-                    else { Text("↑", fontSize = 22.sp, color = C.Sub); H("캡처 올리기", 17, C.Sub) }
-                }
-            }
-            if (message != null) P(message!!, 15, C.RedInk)
-            Text("시연용 보험 넣기", fontSize = 14.sp, color = C.Gray, modifier = Modifier.clickable(enabled = !reading) {
-                scope.launch {
-                    runCatching { IncidentStore.api.demoInsurance(Session.seniorId) }.onSuccess { policies = it; message = null }
-                        .onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
-                }
-            }.padding(vertical = 4.dp))
-        }
-        if (policies.isNotEmpty()) Card(color = C.Bg, border = C.Blue) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("보험 ${policies.size}개, 담보 ${policies.sumOf { it.coverageCount }}개를 읽었어요", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
-                Chip("완료", Tone.GREEN)
-            }
-            policies.forEach { p ->
-                Divider()
-                KeyValue(p.product.replace("무배당 ", "") .let { if (it.length > 26) it.take(26) + "…" else it },
-                    if (p.kind == "SILSON") "${p.silsonGeneration ?: ""}세대 실손" else "담보 ${p.coverageCount}개", C.Gray)
-            }
-            P("사고가 나면 이 중 해당하는 담보만 골라 보여 드려요.", 15)
-        }
-        Card(color = C.ChipBg) { P("이름·주민번호·증권번호는 저장하지 않고, 캡처 사진도 서버에 남기지 않아요.", 15, C.Sub) }
     }
 }

@@ -13,7 +13,9 @@
     "medicines": ["아모디핀 5mg 아침", "메트포르민 500mg 아침·저녁", "아스피린 100mg 아침"],
     "conditions": ["고혈압", "당뇨"],
     "allergies": ["페니실린"],
-    "hospital": "[예시] 성모내과"
+    "hospital": "성모내과",
+    "bloodType": "A형 Rh+",
+    "careGrade": "없음"
   },
   "policies": [
     {"insurer": "삼성화재", "product": "무배당 삼성화재 다이렉트 실손의료비보험", "version": "2207.2", "kind": "SILSON", "silsonGeneration": 4,

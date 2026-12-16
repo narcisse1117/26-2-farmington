@@ -4,6 +4,7 @@ package com.meonjeobom.app.ui
 object Routes {
     // 가입 (시연용 로그인: 실제 문자는 보내지 않는다)
     const val START = "start"
+    const val INVITE = "invite"
     const val PERMISSION = "permission"
     const val PHONE = "auth/phone"
     const val CODE = "auth/code"
@@ -14,6 +15,7 @@ object Routes {
     const val INTRO = "guardian/intro"
     const val ONBOARD_PARENT = "guardian/onboard/parent"
     const val ONBOARD_HEALTH = "guardian/onboard/health"
+    const val ONBOARD_INSURANCE = "guardian/onboard/insurance"
     const val ONBOARD_FAMILY = "guardian/onboard/family"
     const val ONBOARD_CONNECT = "guardian/onboard/connect"
 
@@ -21,15 +23,11 @@ object Routes {
     const val PARENT_CODE = "parent/code"
     const val PARENT_CONFIRM = "parent/confirm"
     const val PARENT_CONSENT = "parent/consent"
-    const val PARENT_HEALTH = "parent/health"
-    const val PARENT_INSURANCE = "parent/insurance"
     const val PARENT = "parent"
     const val PARENT_SOS = "parent/sos"
     const val PARENT_MEDICAL = "parent/medical"
     const val PARENT_STATUS = "parent/status"
-    const val PARENT_BUDDY = "parent/buddy"
     const val PARENT_LOCK = "parent/lock-card"
-    const val PARENT_RECOVERY = "parent/recovery"
 
     // 자녀
     const val GUARDIAN = "guardian"

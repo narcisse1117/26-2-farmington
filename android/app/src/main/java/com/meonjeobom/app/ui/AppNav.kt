@@ -34,7 +34,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     fun ready() = nav.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
     val back: () -> Unit = { if (ready()) nav.popBackStack() }
     fun go(route: String) { if (ready()) nav.navigate(route) }
-    fun toStart() { Session.signOut(); nav.navigate(Routes.START) { popUpTo(nav.graph.id) { inclusive = true } } }
+    fun toStart() { Session.signOut(); Session.inviteCode = ""; nav.navigate(Routes.START) { popUpTo(nav.graph.id) { inclusive = true } } }
     /** 가입이 끝나면 홈으로: 가입 화면들은 기록에서 지운다 */
     fun home(role: String, route: String) { Session.signIn(role); nav.navigate(route) { popUpTo(nav.graph.id) { inclusive = true } } }
     /** 사고가 열리면 사고 탭으로: 입구 화면들은 기록에서 지운다 */
@@ -50,36 +50,37 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
 
     NavHost(navController = nav, startDestination = start) {
         // 가입 (시연용 로그인)
-        composable(Routes.START) { StartScreen(onStart = { go(Routes.PERMISSION) }, onInvited = { go(Routes.PERMISSION) }) }
+        composable(Routes.START) { StartScreen(onStart = { Session.inviteCode = ""; go(Routes.PERMISSION) }, onInvited = { go(Routes.INVITE) }) }
+        // 초대받은 가족: 코드부터 넣고 로그인 → 형제는 프로필만, 부모님은 가족 확인으로 바로
+        composable(Routes.INVITE) { InviteCodeScreen(onClose = back, onNext = { go(Routes.PERMISSION) }) }
         composable(Routes.PERMISSION) { PermissionScreen(onAllow = { go(Routes.PHONE) }) }
         composable(Routes.PHONE) { PhoneScreen(onClose = back, onNext = { go(Routes.CODE) }) }
         composable(Routes.CODE) { CodeScreen(onClose = back, onNext = { go(Routes.TERMS) }) }
-        composable(Routes.TERMS) { TermsScreen(onNext = { go(Routes.ROLE) }) }
+        composable(Routes.TERMS) {
+            TermsScreen(onNext = { go(if (Session.inviteCode.isBlank()) Routes.ROLE else if (invitedParent()) Routes.PARENT_CONFIRM else Routes.ME) })
+        }
         composable(Routes.ROLE) { RoleScreen(onGuardian = { go(Routes.ME) }, onParent = { go(Routes.PARENT_CODE) }) }
-        composable(Routes.ME) { MeScreen(onNext = { go(Routes.WELCOME) }) }
+        composable(Routes.ME) { MeScreen(onNext = { if (Session.inviteCode.isBlank()) go(Routes.WELCOME) else home("guardian", Routes.GUARDIAN) }) }
         composable(Routes.WELCOME) { WelcomeScreen(onNext = { go(Routes.INTRO) }) }
         composable(Routes.INTRO) { IntroScreen(onNext = { go(Routes.ONBOARD_PARENT) }) }
         composable(Routes.ONBOARD_PARENT) { OnboardParentScreen(onBack = back, onNext = { go(Routes.ONBOARD_HEALTH) }) }
-        composable(Routes.ONBOARD_HEALTH) { OnboardHealthScreen(onBack = back, onNext = { go(Routes.ONBOARD_FAMILY) }) }
+        composable(Routes.ONBOARD_HEALTH) { OnboardHealthScreen(onBack = back, onNext = { go(Routes.ONBOARD_INSURANCE) }) }
+        composable(Routes.ONBOARD_INSURANCE) { OnboardInsuranceScreen(onBack = back, onNext = { go(Routes.ONBOARD_FAMILY) }) }
         composable(Routes.ONBOARD_FAMILY) { OnboardFamilyScreen(onBack = back, onNext = { go(Routes.ONBOARD_CONNECT) }) }
         composable(Routes.ONBOARD_CONNECT) { OnboardConnectScreen(onBack = back, onDone = { home("guardian", Routes.GUARDIAN) }) }
 
         // 부모님
         composable(Routes.PARENT_CODE) { ParentCodeScreen(onNext = { go(Routes.PARENT_CONFIRM) }) }
         composable(Routes.PARENT_CONFIRM) { ParentConfirmScreen(onYes = { go(Routes.PARENT_CONSENT) }, onNo = back) }
-        composable(Routes.PARENT_CONSENT) { ParentConsentScreen(onDone = { go(Routes.PARENT_HEALTH) }) }
-        composable(Routes.PARENT_HEALTH) { ParentHealthScreen(onNext = { go(Routes.PARENT_INSURANCE) }) }
-        composable(Routes.PARENT_INSURANCE) { ParentInsuranceScreen(onDone = { home("parent", Routes.PARENT) }) }
+        // 약·보험은 자녀 앱에서 넣는다 → 부모님은 동의만 하고 홈으로
+        composable(Routes.PARENT_CONSENT) { ParentConsentScreen(onDone = { home("parent", Routes.PARENT) }) }
         composable(Routes.PARENT) {
-            ParentHomeScreen(onSos = { go(Routes.PARENT_SOS) }, onMedical = { go(Routes.PARENT_MEDICAL) }, onStatus = { go(Routes.PARENT_STATUS) },
-                onBuddy = { go(Routes.PARENT_BUDDY) }, onRecovery = { go(Routes.PARENT_RECOVERY) }, onSettings = { toStart() })
+            ParentShell(onSos = { go(Routes.PARENT_SOS) }, onMedical = { go(Routes.PARENT_MEDICAL) }, onLogout = { toStart() })
         }
         composable(Routes.PARENT_SOS) { ParentSosScreen(sent = true, onBack = back, onStatus = { go(Routes.PARENT_STATUS) }) }
         composable(Routes.PARENT_MEDICAL) { ParentSosScreen(sent = false, onBack = back, onStatus = {}, onLockCard = { go(Routes.PARENT_LOCK) }) }
         composable(Routes.PARENT_STATUS) { ParentStatusScreen(onBack = back) }
-        composable(Routes.PARENT_BUDDY) { ParentBuddyScreen(onBack = back) }
         composable(Routes.PARENT_LOCK) { LockCardScreen(onBack = back) }
-        composable(Routes.PARENT_RECOVERY) { ParentRecoveryScreen(onBack = back, onSos = { go(Routes.PARENT_SOS) }, onStatus = { go(Routes.PARENT_STATUS) }) }
 
         // 자녀
         composable(Routes.GUARDIAN) { GuardianShell(startTab = 0, nav = incidentNav, onAlarm = { nav.navigate(Routes.ALARM) }, onLogout = { toStart() }) }
@@ -101,7 +102,9 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         composable(Routes.EXTRA + "/{name}") { entry ->
             when (entry.arguments?.getString("name")) {
                 "calls" -> CallLogScreen(onBack = back)
-                "parentInfo" -> ParentInfoScreen(onBack = back)
+                "parentInfo" -> ParentInfoScreen(onBack = back, open = { go(Routes.EXTRA + "/" + it) })
+                "healthEdit" -> OnboardHealthScreen(onBack = back, onNext = back, edit = true)
+                "insuranceEdit" -> OnboardInsuranceScreen(onBack = back, onNext = back, edit = true)
                 "alerts" -> AlertsScreen(onBack = back)
                 "fall" -> FallScreen(onBack = back, onConfirmed = { toIncident() })
                 "rehab" -> RehabScreen(onBack = back)

@@ -55,6 +55,7 @@ fun notifyIncidentOnce(context: Context, i: Incident) {
     val key = "incident_${i.seniorId}"
     val mark = "${i.incidentId}@${i.openedAt}"
     if (prefs.getString(key, null) == mark) return
+    if (!com.meonjeobom.app.data.Session.notify) return // 설정에서 알림을 끔
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=

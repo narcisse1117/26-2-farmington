@@ -111,10 +111,24 @@
 | 화면 | 메서드 | 경로 | 본문 |
 | --- | --- | --- | --- |
 | 약·지병 보기 | GET | /api/guardian/parents/{seniorId}/health | |
-| 약·지병 저장 | PUT | /api/guardian/parents/{seniorId}/health | `{"medicines":["아모디핀 5mg 아침"],"conditions":["고혈압"],"allergies":["페니실린"]}` |
-| 약·지병 저장 (부모님 앱) | PUT | /api/senior/{seniorId}/health | 위와 같음 |
+| 약·지병 저장 | PUT | /api/guardian/parents/{seniorId}/health | `{"medicines":["아모디핀 5mg 아침"],"conditions":["고혈압"],"allergies":["페니실린"],"hospital":"성모내과","bloodType":"A형 Rh+","careGrade":"없음"}`. 보내지 않은 칸(null)은 그대로 |
+| 약·지병 저장 (부모님 앱) | PUT | /api/senior/{seniorId}/health | 위와 같음 (지금 앱은 자녀 쪽에서만 넣는다) |
 | 지병 찾기 | GET | /api/catalog/conditions?q=당뇨&limit=12 | → `[{"name":"2형 당뇨병","code":"E11","group":"내분비·대사"}]` |
 | 알레르기 찾기 | GET | /api/catalog/allergies?q=계란 | → `[{"name":"알류(달걀 등)","code":null,"group":"식품"}]` |
+
+- `bloodType`: `A형 Rh+`·`A형 Rh-`·`B형 …`·`O형 …`·`AB형 …`·`모름` · `careGrade`: `없음`·`1등급`~`5등급`·`인지지원등급`·`신청 중`·`모름`. 그 밖의 값은 400
+- 약·건강·보험은 **자녀 앱에서만** 넣는다 (부모님은 동의만). 보험 캡처는 `POST /api/guardian/parents/{seniorId}/insurance/images`
+
+### 2-1. 가족 설정 · 주소 찾기 (자녀 앱)
+
+| 화면 | 메서드 | 경로 | 본문 → 응답 |
+| --- | --- | --- | --- |
+| 설정 읽기 | GET | /api/guardian/parents/{seniorId}/settings | → `{retryMinutes, contactOrder:[101,102,103], contactNames:["김민지",…], handoffMinutes}` |
+| 설정 바꾸기 | PUT | /api/guardian/parents/{seniorId}/settings | `{"retryMinutes":10}` · `{"contactOrder":[103,101,102]}` · `{"handoffMinutes":5}` (보낸 것만 바뀜) → 위와 같음 |
+| 주소 찾기 | GET | /api/catalog/address?q=필동로 | → `[{label:"서울 중구 필동로1길 30 (동국대학교)", jibun, region:"서울 중구", dong:"필동", lat, lng}]`. 카카오 키가 없으면 503 → 적은 그대로 쓰기 |
+
+- `retryMinutes`: 0(안 함)·5·10·30. 정하면 평소에도 안부전화를 안 받으시면 그 시간 뒤 한 번 더 건다 (정하기 전엔 특보 날 집중 확인 가구만)
+- `contactOrder`: 가족이 한 번씩 모두 · `handoffMinutes`: 3·5·10·15. 지금은 저장·표시만 하고, 연락 사다리 순서에는 아직 안 쓴다
 
 - 약 이름은 앱이 약 봉투 사진(카메라·갤러리·파일)에서 **폰 안에서** 읽어 채운다 (ML Kit 한국어 OCR). 사진은 서버로 보내지 않고, 고른 약 이름만 저장한다.
 - 찾기 목록은 `resources/catalog/*.json` (지병은 KCD-8 코드). 이름 앞부분 일치 > 이름 포함 > 흔히 부르는 이름·코드 포함 순서. `q`가 비면 앞에서부터.

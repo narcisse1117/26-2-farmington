@@ -75,7 +75,8 @@ public class Profiles {
         consents.put(demoSeniorId, new Consent(true, c.get("health").asBoolean(), c.get("insurance").asBoolean(),
                 c.get("callSummary").asBoolean(), Consent.NOTICE, LocalDateTime.now()));
         JsonNode h = demo.get("health");
-        healths.put(demoSeniorId, new Health(texts(h.get("medicines")), texts(h.get("conditions")), texts(h.get("allergies")), h.path("hospital").asText(null)));
+        healths.put(demoSeniorId, new Health(texts(h.get("medicines")), texts(h.get("conditions")), texts(h.get("allergies")), h.path("hospital").asText(null),
+                h.path("bloodType").asText(null), h.path("careGrade").asText(null)));
         policies.put(demoSeniorId, demoPolicies());
         changed();
         for (JsonNode g : demo.get("guardians"))
@@ -155,12 +156,20 @@ public class Profiles {
 
     public Health saveHealth(long seniorId, Health h) {
         if (!consent(seniorId).health()) throw new CareException("어머님이 약·지병 공유에 동의하지 않으셨어요");
-        Health clean = new Health(h.medicines() == null ? List.of() : h.medicines(), h.conditions() == null ? List.of() : h.conditions(),
-                h.allergies() == null ? List.of() : h.allergies(), h.hospital());
+        // 보내지 않은 칸(null)은 그대로 둔다
+        Health old = healths.getOrDefault(seniorId, Health.empty());
+        if (h.bloodType() != null && !h.bloodType().isBlank() && !Health.BLOOD.contains(h.bloodType())) throw new CareException("혈액형을 목록에서 골라 주세요");
+        if (h.careGrade() != null && !h.careGrade().isBlank() && !Health.GRADES.contains(h.careGrade())) throw new CareException("장기요양 등급을 목록에서 골라 주세요");
+        if (h.hospital() != null && h.hospital().length() > 40) throw new CareException("병원 이름은 40자까지 넣을 수 있어요");
+        Health clean = new Health(h.medicines() == null ? old.medicines() : h.medicines(), h.conditions() == null ? old.conditions() : h.conditions(),
+                h.allergies() == null ? old.allergies() : h.allergies(), h.hospital() == null ? old.hospital() : blank(h.hospital()),
+                h.bloodType() == null ? old.bloodType() : blank(h.bloodType()), h.careGrade() == null ? old.careGrade() : blank(h.careGrade()));
         healths.put(seniorId, clean);
         changed();
         return clean;
     }
+
+    private static String blank(String s) { return s == null || s.isBlank() ? null : s.strip(); }
 
     /** 사고 때 쓰는 값: 동의 안 했으면 빈 값 */
     public Health healthOrEmpty(long seniorId) { return consent(seniorId).health() ? healths.getOrDefault(seniorId, Health.empty()) : Health.empty(); }

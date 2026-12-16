@@ -67,7 +67,14 @@ data class Incident(
 data class Consent(val basic: Boolean, val health: Boolean, val insurance: Boolean, val callSummary: Boolean, val notice: String?)
 /** 지병·알레르기 찾기 결과. 지병은 code에 KCD-8 코드 */
 data class CatalogItem(val name: String, val code: String?, val group: String)
-data class Health(val medicines: List<String>?, val conditions: List<String>?, val allergies: List<String>?, val hospital: String?)
+data class Health(
+    val medicines: List<String>?, val conditions: List<String>?, val allergies: List<String>?, val hospital: String?,
+    val bloodType: String? = null, val careGrade: String? = null,
+)
+/** 자녀 앱 설정 (부모님마다, 가족이 같이 씀) */
+data class FamilySettings(val retryMinutes: Int, val contactOrder: List<Long>, val contactNames: List<String>, val handoffMinutes: Int)
+/** 주소 검색 결과: label 보여 줄 주소 · region "서울 중구" */
+data class AddressHit(val label: String, val jibun: String?, val region: String, val dong: String?, val lat: Double, val lng: Double)
 data class SeniorWho(val name: String, val doing: String)
 data class InsuranceLine(val text: String, val docs: List<String>)
 data class SeniorIncident(
@@ -167,6 +174,24 @@ interface IncidentService {
     @GET("api/senior/{seniorId}/insurance")
     suspend fun insurance(@Path("seniorId") seniorId: Long): List<Policy>
 
+    /** 자녀 앱에서 보험 올리기 (보험은 자녀 쪽에서만 넣는다) */
+    @retrofit2.http.Multipart
+    @POST("api/guardian/parents/{seniorId}/insurance/images")
+    suspend fun uploadInsuranceByGuardian(@Path("seniorId") seniorId: Long, @retrofit2.http.Part images: List<okhttp3.MultipartBody.Part>): List<Policy>
+
+    @POST("api/guardian/parents/{seniorId}/insurance/demo")
+    suspend fun demoInsuranceByGuardian(@Path("seniorId") seniorId: Long): List<Policy>
+
+    @GET("api/guardian/parents/{seniorId}/settings")
+    suspend fun settings(@Path("seniorId") seniorId: Long): FamilySettings
+
+    @PUT("api/guardian/parents/{seniorId}/settings")
+    suspend fun saveSettings(@Path("seniorId") seniorId: Long, @Body body: Json): FamilySettings
+
+    /** 실제 주소 고르기 (서버가 카카오로 찾는다). 503 이면 직접 적게 */
+    @GET("api/catalog/address")
+    suspend fun findAddress(@Query("q") q: String): List<AddressHit>
+
     @POST("api/guardian/incidents/{id}/messages")
     suspend fun message(@Path("id") id: Long, @Body body: Json): Incident
 
@@ -197,6 +222,17 @@ object Session {
     /** 가입 화면에서 넣은 값 (시연: 서버에 보내지 않고 화면에만 쓴다) */
     var phone = ""
     var myName = "김민지"
+    /** 초대 코드로 들어온 형제: 가족 연결 단계를 건너뛴다 */
+    var inviteCode = ""
+    /** 형제 초대 코드 (시연: 한 번 만들어 둔다) */
+    val familyInvite: String get() = prefs?.getString("invite", null) ?: run {
+        val c = (1..6).map { "ABCDEFGHJKMNPQRSTUVWXYZ23456789".random() }.joinToString("")
+        prefs?.edit()?.putString("invite", c)?.apply(); c
+    }
+    /** 휴대폰 알림 받기 (설정에서 끄고 켬) */
+    var notify: Boolean
+        get() = prefs?.getBoolean("notify", true) ?: true
+        set(v) { prefs?.edit()?.putBoolean("notify", v)?.apply() }
 
     private var prefs: android.content.SharedPreferences? = null
 

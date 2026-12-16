@@ -87,8 +87,12 @@ public final class Model {
         public static Consent basicOnly() { return new Consent(true, false, false, false, NOTICE, LocalDateTime.now()); }
     }
 
-    public record Health(List<String> medicines, List<String> conditions, List<String> allergies, String hospital) {
-        public static Health empty() { return new Health(List.of(), List.of(), List.of(), null); }
+    /** bloodType: "A형 Rh+" 등 · careGrade: 장기요양 등급 ("없음", "1등급"~"5등급", "인지지원등급", "신청 중") */
+    public record Health(List<String> medicines, List<String> conditions, List<String> allergies, String hospital,
+                         String bloodType, String careGrade) {
+        public static Health empty() { return new Health(List.of(), List.of(), List.of(), null, null, null); }
+        public static final java.util.Set<String> BLOOD = java.util.Set.of("A형 Rh+", "A형 Rh-", "B형 Rh+", "B형 Rh-", "O형 Rh+", "O형 Rh-", "AB형 Rh+", "AB형 Rh-", "모름");
+        public static final java.util.Set<String> GRADES = java.util.Set.of("없음", "1등급", "2등급", "3등급", "4등급", "5등급", "인지지원등급", "신청 중", "모름");
     }
 
     /** unit: DAY 하루당 · ONCE 한 번 · RATE 비율. tags 는 이름에서 코드가 읽어 낸 뜻 */

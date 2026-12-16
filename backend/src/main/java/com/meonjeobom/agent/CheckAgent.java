@@ -50,6 +50,7 @@ public class CheckAgent {
     private final Deque<Record> records = new ConcurrentLinkedDeque<>();
     private final Map<Long, int[]> dailyCount = new ConcurrentHashMap<>(); // 부모님 → {날짜, 오늘 건 횟수}
     @Value("${care.daily-call-max:6}") private int dailyMax = 6;
+    @Autowired(required = false) private com.meonjeobom.state.FamilySettings familySettings;
 
     // ---- 저장·복원: 서버를 다시 켜도 통화 기록이 남게 ----
     @Autowired(required = false) private com.meonjeobom.state.StateStore store;
@@ -211,9 +212,12 @@ public class CheckAgent {
         ParentMemory m = memory;
         if (answered && m != null) m.add(r.seniorId, ParentMemory.Source.CALL, summary, v.followUps());
         // 대응 규칙: 특보 날 집중 확인 가구가 안 받으면 한 번 더 건다 (다시 건 전화는 또 걸지 않음)
-        if (!answered && !r.retry && retryMinutes > 0 && care.focus(r.seniorId)) {
-            retries.put(r.seniorId, Instant.now().plus(Duration.ofMinutes(retryMinutes)));
-            care.note(r.seniorId, "대응", care.weather().title() + " 집중 확인 → " + retryMinutes + "분 뒤 다시 걸기");
+        // 가족이 설정에서 '안 받으면 다시 걸기'를 정했으면 평소에도 그 값으로 (0 이면 안 함)
+        Integer family = familySettings == null ? null : familySettings.retryMinutes(r.seniorId);
+        int rm = family != null ? family : retryMinutes;
+        if (!answered && !r.retry && rm > 0 && (family != null || care.focus(r.seniorId))) {
+            retries.put(r.seniorId, Instant.now().plus(Duration.ofMinutes(rm)));
+            care.note(r.seniorId, "대응", (family != null ? "가족 설정" : care.weather().title() + " 집중 확인") + " → " + rm + "분 뒤 다시 걸기");
         }
     }
 

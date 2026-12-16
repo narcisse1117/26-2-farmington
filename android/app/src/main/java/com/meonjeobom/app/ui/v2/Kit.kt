@@ -125,7 +125,8 @@ fun Btn(
         modifier = modifier.height(height).clip(shape).clickable(enabled = enabled, onClick = onClick),
         shape = shape, color = if (enabled) bg else C.ChipBg, border = border?.let { BorderStroke(1.5.dp, it) },
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        // 글자 폭에 맞는 작은 버튼도 양옆에 숨 쉴 틈을 둔다
+        Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
             Text(text, fontSize = fontSize.sp, fontWeight = FontWeight.Bold, color = if (enabled) fg else C.Dim, textAlign = TextAlign.Center)
         }
     }
