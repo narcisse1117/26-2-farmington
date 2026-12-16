@@ -48,6 +48,8 @@ public class CheckAgent {
     private final String parentPhone;
     private final CareService care;
     private final Deque<Record> records = new ConcurrentLinkedDeque<>();
+    private final Map<Long, int[]> dailyCount = new ConcurrentHashMap<>(); // 부모님 → {날짜, 오늘 건 횟수}
+    @Value("${care.daily-call-max:6}") private int dailyMax = 6;
 
     // ---- 저장·복원: 서버를 다시 켜도 통화 기록이 남게 ----
     @Autowired(required = false) private com.meonjeobom.state.StateStore store;
@@ -122,12 +124,17 @@ public class CheckAgent {
         if (last != null && Duration.between(last.startedAt, Instant.now()).compareTo(COOLDOWN) < 0) {
             throw new TooSoon("방금 전화를 걸었어요. 1분 뒤에 다시 걸 수 있어요.");
         }
+        // 하루에 걸 수 있는 횟수 (발신 요금·어르신 부담). 자동·다시 걸기 포함
+        java.time.LocalDate today = java.time.LocalDate.now();
+        int[] day = dailyCount.compute(seniorId, (k, v) -> v == null || v[0] != today.toEpochDay() ? new int[]{(int) today.toEpochDay(), 0} : v);
+        if (dailyMax > 0 && day[1] >= dailyMax) throw new TooSoon("오늘은 " + dailyMax + "번 걸어서 더 걸 수 없어요. 내일 다시 걸 수 있어요.");
         Script script = script(seniorId);
         // 봄이 대화·지난 통화에서 이어 물어볼 것이 있으면 이 통화에만 안내로 붙인다
         ParentMemory m = memory;
         String brief = m == null ? null : m.callBrief(seniorId);
         String callId = brief == null ? voice.startCall(to, script) : voice.startCall(to, script, brief);
         Record r = new Record(seniorId, callId, Instant.now(), script, retry);
+        day[1]++;
         records.addFirst(r);
         while (records.size() > KEEP) records.pollLast();
         changed();

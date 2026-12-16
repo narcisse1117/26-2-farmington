@@ -50,6 +50,12 @@ public class AccountService {
         return guardianView(a);
     }
 
+    /** 로그인: 이 번호로 가입한 자녀 */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Long> guardianIdByPhone(String phone) {
+        return accounts.findByKindAndPhone(Account.Kind.GUARDIAN, phone(phone)).map(Account::getId);
+    }
+
     @Transactional(readOnly = true)
     public Views.Guardian guardian(long guardianId) { return guardianView(guardianAccount(guardianId)); }
 
@@ -100,11 +106,22 @@ public class AccountService {
     public Views.Linked linkParent(String code) {
         Senior s = seniors.findByLinkCode(required(code, "연결 번호").strip())
                 .orElseThrow(() -> new CareException("연결 번호가 맞지 않아요"));
-        if (!s.isLinked()) {
-            s.markLinked();
-            care.parentLinked(s.getId());
-        }
-        return new Views.Linked(s.getId(), s.getName());
+        // 연결 번호는 한 번만 쓴다. 이미 연결된 번호를 다른 폰이 쓰지 못하게 (폰을 바꾸면 자녀 앱에서 새 번호를 받는다)
+        if (s.isLinked()) throw new CareException("이미 연결된 번호예요. 자녀 앱에서 새 연결 번호를 받아 주세요");
+        s.markLinked();
+        care.parentLinked(s.getId());
+        return new Views.Linked(s.getId(), s.getName(), null);
+    }
+
+    /** 부모님 폰을 바꿨을 때: 새 연결 번호. 그 자녀가 연결된 부모님만 */
+    @Transactional
+    public Views.Parent newLinkCode(long guardianId, long seniorId) {
+        Account g = guardianAccount(guardianId);
+        FamilyLink link = family.findBySeniorId(seniorId).stream().filter(f -> f.getGuardianId().equals(g.getId())).findFirst()
+                .orElseThrow(() -> new CareException("이 자녀가 연결된 부모님이 아니에요"));
+        Senior s = seniors.findById(seniorId).orElseThrow(() -> new CareException("없는 부모님"));
+        s.relink(newLinkCode());
+        return parentView(s, link.getRelation());
     }
 
     // ---------- 당번 ----------

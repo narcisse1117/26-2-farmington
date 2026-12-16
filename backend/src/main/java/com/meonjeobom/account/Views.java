@@ -16,7 +16,8 @@ public final class Views {
 
     public record Guardian(long guardianId, String name, List<Parent> parents) {}
 
-    public record Linked(long seniorId, String name) {}
+    /** token: 부모님 폰이 앞으로 쓸 로그인 토큰 (한 번만 내려 줌) */
+    public record Linked(long seniorId, String name, String token) {}
 
     public record Helper(long helperId, String name, String role, String dong, int households) {}
 }

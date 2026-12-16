@@ -25,6 +25,21 @@ class CheckAgentReportTest {
     final CheckAgent agent = new CheckAgent(voice, new CallSummarizer(new ObjectMapper(), "", "m"), "010-0000-0000", care);
 
     @Test
+    void 하루에_정한_횟수보다_많이_걸지_않는다() throws Exception {
+        var f = CheckAgent.class.getDeclaredField("dailyMax");
+        f.setAccessible(true);
+        f.setInt(agent, 2);
+        var cool = CheckAgent.class.getDeclaredField("records");
+        cool.setAccessible(true);
+        agent.call(1);
+        ((java.util.Deque<?>) cool.get(agent)).clear(); // 1분 쿨다운은 건너뛰고
+        agent.call(1);
+        ((java.util.Deque<?>) cool.get(agent)).clear();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> agent.call(1)).isInstanceOf(CheckAgent.TooSoon.class).hasMessageContaining("오늘은 2번");
+        agent.call(2); // 다른 부모님은 따로 센다
+    }
+
+    @Test
     void 안받으면_무응답_확인건() {
         agent.call(1);
         voice.next = new VoiceCallPort.CallResult("CA1", "ringing", null, null, null, null);

@@ -1,7 +1,37 @@
 # API
 
-앱·대시보드·서버가 이 문서를 기준으로 맞춘다. 가입 정보는 DB에 남고, 확인 건·기록은 메모리라 서버를 다시 켜면 처음 상태가 된다.
+앱·대시보드·서버가 이 문서를 기준으로 맞춘다. 가입 정보·사고·동의·보험·통화 기록은 DB에 남아 서버를 다시 켜도 그대로다.
 틀린 순서로 부르면 `400 {"error": "이유"}`.
+
+## 로그인과 권한 (앱이 먼저 할 일)
+
+앱은 로그인해서 받은 `token`을 모든 요청에 `Authorization: Bearer <token>`으로 보낸다. 토큰은 기기에 안전하게(EncryptedSharedPreferences 등) 두고 180일 쓴다.
+
+| 화면 | 메서드 | 경로 | 본문 → 응답 |
+| --- | --- | --- | --- |
+| 번호 입력 | POST | /api/auth/code | `{"phone":"010-1234-5678"}` → `{sent, expiresIn:300, devCode?}` |
+| 인증 번호 6자리 | POST | /api/auth/verify | `{"phone","code"}` → `{token, kind, guardianId, seniorId, parents?:[{seniorId,name}], name?, phone?}` |
+| 앱 다시 열 때 | GET | /api/auth/me | (토큰) → 위와 같은 모양에서 `token`만 빠짐. 401이면 로그인 화면으로 |
+| 로그아웃 | POST | /api/auth/logout | (토큰) → `{ok}` |
+
+- `kind`: `GUARDIAN` 가입한 자녀 → 홈으로 · `PHONE` 인증만 함 → 이름 입력 후 `POST /api/accounts/guardians` (같은 토큰으로, **인증한 번호로만**. 가입하면 그 토큰이 자녀 토큰이 된다) · `SENIOR` 부모님 폰
+- 부모님 폰은 문자 인증 대신 자녀가 알려 준 **연결 번호 네 자리**로 들어온다: `POST /api/accounts/seniors/link` 응답의 `token`을 저장. 연결 번호는 **한 번만** 쓸 수 있다. 폰을 바꾸면 자녀 앱에서 `POST /api/accounts/guardians/{guardianId}/parents/{seniorId}/link-code`로 새 번호를 받는다
+- 시연 번호(서버 `DEMO_LOGIN=true`, 기본): `010-0000-0101`·`0102`·`0103` → 시연 가구 자녀 김민지·김민수·김민서, `010-0000-0001` → 시연 부모님(김순자). 인증 번호는 `000000`, 문자는 안 감
+- `devCode`: 문자 업체가 아직 없어서, 서버가 `AUTH_SHOW_CODE=true`일 때만 응답에 인증 번호를 실어 준다 (개발·시연용)
+- 막힘: 같은 번호는 한 시간에 인증 번호 5번, 인증 번호를 5번 틀리면 `429` (새로 받기), 연결 번호는 같은 주소에서 10분에 10번
+
+권한 (토큰을 보냈을 때. 서버 `AUTH_REQUIRED=true`면 토큰이 없을 때도 `401`):
+
+| 경로 | 쓸 수 있는 사람 |
+| --- | --- |
+| `/api/guardian/parents/{seniorId}/**`, `/api/guardian/incidents/{id}/**` | 그 부모님에 연결된 자녀 (부모님 토큰은 안 됨: 돈 화면) |
+| `/api/senior/{seniorId}/**` | 그 부모님 폰. 자녀는 읽기(GET)와 `/insurance/**`만 (동의 바꾸기·도와주세요·말벗은 부모님만) |
+| `/api/accounts/guardians/{guardianId}/**` | 그 자녀 |
+| 본문의 `guardianId` | 로그인한 자녀와 같아야 함 (남의 이름으로 투표·거절 못 함) |
+
+- `401 {"error"}`: 토큰이 없거나 만료·로그아웃 → 로그인 화면 · `403`: 다른 가족 것 · `404`: 없는 사고
+- 관제 키(`X-Ops-Key`나 대시보드 로그인)가 있으면 모두 통과
+- 서버 `AUTH_REQUIRED=false`(지금 기본)면 토큰 없는 요청도 받는다. 앱이 토큰을 보내기 시작하면 `true`로 바꾼다
 
 ## 사고 대응 (v2 메인 기능, 서버 구현됨)
 
@@ -283,15 +313,16 @@ Gemini: `GEMINI_BUDDY_MODEL`(기본 gemini-3.5-flash-lite, REST). 키가 없거�
 
 ## 가족 연결 (가입)
 
-DB(H2 파일, `backend/data/`)에 저장돼서 서버를 다시 켜도 남는다. 문자 인증은 없다 (해커톤). 잘못된 값은 `400 {"error": "이유"}`.
+DB(H2 파일, `backend/data/`)에 저장돼서 서버를 다시 켜도 남는다. 로그인은 위 '로그인과 권한'. 잘못된 값은 `400 {"error": "이유"}`.
 
 | 앱 화면 | 메서드 | 경로 | 본문 → 응답 |
 | --- | --- | --- | --- |
-| 자녀 로그인(가입) | POST | /api/accounts/guardians | `{"name","phone"}` → `{guardianId, name, parents:[Parent]}`. 같은 번호면 기존 계정 |
+| 자녀 가입 | POST | /api/accounts/guardians | (PHONE 토큰) `{"name","phone"}` → `{guardianId, name, parents:[Parent]}`. 인증한 번호와 다르면 403. 같은 번호면 기존 계정 |
 | 자녀 앱 다시 열 때 | GET | /api/accounts/guardians/{guardianId} | 위와 같음 |
 | 부모님 연결 | POST | /api/accounts/guardians/{guardianId}/parents | `{"name":"김순자","title":"어머님","phone":"010-…","dong":"필동","address":"필동 2통","relation":"딸","careService":"NONE"}` → Parent |
 | 형제 참여 | POST | /api/accounts/guardians/{guardianId}/join | `{"inviteCode":"LFP8N6","relation":"아들"}` → Parent |
-| 부모님 앱 번호 네 자리 | POST | /api/accounts/seniors/link | `{"code":"3165"}` → `{seniorId, name}` |
+| 부모님 앱 번호 네 자리 | POST | /api/accounts/seniors/link | `{"code":"3165"}` → `{seniorId, name, token}`. 이미 쓴 번호면 400 |
+| 부모님 폰 바꿈 | POST | /api/accounts/guardians/{guardianId}/parents/{seniorId}/link-code | → Parent (새 `linkCode`, `linked:false`) |
 | 당번 가입 | POST | /api/accounts/helpers | `{"name","phone","dong":"필동","role":"통장"}` → `{helperId, name, role, dong, households}` |
 
 Parent: `{seniorId, name, dong, address, relation, linked, linkCode, inviteCode, careService, callTimes, status}`
@@ -345,7 +376,7 @@ Parent: `{seniorId, name, dong, address, relation, linked, linkCode, inviteCode,
 | 사용처 | 메서드 | 경로 | 설명 |
 | --- | --- | --- | --- |
 | 자녀 앱 | GET | /api/guardian/parents/{seniorId}/calls | AI 안부전화 기록 (최신순, 아래 CallView) |
-| 자녀 앱·관제 시연 | POST | /api/guardian/parents/{seniorId}/calls | 지금 AI 안부전화 걸기. 전화는 서버가 건다. 1분 안에 다시 걸면 429 |
+| 자녀 앱·관제 시연 | POST | /api/guardian/parents/{seniorId}/calls | 지금 AI 안부전화 걸기. 전화는 서버가 건다. 1분 안에 다시 걸거나 하루 `CARE_DAILY_CALL_MAX`(기본 6)번을 넘으면 429 |
 | 자녀 앱 설정 | GET | /api/guardian/parents/{seniorId}/call-times | 안부전화 시간 `{"times":["07:00","21:00"]}` |
 | 자녀 앱 설정 | PUT | /api/guardian/parents/{seniorId}/call-times | 같은 모양으로 저장. 하루 4번까지, 빈 목록이면 끔 |
 

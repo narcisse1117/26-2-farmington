@@ -52,6 +52,9 @@ public class Senior {
 
     void markLinked() { this.linked = true; }
 
+    /** 폰을 바꾸는 등으로 다시 연결: 새 번호를 주고 연결 전으로 */
+    void relink(String code) { this.linkCode = code; this.linked = false; }
+
     void locate(Double lat, Double lng) {
         this.lat = lat;
         this.lng = lng;

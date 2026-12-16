@@ -21,11 +21,21 @@ kat:
 demo:
   parent-phone: ${DEMO_PARENT_PHONE:}
   parent-id: 1        # 실제 전화가 가는 시연 가구
+  # 시연 번호 로그인: 010-0000-0101~0103 → 시연 가구 자녀, 010-0000-0001 → 시연 부모님 (인증 번호 000000). 시연 가구는 지어낸 값만 있다
+  login: ${DEMO_LOGIN:true}
+# 앱 로그인 (휴대폰 인증 → 토큰)
+auth:
+  # true: 토큰 없는 앱 요청은 401. 앱이 토큰을 보내기 시작하면 true 로
+  required: ${AUTH_REQUIRED:false}
+  # 문자 업체가 없을 때 인증 번호를 응답(devCode)에 실어 줌. 개발·시연용, 실제 서비스에서는 false
+  show-code: ${AUTH_SHOW_CODE:false}
 # 특보 날 집중 확인 가구가 안 받으면 몇 분 뒤 다시 걸지 (0이면 안 함, 다시 걸 때도 발신 시간이 든다)
 care:
   retry-minutes: ${CARE_RETRY_MINUTES:10}
   # 자녀 앱에서 정한 시각에 자동으로 걸기. 걸 때마다 발신 시간이 든다
   auto-call: ${CARE_AUTO_CALL:true}
+  # 한 부모님께 하루에 걸 수 있는 최대 횟수 (자동·다시 걸기·버튼 모두). 0이면 제한 없음
+  daily-call-max: ${CARE_DAILY_CALL_MAX:6}
 
 # 공공데이터포털 (기상청 특보·실황 등)
 public-data:

@@ -149,6 +149,12 @@ public class IncidentService {
     public Optional<IncidentView> openView(long seniorId) { return openOf(seniorId).map(this::view); }
     public Optional<SeniorIncidentView> seniorView(long seniorId) { return openOf(seniorId).map(IncidentViews::senior); }
     public IncidentView view(long incidentId) { return view(inc(incidentId)); }
+
+    /** 권한 검사용: 사고의 부모님. 없는 사고면 빈 값 */
+    public Optional<Long> seniorOf(long incidentId) {
+        Incident i = incidents.get(incidentId);
+        return i == null ? Optional.empty() : Optional.of(i.senior.id());
+    }
     /** 관제(구청)용: 돈·보험·건강 정보·결정 카드는 뺀다. 무엇이 진행 중인지만 보인다 */
     public List<IncidentView> allForOps() {
         return all().stream().map(v -> new IncidentView(v.incidentId(), v.seniorId(), v.seniorName(), v.type(), v.typeLabel(), v.admitted(), v.stage(),
