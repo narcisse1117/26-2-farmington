@@ -219,46 +219,55 @@ fun ParentSettingsTab(onLogout: () -> Unit) {
     }
 }
 
-/** 부모님 '오늘 할 일' (아래 메뉴): 약 드시기·몸 상태. 회복 중이면 재활 운동도 */
+/** 부모님 '오늘 할 일' (아래 메뉴): 약 드시기·몸 상태·재활 운동. 누르면 서버에 남아 자녀의 회복 경과 리포트가 된다 */
 @Composable
 fun ParentTodayTab(onSos: () -> Unit) {
-    val inc = seniorIncident()
-    var health by remember { mutableStateOf<Health?>(null) }
-    LaunchedEffect(Unit) { runCatching { IncidentStore.api.health(Session.seniorId) }.onSuccess { health = it } }
-    var took by remember { mutableStateOf(setOf<String>()) }
-    var moved by remember { mutableStateOf(false) }
-    var feel by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    var t by remember { mutableStateOf<com.meonjeobom.app.data.TodayView?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { runCatching { IncidentStore.api.today(Session.seniorId) }.onSuccess { t = it }.onFailure { error = "기록을 불러오지 못했어요" } }
+    fun mark(kind: String, value: String?, done: Boolean = true) {
+        scope.launch {
+            runCatching { IncidentStore.api.markToday(Session.seniorId, body("kind" to kind, "value" to value, "done" to done)) }
+                .onSuccess { t = it; error = null }.onFailure { error = "전하지 못했어요. 다시 눌러 주세요" }
+        }
+    }
+    val now = t
     Page {
         Spacer(Modifier.height(8.dp))
-        P(if (inc?.recovering == true) "회복 중 · " + today() else today(), 15)
+        P(if (now?.recovering == true) "회복 중 · " + today() else today(), 15)
         Text("오늘 할 일", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink)
-        val meds = health?.medicines.orEmpty()
+        if (error != null) P(error!!, 16, C.RedInk)
         Card(color = C.Bg, border = C.Blue) {
             Text("약 드시기", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.Ink)
-            if (meds.isEmpty()) P("자녀가 약을 넣어 두면 여기에 나와요.", 16)
+            val meds = now?.medicines.orEmpty()
+            if (now != null && meds.isEmpty()) P("자녀가 약을 넣어 두면 여기에 나와요.", 16)
             meds.forEach { m ->
-                val done = m in took
+                val done = m in now?.medsTaken.orEmpty()
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(m, fontSize = 18.sp, color = C.Ink, modifier = Modifier.weight(1f))
-                    Btn(if (done) "✓ 먹었어요" else "먹었어요", { took = if (done) took - m else took + m }, Modifier.width(128.dp),
+                    Btn(if (done) "✓ 먹었어요" else "먹었어요", { mark("MED", m, !done) }, Modifier.width(128.dp),
                         bg = if (done) C.Green else C.Blue, height = 50.dp, fontSize = 16)
                 }
             }
         }
-        if (inc?.recovering == true) Card {
-            Row { Text("재활 운동", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f)); Text(if (moved) "오늘 했어요" else "오늘 아직", fontSize = 15.sp, color = C.Gray) }
+        if (now?.recovering == true) Card {
+            Row { Text("재활 운동", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f)); Text(if (now.exercise) "오늘 했어요" else "오늘 아직", fontSize = 15.sp, color = C.Gray) }
             H("앉아서 무릎 펴기 · 10번 × 2세트", 19)
-            Btn(if (moved) "✓ 했어요" else "했어요", { moved = true }, bg = if (moved) C.Green else C.Blue, height = 58.dp, fontSize = 19)
+            Btn(if (now.exercise) "✓ 했어요" else "했어요", { mark("EXERCISE", null, !now.exercise) }, bg = if (now.exercise) C.Green else C.Blue, height = 58.dp, fontSize = 19)
         }
         Card {
             H("오늘 몸은 어떠세요?", 18)
+            val feel = now?.feel
             RowGap {
-                listOf(Triple("좋아요", C.GreenBg, C.GreenInk), Triple("보통", C.OrangeBg, C.OrangeInk), Triple("아파요", C.RedBg, C.RedInk)).forEach { (t, bg, fg) ->
-                    Btn(t, { feel = t }, Modifier.weight(1f), bg = if (feel == null || feel == t) bg else C.ChipBg, fg = fg, height = 58.dp, fontSize = 16)
+                listOf(Triple("좋아요", C.GreenBg, C.GreenInk), Triple("보통", C.OrangeBg, C.OrangeInk), Triple("아파요", C.RedBg, C.RedInk)).forEach { (f, bg, fg) ->
+                    Btn(f, { mark("FEEL", f) }, Modifier.weight(1f), bg = if (feel == null || feel == f) bg else C.ChipBg, fg = fg, height = 58.dp, fontSize = 16)
                 }
             }
-            if (feel == "아파요") Btn("도와주세요", { SosSender.send(Session.seniorId); onSos() }, bg = C.Red, height = 56.dp)
-            else if (feel != null) P("알려 주셔서 고마워요.", 16)
+            if (feel == "아파요") {
+                P("자녀들에게 알렸어요. 많이 아프시면 눌러 주세요.", 16, C.RedInk)
+                Btn("도와주세요", { SosSender.send(Session.seniorId); onSos() }, bg = C.Red, height = 56.dp)
+            } else if (feel != null) P("알려 주셔서 고마워요. 자녀들도 볼 수 있어요.", 16)
         }
     }
 }

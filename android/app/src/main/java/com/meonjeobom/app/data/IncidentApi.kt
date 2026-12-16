@@ -73,6 +73,14 @@ data class Health(
 )
 /** 자녀 앱 설정 (부모님마다, 가족이 같이 씀) */
 data class FamilySettings(val retryMinutes: Int, val contactOrder: List<Long>, val contactNames: List<String>, val handoffMinutes: Int)
+/** 부모님 '오늘 할 일' (서버에 날마다 저장) */
+data class TodayView(val date: String, val medicines: List<String>, val medsTaken: List<String>, val feel: String?, val exercise: Boolean, val recovering: Boolean)
+data class RecoveryDay(val date: String, val medsTaken: Int, val medsTotal: Int, val feel: String?, val exercise: Boolean, val recorded: Boolean)
+/** 회복 경과 리포트 (예방 에이전트, 숫자는 서버 코드가 센다) */
+data class RecoveryReport(
+    val from: String, val to: String, val medsTaken: Int, val medsExpected: Int, val adherence: Int, val feel: Map<String, Int>,
+    val exerciseDays: Int, val recordedDays: Int, val days: List<RecoveryDay>, val flags: List<String>, val headline: String, val source: String,
+)
 /** 주소 검색 결과: label 보여 줄 주소 · region "서울 중구" */
 data class AddressHit(val label: String, val jibun: String?, val region: String, val dong: String?, val lat: Double, val lng: Double)
 data class SeniorWho(val name: String, val doing: String)
@@ -181,6 +189,15 @@ interface IncidentService {
 
     @POST("api/guardian/parents/{seniorId}/insurance/demo")
     suspend fun demoInsuranceByGuardian(@Path("seniorId") seniorId: Long): List<Policy>
+
+    @GET("api/senior/{seniorId}/today")
+    suspend fun today(@Path("seniorId") seniorId: Long): TodayView
+
+    @POST("api/senior/{seniorId}/today")
+    suspend fun markToday(@Path("seniorId") seniorId: Long, @Body body: Json): TodayView
+
+    @GET("api/guardian/parents/{seniorId}/recovery")
+    suspend fun recovery(@Path("seniorId") seniorId: Long): RecoveryReport
 
     @GET("api/guardian/parents/{seniorId}/settings")
     suspend fun settings(@Path("seniorId") seniorId: Long): FamilySettings

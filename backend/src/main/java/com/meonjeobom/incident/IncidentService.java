@@ -185,6 +185,14 @@ public class IncidentService {
         if (n > 0) org.slf4j.LoggerFactory.getLogger(IncidentService.class).info("보관 기한({}일)이 지난 마친 사고 {}건을 지웠어요", closedDays, n);
     }
 
+    /** 에이전트 말을 사고 기록에 더한다 (사고 밖에서 생긴 일: 회복 기록 등) */
+    public void agentSay(long incidentId, String agent, String text) {
+        Incident inc = incidents.get(incidentId);
+        if (inc == null) return;
+        inc.say(agent, text);
+        changed(inc);
+    }
+
     /** 권한 검사용: 사고의 부모님. 없는 사고면 빈 값 */
     public Optional<Long> seniorOf(long incidentId) {
         Incident i = incidents.get(incidentId);

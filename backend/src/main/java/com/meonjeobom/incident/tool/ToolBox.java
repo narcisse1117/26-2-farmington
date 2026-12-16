@@ -60,6 +60,7 @@ public class ToolBox {
         tools.put("missingPrevent", this::missingPrevent);
         tools.put("nearestFire", this::nearestFire);
         tools.put("coldShelter", this::coldShelter);
+        tools.put("recoveryWatch", this::recoveryWatch);
     }
 
     public Map<String, Tool> all() { return Collections.unmodifiableMap(tools); }
@@ -435,6 +436,12 @@ public class ToolBox {
         List<Place> spots = geo.nearest("oldman_spots", inc.senior.lat(), inc.senior.lng(), 5).stream().filter(p -> p.km() <= 1.5).toList();
         if (spots.isEmpty()) return Result.none();
         return new Result(null, List.of(new Finding("집 근처 노인 보행사고 잦은 곳 " + spots.size() + "곳 · " + spots.get(0).name(), Source.of("보행노인 사고다발지역"))));
+    }
+
+    /** 치료·회복 → 예방: 퇴원 뒤 부모님 앱 '오늘 할 일' 기록(약·몸 상태·재활 운동)을 모아 회복 경과를 본다 */
+    Result recoveryWatch(Incident inc) {
+        return new Result(null, List.of(new Finding("부모님 앱 '오늘 할 일'의 약·몸 상태·재활 기록으로 매주 회복 경과 리포트를 드려요 · '아파요'는 바로 알려요",
+                Source.of("부모님 앱 회복 기록"))));
     }
 
     Result nextEntrance(Incident inc) {

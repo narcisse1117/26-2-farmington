@@ -43,5 +43,5 @@ steps:
     agent: PREVENT
     when: DISCHARGE
     needs: [decide]
-    tools: [durElderly, nextEntrance]
+    tools: [durElderly, recoveryWatch, nextEntrance]
 replanOn: [DISCHARGE]

@@ -446,10 +446,18 @@ fun ClaimScreen(onBack: () -> Unit) {
 /** 43 회복 관리 (탭 '회복') */
 @Composable
 fun RecoveryTab(inc: Incident?, open: (String) -> Unit) {
-    var taken by remember { mutableStateOf(5) }
+    var report by remember { mutableStateOf<com.meonjeobom.app.data.RecoveryReport?>(null) }
+    var off by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            runCatching { IncidentStore.api.recovery(Session.seniorId) }.onSuccess { report = it; off = null }
+                .onFailure { off = com.meonjeobom.app.data.errorMessage(it) }
+            kotlinx.coroutines.delay(10_000)
+        }
+    }
     TabBody {
         H("회복 관리", 20)
-        P(if (inc?.dischargeDate != null) "퇴원 예정 ${monthDay(inc.dischargeDate)}" else if (inc != null) "${inc.typeLabel} · 대응 중" else "지금은 회복 중인 일이 없어요 · 아래는 예시예요")
+        P(if (inc?.dischargeDate != null) "퇴원 예정 ${monthDay(inc.dischargeDate)}" else if (inc != null) "${inc.typeLabel} · 대응 중" else "어머님 '오늘 할 일' 기록이 여기에 모여요")
         val med = inc?.lane("PREVENT")?.findings?.firstOrNull { it.source?.label?.contains("DUR") == true }
         if (med != null) Card(color = C.OrangeBg) {
             H("주의 · 어머니께는 보이지 않아요", 14, C.OrangeInk)
@@ -457,33 +465,40 @@ fun RecoveryTab(inc: Incident?, open: (String) -> Unit) {
             SourceChip("DUR 노인주의 의약품")
         }
         Card {
-            Row { Text("복약 · 이번 주", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f)); Text("$taken / 7일", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Blue) }
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                listOf("월", "화", "수", "목", "금", "토", "일").forEachIndexed { i, d ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(d, fontSize = 11.sp, color = C.Gray)
-                        Box(Modifier.fillMaxWidth().height(20.dp).clip(RoundedCornerShape(6.dp)).background(if (i < taken) C.Blue else C.Line).clickable { taken = i + 1 })
+            H("회복 경과 리포트 · 최근 7일")
+            val r = report
+            if (r == null) P(off ?: "불러오는 중…", 13)
+            else {
+                Text(r.headline, fontSize = 15.sp, color = C.Ink, lineHeight = 22.sp)
+                RowGap {
+                    Tile("복약", "${r.adherence}%", r.adherence < 80, Modifier.weight(1f))
+                    Tile("아파요", "${r.feel["아파요"] ?: 0}일", (r.feel["아파요"] ?: 0) > 0, Modifier.weight(1f))
+                    Tile("재활 운동", "${r.exerciseDays}일", false, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    r.days.forEach { d ->
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(java.time.LocalDate.parse(d.date).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.KOREAN), fontSize = 11.sp, color = C.Gray)
+                            val ratio = if (d.medsTotal == 0) 0f else d.medsTaken.toFloat() / d.medsTotal
+                            Box(Modifier.fillMaxWidth().height(20.dp).clip(RoundedCornerShape(6.dp)).background(
+                                when { !d.recorded -> C.Line; ratio >= 1f -> C.Blue; ratio > 0f -> C.BlueLine; else -> C.OrangeBg }))
+                            Text(when (d.feel) { "좋아요" -> "😊"; "보통" -> "😐"; "아파요" -> "😣"; else -> "·" }, fontSize = 13.sp)
+                        }
                     }
                 }
+                r.flags.forEach { P("· $it", 13, C.OrangeInk) }
+                P(r.source, 12, C.Dim)
             }
-            P("칸을 눌러 기록해요 (이 폰에만 저장)", 13)
         }
         Card {
             H("일정")
             val list = inc?.deadlines.orEmpty().filter { !it.done }.take(3)
-            if (list.isEmpty()) { KeyValue("오늘 14:00", "방문간호 (예시)", C.Gray); KeyValue("내일 10:00", "정형외과 외래 (예시)", C.Gray) }
+            if (list.isEmpty()) P("사고 대응 중 정한 마감이 여기에 보여요", 13)
             list.forEach { d -> KeyValue(d.dueLabel ?: "", "${d.title.take(16)} · ${d.ownerName ?: ""}", C.Gray) }
             RowGap {
                 SmallBtn("회복과 예방", { open("prevent") }, Modifier.weight(1f))
                 SmallBtn("재활 기관 추천", { open("rehab") }, Modifier.weight(1f), primary = false)
             }
-        }
-        Card {
-            H("회복 경과 리포트")
-            RowGap {
-                Tile("걸음 수", "1,240보", false, Modifier.weight(1f)); Tile("수면", "5.5시간", false, Modifier.weight(1f)); Tile("몸 상태", "그저 그래요", false, Modifier.weight(1f))
-            }
-            P("진단이 아닌 참고 자료예요. 값은 예시예요.", 13)
         }
         GrayBtn("집 사진으로 낙상 위험 점검하기", { open("homeCheck") })
     }

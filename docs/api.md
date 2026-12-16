@@ -119,6 +119,18 @@
 - `bloodType`: `A형 Rh+`·`A형 Rh-`·`B형 …`·`O형 …`·`AB형 …`·`모름` · `careGrade`: `없음`·`1등급`~`5등급`·`인지지원등급`·`신청 중`·`모름`. 그 밖의 값은 400
 - 약·건강·보험은 **자녀 앱에서만** 넣는다 (부모님은 동의만). 보험 캡처는 `POST /api/guardian/parents/{seniorId}/insurance/images`
 
+### 2-2. 회복 기록 · 회복 경과 리포트 (치료·회복 + 예방)
+
+| 화면 | 메서드 | 경로 | 본문 → 응답 |
+| --- | --- | --- | --- |
+| 부모님 '오늘 할 일' | GET | /api/senior/{seniorId}/today | → `{date, medicines:[…], medsTaken:[…], feel, exercise, recovering}` |
+| 누르기 | POST | /api/senior/{seniorId}/today | `{"kind":"MED","value":"아모디핀 5mg 아침","done":true}` · `{"kind":"FEEL","value":"아파요"}` (좋아요·보통·아파요) · `{"kind":"EXERCISE","done":true}` → 위와 같음 |
+| 자녀 '회복' 탭 | GET | /api/guardian/parents/{seniorId}/recovery?days=7 | → `{from, to, medsTaken, medsExpected, adherence(%), feel:{좋아요,보통,아파요}, exerciseDays, recordedDays, days:[{date, medsTaken, medsTotal, feel, exercise, recorded}], flags:[…], headline, source}` |
+
+- 숫자는 서버 코드가 센다. '약·지병' 공유가 꺼져 있으면 리포트는 400
+- '아파요'를 누르면 바로 가족 모두에게 푸시, 진행 중인 사고가 있으면 기록에 PREVENT 줄. 매주 월요일 아침 주간 회복 경과 푸시
+- 기록은 60일 지나면 지운다. 부모님 등록 해제·탈퇴 때 함께 지운다
+
 ### 2-1. 가족 설정 · 주소 찾기 (자녀 앱)
 
 | 화면 | 메서드 | 경로 | 본문 → 응답 |

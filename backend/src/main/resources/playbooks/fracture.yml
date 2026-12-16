@@ -54,5 +54,5 @@ steps:
     agent: PREVENT
     when: DISCHARGE
     needs: [decide]
-    tools: [homeHazards, durElderly, accidentSpots, nextEntrance]
+    tools: [homeHazards, durElderly, recoveryWatch, accidentSpots, nextEntrance]
 replanOn: [DISCHARGE]

@@ -62,6 +62,15 @@ public class Notifier {
         }
     }
 
+    /** 사고 기록이 아닌 알림 (회복 기록 '아파요' 등): 바로 보낸다 */
+    public void direct(List<Long> to, String title, String body, String tag, Map<String, String> data) {
+        if (to.isEmpty()) return;
+        Sent s = new Sent(0, to, new PushSender.Push(title, cut(body), tag, data));
+        recent.addFirst(s);
+        while (recent.size() > 50) recent.pollLast();
+        if (sender.enabled()) pool.submit(() -> deliver(s));
+    }
+
     record Plan(List<Long> to, PushSender.Push push) {}
 
     Plan plan(Incident inc, int index, TimelineItem item) {

@@ -27,6 +27,7 @@ public class Erasure {
     private final Sessions sessions;
     private final Devices devices;
     private final com.meonjeobom.state.FamilySettings settings;
+    private final com.meonjeobom.recovery.RecoveryService recovery;
 
     public void removeParent(long guardianId, long seniorId) {
         accounts.removeParent(guardianId, seniorId);
@@ -49,6 +50,7 @@ public class Erasure {
         buddy.forget(seniorId);
         memory.forget(seniorId);
         settings.forget(seniorId);
+        recovery.forget(seniorId);
         sessions.deleteAll(Sessions.Kind.SENIOR, seniorId);
         devices.removeAll(Sessions.Kind.SENIOR.name(), seniorId);
     }
