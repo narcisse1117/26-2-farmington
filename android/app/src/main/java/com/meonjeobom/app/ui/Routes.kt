@@ -1,29 +1,27 @@
 package com.meonjeobom.app.ui
 
-/** 화면 이름을 한곳에 모아 둔다. 오타로 인한 이동 오류를 막기 위해서다. */
+/** 화면 이름을 한곳에 모아 둔다 (docs/screens.md 의 라우트) */
 object Routes {
-    const val SPLASH = "splash"
     const val ROLE = "role"
 
     // 부모님
-    const val PARENT_CODE = "parent/code"
     const val PARENT_CONSENT = "parent/consent"
     const val PARENT = "parent"
-    const val PARENT_CALL = "parent/call"
     const val PARENT_SOS = "parent/sos"
-    const val PARENT_SETTINGS = "parent/settings"
+    const val PARENT_MEDICAL = "parent/medical"
+    const val PARENT_STATUS = "parent/status"
 
-    // 자녀·보호자
-    const val GUARDIAN_LOGIN = "guardian/login"
-    const val GUARDIAN_LINK = "guardian/link"
+    // 자녀
     const val GUARDIAN = "guardian"
-    const val GUARDIAN_NO_ANSWER = "guardian/no-answer"
-
-    // 당번(통장·이웃)
-    const val HELPER_LOGIN = "helper/login"
-    const val HELPER = "helper"
-    const val HELPER_REQUEST = "helper/request"
-    const val HELPER_VISIT = "helper/visit"
-    const val HELPER_REPORT = "helper/report"
-    const val HELPER_SETTINGS = "helper/settings"
+    const val GUARDIAN_INCIDENT = "guardian/incident"
+    const val ALARM = "guardian/alarm"
+    const val REPORT = "guardian/report"
+    const val REPORT_DETAIL = "guardian/report/detail"
+    const val ROLES = "guardian/incident/roles"
+    const val DECISION = "guardian/incident/decision"
+    const val MONEY = "guardian/incident/money"
+    const val SPLIT = "guardian/incident/split"
+    const val DEADLINES = "guardian/incident/deadlines"
+    const val PREVENT = "guardian/incident/prevent"
+    const val TIMELINE = "guardian/incident/timeline"
 }

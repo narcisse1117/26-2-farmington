@@ -6,83 +6,68 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.meonjeobom.app.ui.common.RoleScreen
-import com.meonjeobom.app.ui.common.SplashScreen
-import com.meonjeobom.app.ui.guardian.GuardianLinkScreen
-import com.meonjeobom.app.ui.guardian.GuardianLoginScreen
-import com.meonjeobom.app.ui.guardian.GuardianNoAnswerScreen
-import com.meonjeobom.app.ui.guardian.GuardianShell
-import com.meonjeobom.app.ui.helper.HelperHomeScreen
-import com.meonjeobom.app.ui.helper.HelperLoginScreen
-import com.meonjeobom.app.ui.helper.HelperReportScreen
-import com.meonjeobom.app.ui.helper.HelperRequestScreen
-import com.meonjeobom.app.ui.helper.HelperSettingsScreen
-import com.meonjeobom.app.ui.helper.HelperVisitScreen
-import com.meonjeobom.app.ui.parent.ParentCallScreen
-import com.meonjeobom.app.ui.parent.ParentCodeScreen
-import com.meonjeobom.app.ui.parent.ParentConsentScreen
-import com.meonjeobom.app.ui.parent.ParentHomeScreen
-import com.meonjeobom.app.ui.parent.ParentSettingsScreen
-import com.meonjeobom.app.ui.parent.ParentSosScreen
+import com.meonjeobom.app.ui.v2.AlarmScreen
+import com.meonjeobom.app.ui.v2.DeadlinesScreen
+import com.meonjeobom.app.ui.v2.DecisionScreen
+import com.meonjeobom.app.ui.v2.GuardianShell
+import com.meonjeobom.app.ui.v2.IncidentNav
+import com.meonjeobom.app.ui.v2.MoneyScreen
+import com.meonjeobom.app.ui.v2.ParentConsentScreen
+import com.meonjeobom.app.ui.v2.ParentHomeScreen
+import com.meonjeobom.app.ui.v2.ParentSosScreen
+import com.meonjeobom.app.ui.v2.ParentStatusScreen
+import com.meonjeobom.app.ui.v2.PreventScreen
+import com.meonjeobom.app.ui.v2.ReportDetailScreen
+import com.meonjeobom.app.ui.v2.ReportScreen
+import com.meonjeobom.app.ui.v2.RoleScreen
+import com.meonjeobom.app.ui.v2.RolesScreen
+import com.meonjeobom.app.ui.v2.SplitScreen
+import com.meonjeobom.app.ui.v2.TimelineScreen
 
-/**
- * 모든 화면 이동은 여기서만 정한다. 화면은 콜백만 받고 Routes를 모른다.
- * 껍데기 단계라 어디서든 뒤로 갈 수 있게 기록을 지우지 않는다. 실제 출시 땐 로그인 뒤 기록을 지운다.
- */
+/** 모든 화면 이동은 여기서만 정한다. 화면은 콜백만 받고 Routes를 모른다. */
 @Composable
 fun AppNav(nav: NavHostController = rememberNavController()) {
-    // 화면이 바뀌는 중(전환 애니메이션)에는 지금 화면이 RESUMED가 아니다.
-    // 그때 들어온 두 번째 누름은 버린다: 버튼 연타로 같은 화면이 두 번 열리거나
-    // '도와주세요' 카운트다운이 두 개 생겨 신고가 두 번 나가는 것을 막는다.
+    // 화면이 바뀌는 중에 들어온 두 번째 누름은 버린다 (연타로 같은 화면이 두 번 열리는 것을 막는다)
     fun ready() = nav.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED
     val back: () -> Unit = { if (ready()) nav.popBackStack() }
     fun go(route: String) { if (ready()) nav.navigate(route) }
-    fun toStart() { if (ready()) nav.navigate(Routes.SPLASH) { popUpTo(nav.graph.id) { inclusive = true } } }
+    fun toStart() { nav.navigate(Routes.ROLE) { popUpTo(nav.graph.id) { inclusive = true } } }
+    /** 사고가 열리면 사고 탭으로: 입구 화면들은 기록에서 지운다 */
+    fun toIncident() { nav.navigate(Routes.GUARDIAN_INCIDENT) { popUpTo(Routes.ROLE) } }
 
-    NavHost(navController = nav, startDestination = Routes.SPLASH) {
-        composable(Routes.SPLASH) { SplashScreen(onStart = { go(Routes.ROLE) }, onHasCode = { go(Routes.PARENT_CODE) }) }
-        composable(Routes.ROLE) {
-            RoleScreen(
-                onBack = back,
-                onParent = { go(Routes.PARENT_CODE) },
-                onGuardian = { go(Routes.GUARDIAN_LOGIN) },
-                onHelper = { go(Routes.HELPER_LOGIN) },
-            )
-        }
+    val incidentNav = IncidentNav(
+        roles = { go(Routes.ROLES) }, decision = { go(Routes.DECISION) }, money = { go(Routes.MONEY) }, split = { go(Routes.SPLIT) },
+        deadlines = { go(Routes.DEADLINES) }, prevent = { go(Routes.PREVENT) }, timeline = { go(Routes.TIMELINE) }, report = { go(Routes.REPORT) },
+    )
+
+    NavHost(navController = nav, startDestination = Routes.ROLE) {
+        composable(Routes.ROLE) { RoleScreen(onGuardian = { go(Routes.GUARDIAN) }, onParent = { go(Routes.PARENT_CONSENT) }) }
 
         // 부모님
-        composable(Routes.PARENT_CODE) { ParentCodeScreen(onBack = back, onNext = { go(Routes.PARENT_CONSENT) }) }
-        composable(Routes.PARENT_CONSENT) { ParentConsentScreen(onBack = back, onAgree = { go(Routes.PARENT) }) }
+        composable(Routes.PARENT_CONSENT) { ParentConsentScreen(onDone = { go(Routes.PARENT) }) }
         composable(Routes.PARENT) {
-            ParentHomeScreen(
-                onBack = back,
-                onSettings = { go(Routes.PARENT_SETTINGS) },
-                onSos = { go(Routes.PARENT_SOS) },
-                onCallPreview = { go(Routes.PARENT_CALL) },
-            )
+            ParentHomeScreen(onSos = { go(Routes.PARENT_SOS) }, onMedical = { go(Routes.PARENT_MEDICAL) }, onStatus = { go(Routes.PARENT_STATUS) })
         }
-        composable(Routes.PARENT_CALL) { ParentCallScreen(onBack = back) }
-        composable(Routes.PARENT_SOS) { ParentSosScreen(onBack = back) }
-        composable(Routes.PARENT_SETTINGS) { ParentSettingsScreen(onBack = back, onLeave = { toStart() }) }
+        composable(Routes.PARENT_SOS) { ParentSosScreen(sent = true, onBack = back, onStatus = { go(Routes.PARENT_STATUS) }) }
+        composable(Routes.PARENT_MEDICAL) { ParentSosScreen(sent = false, onBack = back, onStatus = {}) }
+        composable(Routes.PARENT_STATUS) { ParentStatusScreen(onBack = back) }
 
-        // 자녀·보호자
-        composable(Routes.GUARDIAN_LOGIN) { GuardianLoginScreen(onBack = back, onNext = { go(Routes.GUARDIAN_LINK) }) }
-        composable(Routes.GUARDIAN_LINK) { GuardianLinkScreen(onBack = back, onDone = { go(Routes.GUARDIAN) }) }
-        composable(Routes.GUARDIAN) {
-            GuardianShell(onBack = back, onNoAnswer = { go(Routes.GUARDIAN_NO_ANSWER) }, onLogout = { toStart() })
+        // 자녀
+        composable(Routes.GUARDIAN) { GuardianShell(startTab = 0, nav = incidentNav, onAlarm = { nav.navigate(Routes.ALARM) }, onLogout = { toStart() }) }
+        composable(Routes.GUARDIAN_INCIDENT) { GuardianShell(startTab = 1, nav = incidentNav, onAlarm = { nav.navigate(Routes.ALARM) }, onLogout = { toStart() }) }
+        composable(Routes.ALARM) { AlarmScreen(onStart = { go(Routes.REPORT) }, onBack = back) }
+        composable(Routes.REPORT) {
+            ReportScreen(onBack = back, onDetail = { type -> go(Routes.REPORT_DETAIL + "/" + type) }, onOpened = { toIncident() })
         }
-        composable(Routes.GUARDIAN_NO_ANSWER) { GuardianNoAnswerScreen(onBack = back) }
-
-        // 당번
-        composable(Routes.HELPER_LOGIN) { HelperLoginScreen(onBack = back, onNext = { go(Routes.HELPER) }) }
-        composable(Routes.HELPER) {
-            HelperHomeScreen(onBack = back, onSettings = { go(Routes.HELPER_SETTINGS) }, onRequest = { go(Routes.HELPER_REQUEST) })
+        composable(Routes.REPORT_DETAIL + "/{type}") { entry ->
+            ReportDetailScreen(type = entry.arguments?.getString("type") ?: "FRACTURE", onBack = back, onOpened = { toIncident() })
         }
-        composable(Routes.HELPER_REQUEST) { HelperRequestScreen(onBack = back, onAccept = { go(Routes.HELPER_VISIT) }) }
-        composable(Routes.HELPER_VISIT) { HelperVisitScreen(onBack = back, onDone = { go(Routes.HELPER_REPORT) }) }
-        composable(Routes.HELPER_REPORT) {
-            HelperReportScreen(onBack = back, onSend = { if (ready()) nav.popBackStack(Routes.HELPER, inclusive = false) })
-        }
-        composable(Routes.HELPER_SETTINGS) { HelperSettingsScreen(onBack = back, onLogout = { toStart() }) }
+        composable(Routes.ROLES) { RolesScreen(onBack = back) }
+        composable(Routes.DECISION) { DecisionScreen(onBack = back) }
+        composable(Routes.MONEY) { MoneyScreen(onBack = back, onSplit = { go(Routes.SPLIT) }) }
+        composable(Routes.SPLIT) { SplitScreen(onBack = back) }
+        composable(Routes.DEADLINES) { DeadlinesScreen(onBack = back) }
+        composable(Routes.PREVENT) { PreventScreen(onBack = back) }
+        composable(Routes.TIMELINE) { TimelineScreen(onBack = back) }
     }
 }

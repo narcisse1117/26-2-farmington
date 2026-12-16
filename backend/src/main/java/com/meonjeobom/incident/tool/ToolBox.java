@@ -361,7 +361,7 @@ public class ToolBox {
         list.add(deadline(inc, "입원 수속", opened, null, admit, wasDone, Source.of("역할 카드")));
         if (out != null) {
             list.add(deadline(inc, "장기요양 등급 신청 (퇴원 전)", out.minusDays(1), null, care, wasDone, Source.of("국민건강보험공단 노인장기요양보험")));
-            list.add(deadline(inc, "퇴원 · 집 간병인 시작", out, null, papers, wasDone, Source.of("퇴원 통보")));
+            list.add(deadline(inc, "퇴원 · 집 간병인 시작", out, null, care, wasDone, Source.of("퇴원 통보")));
             list.add(deadline(inc, "퇴원환자 단기 돌봄 신청 (구청)", out.plusDays(14), "퇴원 후 14일 이내", care, wasDone, Source.of("통합돌봄 서비스 자원")));
         }
         list.add(deadline(inc, "실손 보험금 청구", opened.plusYears(3), null, papers, wasDone, Source.of("상법 · 보험금 청구 3년")));

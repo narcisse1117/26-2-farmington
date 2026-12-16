@@ -98,7 +98,7 @@
 | --- | --- | --- | --- |
 | 자녀 '사고 났어요' | POST | /api/guardian/parents/{seniorId}/incidents | `{"guardianId":101,"type":"FRACTURE","note":"이웃이 계단에서 넘어지셨다고 연락","hospital":"국립중앙의료원"}` → Incident |
 | 부모님 '도와주세요' | POST | /api/senior/{seniorId}/sos | (기존 그대로) → 사고 건이 `ACUTE`로 열림. 자녀가 종류를 바꿀 수 있음 |
-| 종류 바꾸기 | PUT | /api/guardian/incidents/{incidentId}/type | `{"guardianId":101,"type":"FRACTURE"}` |
+| 종류 바꾸기 | PUT | /api/guardian/incidents/{incidentId}/type | `{"guardianId":101,"type":"FRACTURE","note":"…","hospital":"…"}` (`note`·`hospital`은 없어도 됨) |
 | 진행 중인 사고 | GET | /api/guardian/parents/{seniorId}/incident | 없으면 204 |
 
 - `hospital`은 비워도 된다 (첫 칸에서 가까운 응급실을 찾음).
@@ -160,7 +160,7 @@
 ```
 
 - 다른 자녀가 이미 수락한 카드는 400 "OO 님이 맡았습니다".
-- '못 해요'면 중재 에이전트가 맡은 일이 적은 다른 자녀에게 다시 제안한다 (`suggested`·`note`가 바뀜). 모두 못 하면 유료 동행 서비스를 제안.
+- '못 해요'면 중재 에이전트가 맡은 일이 적은 다른 자녀에게 다시 제안한다 (`suggested`·`note`가 바뀜). 그 자녀에게 제안돼 있던 다른 일은 못 한다고 한 사람에게 제안한다 (맞바꾸기). 모두 못 하면 유료 동행 서비스를 제안.
 - 역할 추천: 부모님 집에서 가장 가까운 자녀가 현장 일, 가장 먼 자녀가 서류·연락.
 
 **결정 카드** (에이전트 결과가 부딪히거나 가족이 골라야 할 때)
@@ -200,14 +200,14 @@
 // Money
 {"facts": {
    "estimate": 4200000,                 // 예상 총비용 (코드 계산)
-   "items": [{"name": "수술·입원 (급여)", "amount": 2000000}],
-   "insurance": [{"policyId": 1, "coverage": "실손 입원", "amount": 2100000, "source": {"label": "보험 등록 · 삼성화재", "at": null}}],
+   "items": [{"item": "수술·입원", "total": 1600000, "insurance": 1280000, "support": 0, "self": 320000}],   // 항목별: 총액 · 보험 · 지원 · 본인
+   "insurance": [{"insurer": "삼성화재", "coverage": "질병 입원 간병인 사용일당(1일이상)(요양병원 제외)", "amount": 280000, "note": "20,000원 × 14일"}],
    "insuranceTotal": 2100000,
-   "support": [{"name": "퇴원환자 단기 돌봄", "amount": 300000, "source": {"label": "보건복지부", "at": null}}],
+   "support": [{"id": "DISCHARGE_SHORT_CARE", "name": "퇴원환자 단기 집중 돌봄", "amount": 300000, "status": "신청 전", "timing": "퇴원 후 14일 이내", "source": {"label": "보건복지부", "at": null}}],
    "supportTotal": 300000,
    "net": 1800000},                     // 실부담 = 총비용 − 보험 − 지원
  "contributions": [{"guardianId": 102, "name": "김민수", "kind": "CARE_DAY", "days": 2, "amount": null, "worth": 300000}],  // 몸으로 한 일도 금액으로 (간병 하루 15만원)
- "split": null,                         // 요청하면 {"method":"CARE_WEIGHTED","plan":[{"guardianId":101,"name":"김민지","amount":750000,"note":"…"}],"agreed":[101],"state":"PROPOSED","explain":"…"} · 전원 동의하면 AGREED
+ "split": null,                         // 요청하면 {"method":"CARE_WEIGHTED","plan":[{"guardianId":101,"name":"김민지","amount":750000}],"agreed":[101],"state":"PROPOSED","explain":"…"} · 전원 동의하면 AGREED
  "note": "숫자는 서버 코드가 계산하고, AI는 설명만 씁니다"}
 ```
 

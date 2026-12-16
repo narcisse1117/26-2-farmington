@@ -53,7 +53,7 @@ public class IncidentController {
 
     // ---------- 4. 사고 열기 ----------
     public record OpenBody(long guardianId, IncidentType type, String note, String hospital) {}
-    public record TypeBody(long guardianId, IncidentType type) {}
+    public record TypeBody(long guardianId, IncidentType type, String note, String hospital) {}
     public record Who(long guardianId) {}
 
     @PostMapping("/guardian/parents/{seniorId}/incidents")
@@ -67,7 +67,7 @@ public class IncidentController {
     }
 
     @PutMapping("/guardian/incidents/{id}/type")
-    public IncidentView type(@PathVariable long id, @RequestBody TypeBody b) { return incidents.changeType(id, b.guardianId(), b.type()); }
+    public IncidentView type(@PathVariable long id, @RequestBody TypeBody b) { return incidents.changeType(id, b.guardianId(), b.type(), b.note(), b.hospital()); }
 
     // ---------- 5. 사고 화면 ----------
     @GetMapping("/guardian/incidents/{id}")

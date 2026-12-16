@@ -135,12 +135,16 @@ public class IncidentService {
     // ---------- 첫 칸 · 종류 ----------
 
     /** 종류 바꾸기: 새 플레이북으로 처음부터 다시 돈다 */
-    public synchronized IncidentView changeType(long incidentId, long guardianId, IncidentType type) {
+    public IncidentView changeType(long incidentId, long guardianId, IncidentType type) { return changeType(incidentId, guardianId, type, null, null); }
+
+    /** note·hospital 을 같이 보내면 그 값으로 바꾼다 (부모님 SOS 로 열린 사고에 자녀가 내용을 채울 때) */
+    public synchronized IncidentView changeType(long incidentId, long guardianId, IncidentType type, String note, String hospital) {
         Incident old = inc(incidentId);
         member(old, guardianId);
         if (old.type() == type) return view(old);
         await(incidentId);
-        Incident inc = new Incident(old.id, type, old.senior, old.family, old.openedById, old.note, old.hospital(), old.consent, old.health, old.policies);
+        Incident inc = new Incident(old.id, type, old.senior, old.family, old.openedById, blankToNull(note) != null ? note : old.note,
+                blankToNull(hospital) != null ? hospital : old.hospital(), old.consent, old.health, old.policies);
         incidents.put(inc.id, inc);
         inc.say(inc.nameOf(guardianId), "사고 종류를 " + type.label + "(으)로 바꿨어요");
         start(inc, Playbook.OPEN);
@@ -196,8 +200,12 @@ public class IncidentService {
             String note;
             if (next == null) note = "모두 어렵다면 유료 동행·대행 서비스를 알아볼게요";
             else {
-                String swap = roles.stream().filter(o -> o.roleId() != roleId && o.assignee() == null && Objects.equals(o.suggested(), next.id()))
-                        .map(RoleCard::title).findFirst().orElse(null);
+                // 맞바꾸기: 새로 맡을 사람에게 제안돼 있던 다른 일은 못 한다고 한 사람에게 제안한다
+                RoleCard other = roles.stream().filter(o -> o.roleId() != roleId && o.assignee() == null && Objects.equals(o.suggested(), next.id())
+                        && !o.declined().contains(guardianId)).findFirst().orElse(null);
+                String swap = other == null ? null : other.title();
+                if (other != null) inc.role(new RoleCard(other.roleId(), other.title(), other.detail(), other.due(), g.id(), g.name(),
+                        null, null, "OPEN", other.declined(), null));
                 note = next.name().substring(1) + "님이 맡고, " + g.name().substring(1) + "님은 " + (swap == null ? "다른 일" : "'" + swap + "'") + "을 도울까요?";
             }
             inc.role(new RoleCard(r.roleId(), r.title(), r.detail(), r.due(), next == null ? null : next.id(), next == null ? null : next.name(),

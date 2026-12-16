@@ -82,6 +82,7 @@ class IncidentFlowTest {
         JsonNode declined = post("/api/guardian/incidents/" + id + "/roles/" + r2 + "/decline", "{\"guardianId\":102,\"reason\":\"출장\"}");
         assertThat(declined.at("/roles/1/suggested").asLong()).isEqualTo(103);
         assertThat(declined.at("/roles/1/note").asText()).contains("민서님이 맡고");
+        assertThat(declined.at("/roles/2/suggested").asLong()).isEqualTo(102); // 맞바꾸기: 민수에게 간병 일정을 제안
         post("/api/guardian/incidents/" + id + "/roles/" + r2 + "/accept", "{\"guardianId\":103}");
         mvc.perform(MockMvcRequestBuildersPost("/api/guardian/incidents/" + id + "/roles/" + r2 + "/accept", "{\"guardianId\":101}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("김민서 님이 맡았습니다"));
@@ -117,6 +118,7 @@ class IncidentFlowTest {
         assertThat(v.deadlines()).extracting(Deadline::title).contains("입원 수속", "장기요양 등급 신청 (퇴원 전)",
                 "퇴원 · 집 간병인 시작", "퇴원환자 단기 돌봄 신청 (구청)", "실손 보험금 청구");
         assertThat(v.deadlines()).filteredOn(x -> x.title().equals("실손 보험금 청구")).allMatch(x -> x.owner() == 103L && x.source().label().contains("상법"));
+        assertThat(v.deadlines()).filteredOn(x -> x.title().equals("퇴원 · 집 간병인 시작")).allMatch(x -> x.owner() == 102L);
 
         // 부모님 화면: 보험금은 보이고, 형제 분담·투표·기여는 없다
         String senior = mvc.perform(get("/api/senior/1/incident")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();

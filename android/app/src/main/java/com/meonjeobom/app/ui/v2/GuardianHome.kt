@@ -1,0 +1,327 @@
+package com.meonjeobom.app.ui.v2
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.meonjeobom.app.data.Incident
+import com.meonjeobom.app.data.IncidentStore
+import com.meonjeobom.app.data.Session
+import com.meonjeobom.app.ui.guardian.CallHistoryTab
+import com.meonjeobom.app.ui.guardian.CallTimesCard
+import com.meonjeobom.app.ui.theme.C
+
+/** 사고 화면에서 갈 수 있는 곳 */
+class IncidentNav(
+    val roles: () -> Unit, val decision: () -> Unit, val money: () -> Unit, val split: () -> Unit,
+    val deadlines: () -> Unit, val prevent: () -> Unit, val timeline: () -> Unit, val report: () -> Unit,
+)
+
+private val tabLabels = listOf("홈", "사고", "회복", "가족", "설정")
+private val tabIcons = listOf(Icons.Outlined.Home, Icons.Outlined.Warning, Icons.Outlined.FavoriteBorder, Icons.Outlined.Person, Icons.Outlined.Settings)
+
+/** 자녀 앱 뼈대: 하단 탭 5개 (홈 · 사고 · 회복 · 가족 · 설정) */
+@Composable
+fun GuardianShell(startTab: Int, nav: IncidentNav, onAlarm: () -> Unit, onLogout: () -> Unit) {
+    var tab by rememberSaveable { mutableIntStateOf(startTab) }
+    val inc by IncidentStore.incident.collectAsState()
+    LaunchedEffect(Unit) { IncidentStore.start() }
+    // 부모님이 '도와주세요'를 누르면 긴급 알림 화면을 한 번 띄운다
+    LaunchedEffect(inc?.incidentId) {
+        val i = inc
+        if (i != null && i.openedBy == "부모님 앱" && i.type == "ACUTE" && Session.alarmShownFor != i.incidentId) {
+            Session.alarmShownFor = i.incidentId
+            onAlarm()
+        }
+    }
+    Column(Modifier.fillMaxSize().background(C.Bg).statusBarsPadding()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (tab) {
+                0 -> HomeTab(inc, onReport = nav.report, onIncident = { tab = 1 }, onCalls = { tab = 3 })
+                1 -> IncidentTab(inc, nav)
+                2 -> PreventBody(inc)
+                3 -> FamilyTab(inc)
+                else -> SettingsTab(onLogout)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(C.Line))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 8.dp)) {
+            tabLabels.forEachIndexed { i, label ->
+                val color = if (tab == i) C.Blue else C.Gray
+                Column(Modifier.weight(1f).clickable { tab = i }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(tabIcons[i], contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+                    Text(label, fontSize = 12.sp, color = color, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabColumn(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Spacer(Modifier.height(12.dp))
+        content()
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** 20 평소 홈 */
+@Composable
+private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit, onCalls: () -> Unit) {
+    TabColumn {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("어머니 (김순자 님)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
+            Text("가족 3명이 함께 봐요", fontSize = 14.sp, color = C.Gray)
+        }
+        if (inc != null) {
+            Card(color = C.Red, onClick = onIncident) {
+                Text("${inc.typeLabel} · ${hhmm(inc.openedAt)} 신고", fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                Text("사고 대응이 진행 중이에요", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("눌러서 사고 화면 보기 ›", fontSize = 14.sp, color = Color.White)
+            }
+        } else {
+            Card(color = C.Blue) {
+                Text("오늘", fontSize = 13.sp, color = Color.White)
+                Text("평소와 같아요", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Spacer(Modifier.height(4.dp))
+                RowGap {
+                    Stat("어제 걸음", "4,820보", Modifier.weight(1f))
+                    Stat("위치", "집", Modifier.weight(1f))
+                    Stat("안부 응답", "아침 받음", Modifier.weight(1f))
+                }
+            }
+        }
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("이번 주 위험 요약", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
+                Text("기준선 학습 완료", fontSize = 13.sp, color = C.Gray)
+            }
+            Spacer(Modifier.height(4.dp))
+            RowGap {
+                listOf("정상", "관찰", "주의", "위험").forEach { level ->
+                    val on = level == "관찰"
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) C.OrangeBg else C.Bg).padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(level, fontSize = 14.sp, color = if (on) C.OrangeInk else C.Gray, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) }
+                }
+            }
+            P("걸음 수가 평소보다 3일째 20% 적어요. 수면과 식사는 평소와 같아요. (예시 값)")
+        }
+        Card {
+            H("어머니께 일이 생겼나요?")
+            P("연락을 받았다면 알려 주세요. 다음 일을 함께 정해 드려요.")
+            Spacer(Modifier.height(4.dp))
+            Btn("상황 알리기", onReport, bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE), height = 52.dp, fontSize = 16)
+        }
+        Card(onClick = onCalls) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    P("다음 AI 안부전화", 13)
+                    H("오늘 저녁 9:00")
+                }
+                Text("통화 요약 보기 ›", fontSize = 14.sp, color = C.Blue, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stat(label: String, value: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B64DA)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Text(label, fontSize = 12.sp, color = Color.White)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+    }
+}
+
+/** 가족 탭: 사고 진행 기록 + AI 안부전화 기록 */
+@Composable
+private fun FamilyTab(inc: Incident?) {
+    Column(Modifier.fillMaxSize()) {
+        if (inc != null) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                H("가족 피드", 20)
+                Card { TimelineRows(inc, 5) }
+            }
+        }
+        CallHistoryTab(Modifier.weight(1f))
+    }
+}
+
+/** 설정 탭: 이 폰이 누구인지 (시연에서 삼 남매를 바꿔 가며 본다) + 안부전화 시각 */
+@Composable
+private fun SettingsTab(onLogout: () -> Unit) {
+    val me by Session.guardianId.collectAsState()
+    TabColumn {
+        H("설정", 20)
+        Card {
+            H("이 폰은 누구인가요")
+            P("시연용: 고른 사람으로 수락·투표·동의가 나가요.")
+            RowGap {
+                listOf(101L to "김민지", 102L to "김민수", 103L to "김민서").forEach { (id, name) ->
+                    SmallBtn(name, { Session.guardianId.value = id }, Modifier.weight(1f), primary = me == id)
+                }
+            }
+        }
+        CallTimesCard()
+        GrayBtn("처음 화면으로", onLogout)
+    }
+}
+
+/** 29 긴급 알림: 부모님이 '도와주세요'를 누름 */
+@Composable
+fun AlarmScreen(onStart: () -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val inc by IncidentStore.incident.collectAsState()
+    val me by Session.guardianId.collectAsState()
+    Page(bottom = {
+        Btn("어머니께 전화", { dial(context, "") })
+        Btn("119에 전화", { dial(context, "119") }, bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE))
+        GrayBtn("사고 대응 시작하기", onStart)
+    }) {
+        Card(color = C.Red, pad = 22.dp) {
+            Text("긴급 · ${hhmm(inc?.openedAt)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("어머니가 '도와주세요'를\n누르셨어요", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 35.sp)
+            Text("집 · 서울 중구", fontSize = 15.sp, color = Color.White)
+        }
+        Card {
+            val family = inc?.family.orEmpty()
+            family.forEachIndexed { i, g ->
+                if (i > 0) Divider()
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(g.id, g.name, 34.dp)
+                    Gap(12.dp)
+                    Text(g.name + if (g.id == me) " (나)" else "", fontSize = 17.sp, color = C.Ink, modifier = Modifier.weight(1f))
+                    if (g.id == me) Chip("확인 중", Tone.ORANGE) else Chip("아직 안 봄")
+                }
+            }
+        }
+        P("어머니께 먼저 전화해 보세요. 받지 않으시면 119에 신고하고, 사고 대응을 시작하세요.", 15)
+        Text("나중에 볼게요", fontSize = 14.sp, color = C.Dim, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 4.dp))
+    }
+}
+
+/** 31 상황 알리기: 입구 4개 */
+@Composable
+fun ReportScreen(onBack: () -> Unit, onDetail: (String) -> Unit, onOpened: () -> Unit) {
+    val message by IncidentStore.message.collectAsState()
+    Page("어머니 상황 알리기", onBack, "어머니께 일이 생긴 것 같다면 골라 주세요. 고른 종류에 맞춰 에이전트가 움직여요.") {
+        if (message != null) P(message!!, 14, C.RedInk)
+        Entry("+", C.RedBg, C.Red, "다치시거나 넘어지셨어요", "이웃·119·병원에서 연락을 받았다면", "→ 응급실 병상 찾기 · 삼 남매 동시 브리핑", true) { onDetail("FRACTURE") }
+        Entry("♥", C.RedBg, C.Red, "갑자기 많이 아프세요", "가슴 통증, 말이 어눌해지심 등", "→ 응급실 병상 · 중증 산정특례 안내", true) { onDetail("ACUTE") }
+        Entry("?", C.OrangeBg, C.OrangeInk, "어디 계신지 몰라요", "연락이 안 되고 집에도 안 계세요", "→ 112 신고 · 가까운 지구대 · 형제끼리 나눠 찾기", false) {
+            IncidentStore.report("MISSING", "연락이 안 되고 집에도 안 계세요", null, onOpened)
+        }
+        Entry("?", C.BlueBg, C.Blue, "기억이나 행동이 이상해요", "같은 말을 반복하시는 등", "→ 치매안심센터 검진 예약 · 장기요양 안내", false) {
+            IncidentStore.report("COGNITIVE", "같은 말을 반복하세요", null, onOpened)
+        }
+        Card(color = C.ChipBg) { P("연락이 오래 안 되면(심리고립) 앱이 먼저 알려 드려요.\n자녀 알림 → 주민센터 → 119 순서로 올라가요.", 14, C.Sub) }
+    }
+}
+
+@Composable
+private fun Entry(icon: String, iconBg: Color, iconFg: Color, title: String, sub: String, link: String, admitted: Boolean, onClick: () -> Unit) {
+    Card(onClick = onClick) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(iconBg), contentAlignment = Alignment.Center) {
+                Text(icon, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = iconFg)
+            }
+            Gap(14.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                H(title, 17)
+                P(sub)
+                Text(link, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue, lineHeight = 21.sp)
+            }
+            if (admitted) Chip("입원형", Tone.RED)
+        }
+    }
+}
+
+/** 32 다치시거나 아프세요: 메모와 병원을 적고 사고를 연다 */
+@Composable
+fun ReportDetailScreen(type: String, onBack: () -> Unit, onOpened: () -> Unit) {
+    var hospital by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf(if (type == "FRACTURE") "미끄러져 넘어지셨어요. 집에서 넘어지셔서 119로 가셨어요. 왼쪽 다리를 못 움직이세요." else "가슴이 아프다고 하시고 말이 어눌하세요.") }
+    var cardSent by remember { mutableStateOf(false) }
+    val message by IncidentStore.message.collectAsState()
+    val busy by IncidentStore.busy.collectAsState()
+    Page(if (type == "FRACTURE") "다치시거나 넘어지셨어요" else "갑자기 많이 아프세요", onBack) {
+        Card {
+            H("어느 병원으로 가세요? (모르면 비워 두세요)", 14, C.Sub)
+            OutlinedTextField(hospital, { hospital = it }, Modifier.fillMaxWidth(), placeholder = { Text("[예시] 시립병원 응급실", color = C.Dim) }, singleLine = true, shape = RoundedCornerShape(12.dp))
+            Spacer(Modifier.height(4.dp))
+            H("무슨 일인가요? (짧게 써도 돼요)", 14, C.Sub)
+            OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), minLines = 3, shape = RoundedCornerShape(12.dp))
+        }
+        Card(color = C.Blue) {
+            Text("먼저 할 일", fontSize = 13.sp, color = Color.White)
+            Text("응급 정보 카드를 이웃·병원에 보내 주세요", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("복용약, 알레르기, 평소 상태가 들어 있어요. 골절 수술 전에 아스피린을 꼭 말해야 해요.", fontSize = 14.sp, color = Color.White, lineHeight = 21.sp)
+            Spacer(Modifier.height(4.dp))
+            Btn(if (cardSent) "보냈어요 (시연: 실제 문자는 안 나가요)" else "응급 정보 카드 보내기", { cardSent = true }, bg = Color.White, fg = C.Blue, height = 50.dp, fontSize = 15)
+        }
+        Checklist("오늘", listOf("어느 병원인지 확인하기 · 응급실 병상 정보 보내 드려요", "누가 병원에 갈지 정하기 · 가족 3명에게 같은 소식", "입원하면 간병 정하기 · 간호간병통합 병동인지 확인"))
+        Checklist("이번 주", listOf("긴급복지 의료지원 신청 · 신청서 초안 만들어 둬요", "보험 확인 → 내가 낼 돈 계산", "가족 분담 정하기"))
+        Checklist("퇴원 후", listOf("재활·방문간호 일정 잡기", "퇴원환자 단기 돌봄 신청 (14일 이내)"))
+        if (message != null) P(message!!, 14, C.RedInk)
+        Btn(if (busy) "보내는 중…" else "지금 상황 보내기", { IncidentStore.report(type, note, hospital.ifBlank { null }, onOpened) }, enabled = !busy)
+        P("AI는 이 메모로 사고 종류만 골라요. 할 일 목록은 정해진 대응 순서에서 나와요.", 13)
+    }
+}
+
+@Composable
+private fun Checklist(title: String, items: List<String>) {
+    Card {
+        H(title)
+        items.forEach { item ->
+            Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(C.Bg))
+                Gap(12.dp)
+                Text(item, fontSize = 15.sp, color = C.Sub, lineHeight = 22.sp)
+            }
+        }
+    }
+}

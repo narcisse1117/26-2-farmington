@@ -1,0 +1,210 @@
+package com.meonjeobom.app.data
+
+import com.google.gson.JsonParser
+import com.meonjeobom.app.BuildConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+
+// ---------- 서버 모양 (docs/api.md "사고 대응") ----------
+
+data class Source(val label: String, val at: String?)
+data class Finding(val text: String, val source: Source?)
+data class FirstItem(val name: String, val detail: String?, val lat: Double?, val lng: Double?, val tel: String?, val source: Source?)
+data class First(val title: String, val items: List<FirstItem>, val chosen: String?)
+data class AgentLane(val agent: String, val label: String, val state: String, val headline: String?, val findings: List<Finding>)
+data class RoleCard(
+    val roleId: Long, val title: String, val detail: String?, val due: String?, val suggested: Long?, val suggestedName: String?,
+    val assignee: Long?, val assigneeName: String?, val state: String, val declined: List<Long>?, val note: String?,
+)
+data class DecisionOption(val key: String, val title: String, val burden: Long, val burdenLabel: String, val notes: List<String>, val sources: List<Source>)
+data class DecisionCard(
+    val decisionId: Long, val question: String, val why: String?, val options: List<DecisionOption>,
+    val votes: Map<String, String>, val state: String, val decided: String?,
+)
+data class Deadline(val title: String, val due: String?, val dueLabel: String?, val owner: Long?, val ownerName: String?, val done: Boolean, val source: Source?)
+data class CostItem(val item: String, val total: Long, val insurance: Long, val support: Long, val self: Long)
+data class Covered(val insurer: String?, val coverage: String, val amount: Long, val note: String?)
+data class Support(val id: String?, val name: String, val amount: Long, val status: String?, val timing: String?, val source: Source?)
+data class Facts(
+    val estimate: Long, val items: List<CostItem>, val insurance: List<Covered>, val support: List<Support>,
+    val insuranceTotal: Long, val supportTotal: Long, val net: Long,
+)
+data class Contribution(val guardianId: Long, val name: String, val kind: String, val days: Int?, val amount: Long?, val worth: Long)
+data class SplitShare(val guardianId: Long, val name: String, val amount: Long)
+data class Split(val method: String, val plan: List<SplitShare>, val agreed: List<Long>, val state: String, val explain: String?)
+data class Money(val facts: Facts, val contributions: List<Contribution>, val split: Split?, val note: String?)
+data class TimelineItem(val at: String, val who: String, val text: String)
+data class FamilyMember(val id: Long, val name: String, val relation: String?, val lives: String?)
+
+data class Incident(
+    val incidentId: Long, val seniorId: Long, val seniorName: String, val type: String, val typeLabel: String, val admitted: Boolean,
+    val stage: String, val running: Boolean, val openedAt: String, val openedBy: String?, val note: String?, val hospital: String?,
+    val dischargeDate: String?, val first: First?, val agents: List<AgentLane>, val medCard: String?,
+    val roles: List<RoleCard>, val decisions: List<DecisionCard>, val deadlines: List<Deadline>,
+    val money: Money?, val family: List<FamilyMember>, val timeline: List<TimelineItem>,
+) {
+    fun lane(agent: String): AgentLane? = agents.firstOrNull { it.agent == agent }
+}
+
+data class Consent(val basic: Boolean, val health: Boolean, val insurance: Boolean, val callSummary: Boolean, val notice: String?)
+data class Health(val medicines: List<String>?, val conditions: List<String>?, val allergies: List<String>?, val hospital: String?)
+data class SeniorWho(val name: String, val doing: String)
+data class InsuranceLine(val text: String, val docs: List<String>)
+data class SeniorIncident(
+    val incidentId: Long, val typeLabel: String, val headline: String, val sub: String?,
+    val who: List<SeniorWho>, val insurance: List<InsuranceLine>, val moneyLine: String?,
+)
+
+private typealias Json = Map<String, @JvmSuppressWildcards Any>
+
+interface IncidentService {
+    @GET("api/guardian/parents/{seniorId}/incident")
+    suspend fun open(@Path("seniorId") seniorId: Long): Response<Incident>
+
+    @POST("api/guardian/parents/{seniorId}/incidents")
+    suspend fun start(@Path("seniorId") seniorId: Long, @Body body: Json): Incident
+
+    @PUT("api/guardian/incidents/{id}/type")
+    suspend fun changeType(@Path("id") id: Long, @Body body: Json): Incident
+
+    @POST("api/guardian/incidents/{id}/first/choose")
+    suspend fun choose(@Path("id") id: Long, @Body body: Json): Incident
+
+    @POST("api/guardian/incidents/{id}/roles/{roleId}/{action}")
+    suspend fun role(@Path("id") id: Long, @Path("roleId") roleId: Long, @Path("action") action: String, @Body body: Json): Incident
+
+    @POST("api/guardian/incidents/{id}/decisions/{decisionId}/vote")
+    suspend fun vote(@Path("id") id: Long, @Path("decisionId") decisionId: Long, @Body body: Json): Incident
+
+    @POST("api/guardian/incidents/{id}/discharge")
+    suspend fun discharge(@Path("id") id: Long, @Body body: Json): Incident
+
+    @POST("api/guardian/incidents/{id}/found")
+    suspend fun found(@Path("id") id: Long, @Body body: Json): Incident
+
+    @POST("api/guardian/incidents/{id}/close")
+    suspend fun close(@Path("id") id: Long, @Body body: Json): Incident
+
+    @POST("api/guardian/incidents/{id}/money/split")
+    suspend fun split(@Path("id") id: Long, @Body body: Json): Incident
+
+    @POST("api/guardian/incidents/{id}/money/contributions")
+    suspend fun contribute(@Path("id") id: Long, @Body body: Json): Incident
+
+    @POST("api/guardian/incidents/{id}/money/split/agree")
+    suspend fun agree(@Path("id") id: Long, @Body body: Json): Incident
+
+    // 부모님 앱
+    @GET("api/senior/{seniorId}/incident")
+    suspend fun seniorIncident(@Path("seniorId") seniorId: Long): Response<SeniorIncident>
+
+    @GET("api/senior/{seniorId}/consent")
+    suspend fun consent(@Path("seniorId") seniorId: Long): Consent
+
+    @PUT("api/senior/{seniorId}/consent")
+    suspend fun saveConsent(@Path("seniorId") seniorId: Long, @Body body: Json): Consent
+
+    @GET("api/senior/{seniorId}/health")
+    suspend fun health(@Path("seniorId") seniorId: Long): Health
+
+    @POST("api/senior/{seniorId}/insurance/demo")
+    suspend fun demoInsurance(@Path("seniorId") seniorId: Long): List<Map<String, Any>>
+}
+
+/** 이 폰이 누구인지. 시연 가구: 어머니 1, 자녀 101 민지 · 102 민수 · 103 민서 (설정 탭에서 바꾼다) */
+object Session {
+    const val seniorId = 1L
+    val guardianId = MutableStateFlow(101L)
+    /** 긴급 알림 화면을 이미 띄운 사고 */
+    var alarmShownFor = 0L
+}
+
+fun body(vararg pairs: Pair<String, Any?>): Map<String, Any> {
+    val m = HashMap<String, Any>()
+    for ((k, v) in pairs) if (v != null) m[k] = v
+    return m
+}
+
+/** 서버가 준 이유(400·409 의 error)를 그대로 보여 준다 */
+fun errorMessage(e: Throwable): String {
+    if (e is HttpException) {
+        val text = runCatching { e.response()?.errorBody()?.string() }.getOrNull()
+        val msg = runCatching { JsonParser.parseString(text).asJsonObject.get("error").asString }.getOrNull()
+        return msg ?: "서버 오류 (${e.code()})"
+    }
+    return "서버에 연결하지 못했어요"
+}
+
+/**
+ * 진행 중인 사고 하나. 2초마다 다시 읽는다 (SSE 대신 폴링).
+ * 버튼은 act 로 보낸다: 응답으로 온 사고 화면을 바로 반영하고, 실패하면 message 에 이유를 담는다.
+ */
+object IncidentStore {
+    val api: IncidentService by lazy {
+        Retrofit.Builder().baseUrl(BuildConfig.API_BASE_URL).addConverterFactory(GsonConverterFactory.create()).build()
+            .create(IncidentService::class.java)
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _incident = MutableStateFlow<Incident?>(null)
+    val incident: StateFlow<Incident?> = _incident
+    val message = MutableStateFlow<String?>(null)
+    val busy = MutableStateFlow(false)
+    private var job: Job? = null
+
+    /** 미리보기·테스트용: 서버 없이 화면에 사고를 넣는다 */
+    fun preview(incident: Incident?) { _incident.value = incident }
+
+    fun start() {
+        if (job?.isActive == true) return
+        job = scope.launch {
+            while (isActive) {
+                refresh()
+                delay(2000)
+            }
+        }
+    }
+
+    suspend fun refresh() {
+        runCatching { api.open(Session.seniorId) }
+            .onSuccess { r -> if (r.isSuccessful) _incident.value = r.body() }
+    }
+
+    fun act(after: () -> Unit = {}, call: suspend (IncidentService, Long) -> Incident) {
+        if (busy.value) return
+        busy.value = true
+        scope.launch {
+            runCatching { call(api, Session.guardianId.value) }
+                .onSuccess { _incident.value = if (it.stage == "CLOSED") null else it; message.value = null; launch(Dispatchers.Main) { after() } }
+                .onFailure { message.value = errorMessage(it); refresh() }
+            busy.value = false
+        }
+    }
+
+    /** 입구: 사고가 없으면 열고, 부모님 SOS 로 이미 열려 있으면 종류만 바꾼다 */
+    fun report(type: String, note: String?, hospital: String?, after: () -> Unit) {
+        val cur = _incident.value
+        act(after) { api, me ->
+            when {
+                cur == null -> api.start(Session.seniorId, body("guardianId" to me, "type" to type, "note" to note, "hospital" to hospital))
+                cur.type != type -> api.changeType(cur.incidentId, body("guardianId" to me, "type" to type, "note" to note, "hospital" to hospital))
+                else -> cur
+            }
+        }
+    }
+}
