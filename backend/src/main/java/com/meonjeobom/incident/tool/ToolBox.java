@@ -61,6 +61,7 @@ public class ToolBox {
         tools.put("nearestFire", this::nearestFire);
         tools.put("coldShelter", this::coldShelter);
         tools.put("recoveryWatch", this::recoveryWatch);
+        tools.put("draftForms", this::draftForms);
     }
 
     public Map<String, Tool> all() { return Collections.unmodifiableMap(tools); }
@@ -256,6 +257,7 @@ public class ToolBox {
         for (Rules.SupportRule r : Rules.get().support()) {
             boolean ok = r.when().stream().anyMatch(flags::contains);
             if (!ok) continue;
+            if (r.id().equals("LTC_GRADE") && com.meonjeobom.incident.AdminForms.graded(inc.health)) continue; // 이미 등급이 있음
             Source src = Source.of(r.source());
             String money = r.amount() > 0 ? " · " + man(r.amount()) : r.limit() > 0 ? " · " + man(r.limit()) + " 한도" : "";
             f.add(new Finding(r.name() + money + " · " + r.timing() + " · " + r.status(), src));
@@ -267,7 +269,29 @@ public class ToolBox {
     }
 
     /** 장기요양 등급 안내 + 가까운 A등급 기관 */
+    /** 행정: 신청이 필요한 제도마다 신청서 초안 (칸은 코드가, 주민번호·계좌는 가족이 직접) */
+    Result draftForms(Incident inc) {
+        var forms = com.meonjeobom.incident.AdminForms.applicable(inc);
+        if (forms.isEmpty()) return Result.none();
+        String names = String.join("·", forms.stream().map(t -> t.title().replace(" 신청서", "")).toList());
+        return new Result("신청서 초안 " + forms.size() + "개를 만들었어요 · 제출은 가족이 해요",
+                List.of(new Finding("신청서 초안 " + forms.size() + "개 · " + names + " · 아는 칸은 채워 두고 주민번호·계좌는 비워 뒀어요", Source.of("행정 에이전트 신청서 초안"))));
+    }
+
     Result ltcGrade(Incident inc) {
+        // 이미 등급이 있으면 신청이 아니라 바로 쓰는 길을 안내한다
+        if (com.meonjeobom.incident.AdminForms.graded(inc.health)) {
+            String g = inc.health.careGrade();
+            List<Place> near = geo.nearest("ltc", inc.senior.lat(), inc.senior.lng(), 2, it -> "A".equals(it.path("grade").asText()));
+            List<Finding> f = new ArrayList<>();
+            f.add(new Finding("장기요양 " + g + "이 있어요 · 방문요양·방문간호·복지용구를 15% 부담으로 바로 쓸 수 있어요 · 퇴원 전에 이용 기관에 연락",
+                    Source.of("국민건강보험공단 노인장기요양보험")));
+            for (Place p : near) f.add(new Finding("평가 A등급 기관 · " + p.name() + " " + p.km() + "km", Source.of("장기요양기관 평가등급")));
+            return new Result("장기요양 " + g + " · 재가급여 이용을 안내했어요", f);
+        }
+        if ("신청 중".equals(inc.health == null ? null : inc.health.careGrade()))
+            return new Result("장기요양 등급 신청 중이에요 · 공단 방문조사 날짜를 확인해요",
+                    List.of(new Finding("결정까지 약 30일 · 퇴원이 먼저면 퇴원환자 단기 집중 돌봄으로 그 사이를 메워요", Source.of("국민건강보험공단 노인장기요양보험"))));
         List<Place> best = geo.nearest("ltc", inc.senior.lat(), inc.senior.lng(), 2, it -> "A".equals(it.path("grade").asText()));
         List<Finding> f = new ArrayList<>();
         f.add(new Finding("장기요양 등급을 받으면 방문요양·방문간호·복지용구를 15% 부담으로 써요 · 퇴원 전 신청 권장",

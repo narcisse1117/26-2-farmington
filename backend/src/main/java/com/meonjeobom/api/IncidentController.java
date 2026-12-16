@@ -152,6 +152,15 @@ public class IncidentController {
     @PostMapping("/guardian/incidents/{id}/close")
     public IncidentView close(@PathVariable long id, @RequestBody Who b) { return incidents.close(id, b.guardianId()); }
 
+    // ---------- 5-1. 행정 신청서 초안 ----------
+    @GetMapping("/guardian/incidents/{id}/forms")
+    public List<com.meonjeobom.incident.AdminForms.FormView> forms(@PathVariable long id) { return incidents.forms(id); }
+
+    @PostMapping("/guardian/incidents/{id}/forms/{formId}/submitted")
+    public List<com.meonjeobom.incident.AdminForms.FormView> formSubmitted(@PathVariable long id, @PathVariable String formId, @RequestBody Who b) {
+        return incidents.formSubmitted(id, b.guardianId(), formId);
+    }
+
     // ---------- 6. 돈 (자녀 앱만) ----------
     public record SplitBody(long guardianId, String method) {}
     public record ContributionBody(long guardianId, String kind, Integer days, Long amount) {}

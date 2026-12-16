@@ -27,7 +27,7 @@ steps:
   - id: admin
     agent: ADMIN
     needs: [first]
-    tools: [supportPrograms, ltcGrade]
+    tools: [supportPrograms, ltcGrade, draftForms]
   - id: care
     agent: CARE
     needs: [first]

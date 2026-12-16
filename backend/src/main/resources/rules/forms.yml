@@ -1,0 +1,58 @@
+# 행정 에이전트가 만드는 신청서 초안 (support.yml 의 제도 가운데 신청이 필요한 것)
+# fields: 채울 칸. 코드가 아는 값만 넣고, mine 칸(주민번호·연락처·계좌)은 저장하지 않고 비워 둔다
+#   senior 대상자 · area 사는 곳 · rrn 주민등록번호 · phone 연락처 · applicant 신청인 · incident 사고
+#   hospital 병원 · admitted 입원 · discharge 퇴원 예정일 · estimate 예상 의료비 · net 실부담 · grade 장기요양 등급
+#   conditions 지병 · account 지원금 받을 계좌
+# needs: discharge(퇴원 날짜가 정해져야) · ungraded(장기요양 등급이 없을 때만)
+# reason: 신청 사유 템플릿. {type} {admitted} {estimate} {net} {discharge} {grade} 는 코드가 채운다. 이름은 넣지 않는다
+- id: EMERGENCY_WELFARE_MEDICAL
+  title: 긴급복지 의료지원 신청서
+  office: 사시는 곳 시·군·구청 또는 주민센터 (보건복지상담센터 129)
+  how: 방문 또는 129 전화 신청 · 공무원이 소득·재산을 조회
+  deadline: 입원 중에 신청
+  fields: [senior, area, rrn, phone, applicant, incident, hospital, admitted, estimate, net, account]
+  attachments: [진료비 계산서(병원 원무과), 신분증, 통장 사본]
+  reason: "갑작스러운 {type} 사고로 {admitted} 치료를 받고 있습니다. 예상 의료비는 약 {estimate}이고 보험과 지원을 반영해도 실제 부담이 약 {net}이라 생계에 어려움이 있어 긴급 의료지원을 신청합니다."
+- id: CATASTROPHIC_MEDICAL
+  title: 재난적의료비 지원 신청서
+  office: 국민건강보험공단 지사 (1577-1000)
+  how: 방문·우편·팩스 · 퇴원 후 180일 안에
+  deadline: 퇴원 후 180일 안에
+  needs: [discharge]
+  fields: [senior, area, rrn, phone, applicant, incident, hospital, discharge, estimate, net, account]
+  attachments: [진료비 영수증·세부내역서, 신분증, 통장 사본]
+  reason: "{type} 사고로 입원 치료 후 {discharge} 퇴원 예정입니다. 본인 부담 의료비가 약 {net}으로 가구 소득에 비해 과도하여 재난적의료비 지원을 신청합니다."
+- id: DISCHARGE_SHORT_CARE
+  title: 퇴원환자 단기 집중 돌봄 신청서
+  office: 사시는 곳 구청 통합돌봄 창구 또는 주민센터
+  how: 퇴원 전 병원 사회복지팀과 함께 신청하면 빠름
+  deadline: 퇴원 후 14일 안에
+  needs: [discharge]
+  fields: [senior, area, phone, applicant, incident, hospital, discharge, grade]
+  attachments: [퇴원 예정 확인(병원), 신분증]
+  reason: "{type} 사고로 입원했다가 {discharge} 퇴원할 예정입니다. 퇴원 직후 혼자 일상생활을 하기 어려워 단기 집중 돌봄(방문 간호·가사 지원)을 신청합니다."
+- id: LTC_GRADE
+  title: 장기요양 인정 신청서
+  office: 국민건강보험공단 지사 (1577-1000) · 노인장기요양보험 누리집
+  how: 방문·우편·팩스·누리집 · 신청 뒤 공단 직원이 방문 조사
+  deadline: 퇴원 전 신청 권장 (결정까지 약 30일)
+  needs: [ungraded]
+  fields: [senior, area, rrn, phone, applicant, incident, admitted, grade, conditions]
+  attachments: [신분증, 의사소견서(공단 안내 뒤 제출)]
+  reason: "{type} 사고 이후 거동과 일상생활에 도움이 필요한 상태입니다. 현재 장기요양 등급은 {grade}이며, 방문요양·방문간호 등 재가급여를 받기 위해 장기요양 인정을 신청합니다."
+- id: DEMENTIA_SUPPORT
+  title: 치매 진단·감별검사비 지원 신청서
+  office: 가까운 치매안심센터
+  how: 선별검사 뒤 인지저하가 나오면 센터에서 바로 신청
+  deadline: 선별검사 뒤
+  fields: [senior, area, rrn, phone, applicant, incident, conditions]
+  attachments: [신분증, 치매 선별검사 결과(센터), 검사비 영수증]
+  reason: "최근 같은 말을 반복하시는 등 기억과 행동의 변화가 있어 치매 선별검사를 받았거나 받을 예정입니다. 진단·감별검사 비용 지원을 신청합니다."
+- id: SENIOR_CUSTOM_CARE
+  title: 노인맞춤돌봄서비스 신청서
+  office: 사시는 곳 주민센터
+  how: 방문 신청 · 30일 안에 결정
+  deadline: 바로
+  fields: [senior, area, rrn, phone, applicant, incident]
+  attachments: [신분증]
+  reason: "혼자 지내시며 최근 연락이 끊기는 일이 있어 정기적인 안부 확인과 생활 지원이 필요합니다. 노인맞춤돌봄서비스를 신청합니다."

@@ -185,6 +185,9 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
         Card {
             if (inc.money != null) { LinkRow("비용과 분담", "실제 부담 ${man(inc.money.facts.net)}", nav.money); Divider() }
             if (inc.deadlines.isNotEmpty()) { LinkRow("마감 타임라인", "${inc.deadlines.count { !it.done }}개 남음", nav.deadlines); Divider() }
+            val forms = inc.lane("ADMIN")?.headline?.let { Regex("신청서 초안 (\\d+)개").find(it)?.groupValues?.get(1) }
+            LinkRow("신청서 초안", if (forms != null) "${forms}개" else "보기", { nav.open("forms") })
+            Divider()
             LinkRow("회복과 예방", "", nav.prevent)
             Divider()
             LinkRow("진행 기록", "${inc.timeline.size}건", nav.timeline)

@@ -81,6 +81,12 @@ data class RecoveryReport(
     val from: String, val to: String, val medsTaken: Int, val medsExpected: Int, val adherence: Int, val feel: Map<String, Int>,
     val exerciseDays: Int, val recordedDays: Int, val days: List<RecoveryDay>, val flags: List<String>, val headline: String, val source: String,
 )
+/** 행정 에이전트 신청서 초안. mine 칸(주민번호·연락처·계좌)은 서버에 없고 가족이 서류에 직접 적는다 */
+data class FormField(val label: String, val value: String?, val mine: Boolean)
+data class FormDraft(
+    val formId: String, val title: String, val office: String, val how: String, val deadline: String, val fields: List<FormField>,
+    val attachments: List<String>, val reason: String, val aiWritten: Boolean, val submittedBy: String?, val submittedAt: String?,
+)
 /** 주소 검색 결과: label 보여 줄 주소 · region "서울 중구" */
 data class AddressHit(val label: String, val jibun: String?, val region: String, val dong: String?, val lat: Double, val lng: Double)
 data class SeniorWho(val name: String, val doing: String)
@@ -189,6 +195,12 @@ interface IncidentService {
 
     @POST("api/guardian/parents/{seniorId}/insurance/demo")
     suspend fun demoInsuranceByGuardian(@Path("seniorId") seniorId: Long): List<Policy>
+
+    @GET("api/guardian/incidents/{id}/forms")
+    suspend fun forms(@Path("id") id: Long): List<FormDraft>
+
+    @POST("api/guardian/incidents/{id}/forms/{formId}/submitted")
+    suspend fun formSubmitted(@Path("id") id: Long, @Path("formId") formId: String, @Body body: Json): List<FormDraft>
 
     @GET("api/senior/{seniorId}/today")
     suspend fun today(@Path("seniorId") seniorId: Long): TodayView

@@ -11,7 +11,7 @@ steps:
   - id: admin
     agent: ADMIN
     needs: [first]
-    tools: [ltcGrade, supportPrograms]         # 장기요양 등급, 치매 검사비·약제비 지원
+    tools: [ltcGrade, supportPrograms, draftForms] # 장기요양 등급, 치매 검사비·약제비 지원 + 신청서 초안
   - id: care
     agent: CARE
     needs: [first]

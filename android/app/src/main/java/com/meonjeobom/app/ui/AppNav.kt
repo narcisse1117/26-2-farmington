@@ -103,6 +103,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
             when (entry.arguments?.getString("name")) {
                 "calls" -> CallLogScreen(onBack = back)
                 "parentInfo" -> ParentInfoScreen(onBack = back, open = { go(Routes.EXTRA + "/" + it) })
+                "forms" -> FormsScreen(onBack = back)
                 "healthEdit" -> OnboardHealthScreen(onBack = back, onNext = back, edit = true)
                 "insuranceEdit" -> OnboardInsuranceScreen(onBack = back, onNext = back, edit = true)
                 "alerts" -> AlertsScreen(onBack = back)

@@ -28,6 +28,7 @@ public class IncidentService {
     private final PlaybookRunner runner;
     private final ToolBox tools;
     private final com.meonjeobom.incident.llm.MediatorAI mediatorAI;
+    private final Explainer explainer;
     private final Map<Long, Incident> incidents = new ConcurrentHashMap<>();
     private final Map<Long, CompletableFuture<Void>> running = new ConcurrentHashMap<>();
     private final AtomicLong seq = new AtomicLong();
@@ -37,6 +38,7 @@ public class IncidentService {
     public IncidentService(Profiles profiles, SseHub sse, ToolBox tools, Explainer explainer, TypeClassifier classifier,
                            com.meonjeobom.incident.llm.MediatorAI mediatorAI) {
         this.mediatorAI = mediatorAI;
+        this.explainer = explainer;
         this.profiles = profiles;
         this.sse = sse;
         this.classifier = classifier;
@@ -183,6 +185,24 @@ public class IncidentService {
     public void retention() {
         int n = purgeClosedBefore(java.time.LocalDateTime.now().minusDays(closedDays));
         if (n > 0) org.slf4j.LoggerFactory.getLogger(IncidentService.class).info("보관 기한({}일)이 지난 마친 사고 {}건을 지웠어요", closedDays, n);
+    }
+
+    /** 행정 에이전트의 신청서 초안 (자녀 앱) */
+    public List<AdminForms.FormView> forms(long incidentId) {
+        Incident inc = inc(incidentId);
+        List<AdminForms.FormView> out = AdminForms.build(inc, explainer);
+        if (store != null) store.mark("incidents", this::snapshot); // 다듬은 사유를 저장해 다시 묻지 않게
+        return out;
+    }
+
+    /** 가족이 신청서를 냈다고 누름 → 진행 기록에 남는다 */
+    public List<AdminForms.FormView> formSubmitted(long incidentId, long guardianId, String formId) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        String name = AdminForms.submit(inc, formId, g.name());
+        inc.say(g.name(), "'" + name + "' 신청서를 냈어요");
+        changed(inc);
+        return AdminForms.build(inc, explainer);
     }
 
     /** 에이전트 말을 사고 기록에 더한다 (사고 밖에서 생긴 일: 회복 기록 등) */

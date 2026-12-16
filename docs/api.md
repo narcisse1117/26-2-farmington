@@ -276,6 +276,18 @@
 | --- | --- | --- | --- |
 | 퇴원 통보 받았어요 | POST | /api/guardian/incidents/{incidentId}/discharge | `{"guardianId":101,"date":"2026-12-22"}` |
 
+### 5-1. 신청서 초안 (행정 에이전트)
+
+| 화면 | 메서드 | 경로 | 본문 → 응답 |
+| --- | --- | --- | --- |
+| 신청서 초안 | GET | /api/guardian/incidents/{id}/forms | → `[{formId, title, office, how, deadline, fields:[{label, value, mine}], attachments:[…], reason, aiWritten, submittedBy, submittedAt}]` |
+| 냈어요 | POST | /api/guardian/incidents/{id}/forms/{formId}/submitted | `{"guardianId":101}` → 위와 같음 + 진행 기록에 "'긴급복지 의료지원' 신청서를 냈어요" |
+
+- 만드는 신청서 (`rules/forms.yml`): 긴급복지 의료지원(입원) · 재난적의료비·퇴원환자 단기 집중 돌봄(퇴원 날짜가 정해지면) · 장기요양 인정(등급이 없을 때) · 치매 진단·감별검사비(인지장애) · 노인맞춤돌봄(심리고립)
+- 칸은 코드가 아는 값만 채운다. `mine:true` 칸(주민등록번호·연락처·계좌)은 서버에 없고 가족이 서류에 직접 적는다
+- 신청 사유는 템플릿 → Gemini 가 있으면 '~습니다' 문체로 다듬음 (새 숫자·이름이 들어가면 버리고 템플릿). 사유에는 이름을 넣지 않는다
+- 장기요양 등급이 있으면(1~5등급·인지지원등급) 등급 신청서 대신 재가급여(방문요양·방문간호·복지용구) 이용 안내
+
 ### 6. 돈 (자녀 앱만)
 
 | 화면 | 메서드 | 경로 | 본문 |

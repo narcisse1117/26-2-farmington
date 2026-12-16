@@ -591,3 +591,58 @@ fun CloseScreen(onBack: () -> Unit, onClosed: () -> Unit) {
         P("사고 기록은 가족만 볼 수 있어요.", 13)
     }
 }
+
+
+/** 행정 에이전트 신청서 초안: 채운 칸·직접 적을 칸·사유·제출처. 제출은 가족이 하고 '냈어요'로 형제에게 알린다 */
+@Composable
+fun FormsScreen(onBack: () -> Unit) {
+    val inc by IncidentStore.incident.collectAsState()
+    val me by Session.guardianId.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var forms by remember { mutableStateOf<List<com.meonjeobom.app.data.FormDraft>?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val id = inc?.incidentId
+    LaunchedEffect(id) {
+        if (id == null) return@LaunchedEffect
+        runCatching { IncidentStore.api.forms(id) }.onSuccess { forms = it }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+    }
+    Page("신청서 초안", onBack, "행정 에이전트가 아는 칸을 채워 뒀어요. 주민번호·연락처·계좌는 저장하지 않으니 서류에 직접 적어 주세요.") {
+        if (message != null) P(message!!, 14, C.RedInk)
+        val list = forms
+        if (id == null) P("진행 중인 사고가 없어요")
+        else if (list == null) P("만드는 중…")
+        else if (list.isEmpty()) P("이 사고에 맞는 신청서가 아직 없어요. 퇴원 날짜가 정해지면 더 생겨요.")
+        list.orEmpty().forEach { f ->
+            Card {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    H(f.title, 16)
+                    Spacer(Modifier.weight(1f))
+                    if (f.submittedBy != null) Chip("${f.submittedBy} 냄", Tone.GREEN) else Chip(f.deadline, Tone.ORANGE)
+                }
+                f.fields.forEach { fd ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                        Text(fd.label, fontSize = 13.sp, color = C.Gray, modifier = Modifier.width(110.dp))
+                        Text(if (fd.mine) "직접 적기" else fd.value ?: "-", fontSize = 13.sp, color = if (fd.mine) C.OrangeInk else C.Ink, modifier = Modifier.weight(1f))
+                    }
+                }
+                Divider()
+                Text("신청 사유" + if (f.aiWritten) " · AI가 다듬음" else "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Sub)
+                Text(f.reason, fontSize = 14.sp, color = C.Ink, lineHeight = 21.sp)
+                Text("사유 복사", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue,
+                    modifier = Modifier.clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(f.reason)); message = "사유를 복사했어요" }.padding(vertical = 4.dp))
+                Divider()
+                KeyValue("내는 곳", f.office, C.Gray)
+                KeyValue("방법", f.how, C.Gray)
+                P("챙길 서류 · " + f.attachments.joinToString(" · "), 13)
+                if (f.submittedBy == null) SmallBtn("냈어요 (형제에게 알리기)", {
+                    scope.launch {
+                        runCatching { IncidentStore.api.formSubmitted(id!!, f.formId, body("guardianId" to me)) }
+                            .onSuccess { forms = it; message = null }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+                    }
+                }, Modifier.fillMaxWidth(), primary = false)
+            }
+        }
+        P("대리 신청은 본인 인증이 필요해 앱이 직접 내지 않아요. 초안으로 시간을 줄이고, 제출은 가족이 해요.", 12, C.Dim)
+    }
+}
