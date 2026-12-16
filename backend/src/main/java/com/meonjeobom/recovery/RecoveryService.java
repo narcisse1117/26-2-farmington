@@ -37,7 +37,9 @@ public class RecoveryService {
     }
 
     /** 부모님 '오늘 할 일' 화면 */
-    public record Today(LocalDate date, List<String> medicines, Set<String> medsTaken, String feel, boolean exercise, boolean recovering) {}
+    /** schedule: 때(아침·점심·저녁·자기 전·시간 미정)별 약. 먹었어요는 medicines 의 원래 이름으로 보낸다 */
+    public record Today(LocalDate date, List<String> medicines, Set<String> medsTaken, String feel, boolean exercise, boolean recovering,
+                        Map<String, List<String>> schedule) {}
 
     public record DayRow(LocalDate date, int medsTaken, int medsTotal, String feel, boolean exercise, boolean recorded) {}
 
@@ -62,7 +64,13 @@ public class RecoveryService {
     public Today today(long seniorId) {
         Day d = day(seniorId, LocalDate.now());
         boolean recovering = incidents.openOf(seniorId).isPresent();
-        return new Today(LocalDate.now(), medicines(seniorId), d.meds(), d.feel(), d.exercise(), recovering);
+        List<String> meds = medicines(seniorId);
+        // 때별로 원래 이름을 묶는다 (부모님이 '먹었어요'를 누르면 원래 이름으로 기록)
+        Map<String, List<String>> schedule = new LinkedHashMap<>();
+        com.meonjeobom.medication.Medications.SLOTS.forEach(s -> schedule.put(s, new ArrayList<>()));
+        for (String m : meds) com.meonjeobom.medication.Medications.schedule(List.of(m)).forEach((slot, l) -> { if (!l.isEmpty()) schedule.get(slot).add(m); });
+        schedule.values().removeIf(List::isEmpty);
+        return new Today(LocalDate.now(), meds, d.meds(), d.feel(), d.exercise(), recovering, schedule);
     }
 
     /** kind: MED(value=약 이름, done=먹었음/취소) · FEEL(value=좋아요·보통·아파요) · EXERCISE(done) */

@@ -31,6 +31,7 @@ public class ToolBox {
     private final MapLive live;
     private final Profiles profiles;
     private final boolean demoMode;
+    @org.springframework.beans.factory.annotation.Autowired private com.meonjeobom.medication.Medications medications;
     private final Map<String, Tool> tools = new LinkedHashMap<>();
 
     public ToolBox(GeoData geo, MapLive live, Profiles profiles, @Value("${demo.mode:false}") boolean demoMode) {
@@ -315,17 +316,19 @@ public class ToolBox {
     /** 복용약 확인: 수술 전 꼭 알릴 약, 넘어지기 쉬운 약 (건강 공유에 동의했을 때만) */
     Result durElderly(Incident inc) {
         if (!inc.consent.health()) return Result.none();
-        Source src = Source.of("DUR 노인주의 의약품");
         List<Finding> f = new ArrayList<>();
         for (String m : inc.health.medicines()) {
             if (containsAny(m, "아스피린", "와파린", "클로피도그렐", "플라빅스")) {
                 String name = m.split(" ")[0];
                 inc.memo("medCard", name + "을 드시고 있어요. 수술 전 의료진에게 먼저 말해 주세요.");
-                f.add(new Finding(name + " 복용 중 · 수술 전 의료진에게 꼭 알리기", src));
+                f.add(new Finding(name + " 복용 중 · 수술 전 의료진에게 꼭 알리기", Source.of("가족이 등록한 건강 정보")));
             }
-            if (containsAny(m, "수면제", "졸피뎀", "디아제팜", "로라제팜", "알프라졸람"))
-                f.add(new Finding(m.split(" ")[0] + " · 넘어질 위험이 커질 수 있어요 · 다음 진료 때 여쭤보세요", src));
         }
+        // 식약처 DUR: 노인주의 성분(내려받아 둔 목록) + 병용금기(키가 있으면 API)
+        var check = medications.check(inc.health.medicines());
+        Source dur = Source.of("DUR · " + check.source());
+        for (var c : check.pairs()) f.add(new Finding(c.a() + " + " + c.b() + " · 함께 드시면 안 되는 조합 · " + c.why(), dur));
+        for (var c : check.elderly()) f.add(new Finding(c.med() + " · 노인주의(" + c.ingredient() + ") · " + c.why() + " · 다음 진료 때 여쭤보세요", dur));
         for (String a : inc.health.allergies()) f.add(new Finding(a + " 알레르기 · 병원에 전하기", Source.of("가족이 등록한 건강 정보")));
         return new Result(null, f);
     }

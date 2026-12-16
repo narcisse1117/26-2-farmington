@@ -458,12 +458,7 @@ fun RecoveryTab(inc: Incident?, open: (String) -> Unit) {
     TabBody {
         H("회복 관리", 20)
         P(if (inc?.dischargeDate != null) "퇴원 예정 ${monthDay(inc.dischargeDate)}" else if (inc != null) "${inc.typeLabel} · 대응 중" else "어머님 '오늘 할 일' 기록이 여기에 모여요")
-        val med = inc?.lane("PREVENT")?.findings?.firstOrNull { it.source?.label?.contains("DUR") == true }
-        if (med != null) Card(color = C.OrangeBg) {
-            H("주의 · 어머니께는 보이지 않아요", 14, C.OrangeInk)
-            P(med.text, 14, C.OrangeInk)
-            SourceChip("DUR 노인주의 의약품")
-        }
+        MedicationCard()
         Card {
             H("회복 경과 리포트 · 최근 7일")
             val r = report
@@ -644,5 +639,38 @@ fun FormsScreen(onBack: () -> Unit) {
             }
         }
         P("대리 신청은 본인 인증이 필요해 앱이 직접 내지 않아요. 초안으로 시간을 줄이고, 제출은 가족이 해요.", 12, C.Dim)
+    }
+}
+
+
+/** 복약표와 식약처 DUR 대조 (치료·회복 에이전트). 주의 문구는 자녀 화면에만 */
+@Composable
+private fun MedicationCard() {
+    var view by remember { mutableStateOf<com.meonjeobom.app.data.MedView?>(null) }
+    var off by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching { IncidentStore.api.medications(Session.seniorId) }.onSuccess { view = it }.onFailure { off = com.meonjeobom.app.data.errorMessage(it) }
+    }
+    Card {
+        H("복약표 · 약 안전 확인")
+        val v = view
+        if (v == null) { P(off ?: "불러오는 중…", 13); return@Card }
+        v.schedule.filterValues { it.isNotEmpty() }.forEach { (slot, list) -> KeyValue(slot, list.joinToString(" · "), C.Gray) }
+        if (v.check.pairs.isEmpty() && v.check.elderly.isEmpty()) P("식약처 DUR 목록에 걸리는 약이 없어요", 13, C.GreenInk)
+        v.check.pairs.forEach { p ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.RedBg).padding(10.dp)) {
+                Text("함께 드시면 안 되는 조합", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.RedInk)
+                Text("${p.a} + ${p.b}", fontSize = 14.sp, color = C.Ink)
+                if (p.why.isNotBlank()) Text(p.why, fontSize = 12.sp, color = C.Sub, lineHeight = 18.sp)
+            }
+        }
+        v.check.elderly.forEach { c ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.OrangeBg).padding(10.dp)) {
+                Text("노인주의 · ${c.med} (${c.ingredient})", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.OrangeInk)
+                Text(c.why.take(120), fontSize = 12.sp, color = C.Sub, lineHeight = 18.sp)
+            }
+        }
+        P("어머니께는 보이지 않아요 · 진단이 아니라 다음 진료 때 의사·약사에게 여쭤볼 것이에요", 12, C.Dim)
+        SourceChip(if (v.check.live) "식약처 DUR (병용금기 실시간)" else "식약처 DUR 노인주의 목록")
     }
 }

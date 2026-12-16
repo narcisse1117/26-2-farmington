@@ -10,6 +10,17 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class RecoveryController {
     private final RecoveryService recovery;
+    private final com.meonjeobom.medication.Medications medications;
+    private final com.meonjeobom.incident.data.Profiles profiles;
+
+    public record MedView(java.util.Map<String, java.util.List<String>> schedule, com.meonjeobom.medication.Medications.Check check) {}
+
+    /** 자녀: 복약표 + 식약처 DUR 대조 (어머님 화면에는 주의 문구를 띄우지 않는다) */
+    @GetMapping("/guardian/parents/{seniorId}/medications")
+    public MedView medications(@PathVariable long seniorId) {
+        var meds = profiles.health(seniorId).medicines(); // 동의 없으면 400
+        return new MedView(com.meonjeobom.medication.Medications.schedule(meds), medications.check(meds));
+    }
 
     public record Mark(String kind, String value, Boolean done) {}
 

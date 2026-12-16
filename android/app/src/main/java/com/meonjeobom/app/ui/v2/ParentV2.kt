@@ -242,12 +242,17 @@ fun ParentTodayTab(onSos: () -> Unit) {
             Text("약 드시기", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.Ink)
             val meds = now?.medicines.orEmpty()
             if (now != null && meds.isEmpty()) P("자녀가 약을 넣어 두면 여기에 나와요.", 16)
-            meds.forEach { m ->
-                val done = m in now?.medsTaken.orEmpty()
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(m, fontSize = 18.sp, color = C.Ink, modifier = Modifier.weight(1f))
-                    Btn(if (done) "✓ 먹었어요" else "먹었어요", { mark("MED", m, !done) }, Modifier.width(128.dp),
-                        bg = if (done) C.Green else C.Blue, height = 50.dp, fontSize = 16)
+            // 아침·점심·저녁·자기 전으로 나눠 보여 준다 (하루 두 번 드시는 약은 아침·저녁 둘 다에 나오고, 한 번 누르면 오늘 드신 걸로)
+            val groups = now?.schedule ?: mapOf("" to meds)
+            groups.forEach { (slot, list) ->
+                if (slot.isNotBlank()) Text(slot, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Blue, modifier = Modifier.padding(top = 6.dp))
+                list.forEach { m ->
+                    val done = m in now?.medsTaken.orEmpty()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(m.substringBefore(" 아침").substringBefore(" 저녁").substringBefore(" 점심").substringBefore(" 자기 전"), fontSize = 18.sp, color = C.Ink, modifier = Modifier.weight(1f))
+                        Btn(if (done) "✓ 먹었어요" else "먹었어요", { mark("MED", m, !done) }, Modifier.width(128.dp),
+                            bg = if (done) C.Green else C.Blue, height = 50.dp, fontSize = 16)
+                    }
                 }
             }
         }
