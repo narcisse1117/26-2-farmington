@@ -89,7 +89,7 @@ public class ToolBox {
             String detail = (bed == null ? "병상 확인 필요" : "응급실 병상 " + Math.max(bed, 0)) + " · " + p.km() + "km · 차로 " + minutes + "분";
             Source src = liveOk ? Source.now("응급의료포털 실시간 병상")
                     : demoMode ? Source.now("응급의료포털 실시간 병상 (시연 값)") : Source.of(geo.sourceOf("er"));
-            items.add(new FirstItem(p.name(), detail, p.lat(), p.lng(), p.tel(), src));
+            items.add(new FirstItem(com.meonjeobom.incident.Ko.shortName(p.name()), detail, p.lat(), p.lng(), p.tel(), src));
             i++;
         }
         String chosen = inc.hospital();
@@ -340,8 +340,8 @@ public class ToolBox {
         for (Place p : geo.nearest(file, inc.senior.lat(), inc.senior.lng(), 3))
             f.add(new Finding((file.equals("mental") ? "정신건강 기관 · " : "재택의료센터 · ") + p.name() + " " + p.km() + "km", Source.of(geo.sourceOf(file))));
         if (inc.dischargeDate() != null && inc.type().admitted) {
-            // 급성통증(뇌·심장)은 재활병원, 골절은 요양병원 (비용 에이전트의 선택지와 같은 이름)
-            String place = inc.type() == IncidentType.ACUTE ? "재활병원" : "요양병원";
+            // 급성통증(뇌·심장)은 요양병원 재활, 골절은 요양병원 (비용 에이전트의 선택지와 같은 이름)
+            String place = inc.type() == IncidentType.ACUTE ? "요양병원 재활" : "요양병원";
             inc.memo("recommendLocation", "요양병원"); // 간병인 일당 '요양병원 제외' 약관 충돌 검사는 입원형 회복 시설 기준
             f.add(0, new Finding("퇴원 후 4주는 재활이 집중돼야 해서 " + place + " 회복을 권해요",
                     Source.of(inc.type() == IncidentType.ACUTE ? "치료·회복 규칙 (급성기 뒤 재활 기간)" : "치료·회복 규칙 (골절 후 재활 기간)")));

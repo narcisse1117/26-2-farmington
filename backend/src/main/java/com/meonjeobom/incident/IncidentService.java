@@ -84,7 +84,7 @@ public class IncidentService {
     public IncidentView open(long seniorId, long guardianId, IncidentType type, String note, String hospital) {
         if (type != null) return view(openInternal(seniorId, guardianId, type, note, hospital, "자녀가 '" + type.label + "' 입구를 골랐어요"));
         var r = classifier.explain(note);
-        return view(openInternal(seniorId, guardianId, r.type(), note, hospital, "자녀가 남긴 메모를 " + r.how() + " 읽고 " + r.type().label + "(으)로 분류했어요"));
+        return view(openInternal(seniorId, guardianId, r.type(), note, hospital, "자녀가 남긴 메모를 " + r.how() + " 읽고 " + Ko.ro(r.type().label) + " 분류했어요"));
     }
 
     /** 부모님 '도와주세요' → ACUTE 로 열린다 (이미 열려 있으면 그대로). 자녀가 종류를 바꿀 수 있다 */
@@ -95,6 +95,13 @@ public class IncidentService {
     }
 
     public static final String CALL_WATCH = "안부전화 에이전트";
+
+    /** 단계마다 '진행 중'으로 머무는 시간 (시연용, 평소 0). INCIDENT_STEP_DELAY_MS 로도 켤 수 있다 */
+    private long baseStepDelay = 0;
+    @org.springframework.beans.factory.annotation.Value("${incident.step-delay-ms:0}")
+    void setBaseStepDelay(long ms) { baseStepDelay = ms; runner.stepDelay(ms); }
+    public void stepDelay(long ms) { runner.stepDelay(Math.max(ms, baseStepDelay)); }
+    public void stepDelayReset() { runner.stepDelay(baseStepDelay); }
 
     /**
      * 안부전화 에이전트가 응급 신호를 들으면 사람이 누르기 전에 급성통증으로 연다 (가족이 종류를 바꿀 수 있다).
@@ -255,6 +262,12 @@ public class IncidentService {
 
     private static final String FAMILY_ONLY = "내용은 가족에게만 보여요";
 
+    /** 가족끼리 나누는 투표·분담·간병 기록과 몸 상태 이야기는 관제에 보내지 않는다 */
+    static boolean familyPrivate(String text) {
+        return text.contains("투표") || text.contains("분담") || text.contains("간병") && text.contains("기록")
+                || text.contains("어눌") || text.contains("가슴이") || text.contains("목소리");
+    }
+
     private static boolean privateText(String text, Source source) {
         String label = source == null ? "" : source.label();
         return label.contains("보험") || label.contains("약관") || label.contains("건강 정보") || label.contains("DUR")
@@ -270,6 +283,9 @@ public class IncidentService {
     }
 
     private static TimelineItem opsLine(TimelineItem t) {
+        if (familyPrivate(t.text())) return new TimelineItem(t.at(), t.who(), FAMILY_ONLY);
+        int reason = t.text().indexOf("못 해요 (");
+        if (reason >= 0) return new TimelineItem(t.at(), t.who(), t.text().substring(0, reason + 4));
         if (t.who().equals(CALL_WATCH)) return new TimelineItem(t.at(), t.who(), "AI 안부전화에서 응급 위험 신호 · 가족에게 알리고 대응을 시작했어요");
         return t.who().equals(AgentKind.COST.name()) || privateText(t.text(), null) ? new TimelineItem(t.at(), t.who(), FAMILY_ONLY) : t;
     }
@@ -309,8 +325,8 @@ public class IncidentService {
         incidents.put(inc.id, inc);
         Orchestrator.carry(old, inc);
         if (old.memo("warning") != null) inc.memo("warning", old.memo("warning"));
-        Orchestrator.event(inc, "가족이 종류를 " + old.type().label + " → " + type.label + "(으)로 바꿈 · 앞 단계를 멈추고 새 순서로");
-        inc.say(inc.nameOf(guardianId), "사고 종류를 " + type.label + "(으)로 바꿨어요");
+        Orchestrator.event(inc, "가족이 종류를 " + old.type().label + " → " + Ko.ro(type.label) + " 바꿈 · 앞 단계를 멈추고 새 순서로");
+        inc.say(inc.nameOf(guardianId), "사고 종류를 " + Ko.ro(type.label) + " 바꿨어요");
         start(inc, Playbook.OPEN);
         return view(inc);
     }
@@ -327,7 +343,7 @@ public class IncidentService {
             inc.memo("bookedBy", g.id());
             inc.say(g.name(), name + "에 검진 예약 전화를 할게요");
             tools.all().get("makeDeadlines").run(inc);
-        } else inc.say(g.name(), name + "(으)로 정했어요");
+        } else inc.say(g.name(), Ko.ro(name) + " 정했어요");
         changed(inc);
         return view(inc);
     }
@@ -481,7 +497,7 @@ public class IncidentService {
             inc.decision(new DecisionCard(d.decisionId(), d.question(), d.why(), d.options(), votes, all ? "DECIDED" : "OPEN", all ? option : null));
             inc.say(g.name(), option + "안에 투표 (" + picked.title() + ")");
             if (all) {
-                inc.say(AgentKind.MEDIATOR.name(), "모두 " + option + "안 · " + picked.title() + "(으)로 정해졌어요");
+                inc.say(AgentKind.MEDIATOR.name(), "모두 " + option + "안 · " + Ko.ro(picked.title()) + " 정해졌어요");
                 inc.memo("decidedLocation", picked.title());
                 inc.stage(Stage.DISCHARGE);
             }

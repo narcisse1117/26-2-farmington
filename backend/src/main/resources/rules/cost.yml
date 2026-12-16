@@ -37,10 +37,10 @@ ACUTE:
   question: 퇴원 후 어디서 회복하실까요?
   options:
     A:
-      title: 재활병원 4주
+      title: 요양병원 재활 4주
       location: 요양병원
       items:
-        - {item: "재활병원 병원비 4주", total: 1600000, rule: SILSON_COVERED}
+        - {item: "요양병원 재활 병원비 4주", total: 1600000, rule: SILSON_COVERED}
         - {item: "간병 4주", total: 2240000, rule: CARE_DAY, days: 28}
     B:
       title: 집 + 외래 재활

@@ -76,6 +76,11 @@ public class PlaybookRunner {
         });
     }
 
+    /** 시연용: 단계마다 잠깐 '진행 중'으로 두어 화면에서 차례로 켜지는 게 보이게 (평소 0) */
+    private volatile long stepDelayMs = 0;
+    public void stepDelay(long ms) { this.stepDelayMs = Math.max(0, ms); }
+    public long stepDelay() { return stepDelayMs; }
+
     private void exec(Incident inc, Step s) {
         if (inc.cancelled) return;
         Instant start = Instant.now();
@@ -91,6 +96,8 @@ public class PlaybookRunner {
                 inc.lane(new AgentLane(s.agent(), s.agent().label, RunState.RUNNING, before.headline(), before.findings()));
                 inc.step(s.id(), RunState.RUNNING);
                 onChange.accept(inc);
+                long pause = stepDelayMs;
+                if (pause > 0) try { Thread.sleep(pause); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
                 String headline = null;
                 List<Finding> findings = new ArrayList<>(inc.lane(s.agent()).findings());
                 for (String name : s.tools()) {

@@ -41,8 +41,11 @@ public class DemoReplay {
     public void start(String scenario, double speed, Integer until) {
         JsonNode script = load(scenario).path("script");
         incidents.reset();
+        // 화면에서 에이전트가 차례로 켜지는 게 보이게: 대본을 실제 속도에 가깝게 틀 때만 단계마다 잠깐 머문다
+        if (speed > 0) incidents.stepDelay(Math.round(Math.min(1200, 4000 / Math.max(1, speed))));
         pool.submit(() -> {
             try { play(script, speed, until); } catch (RuntimeException e) { log.warn("시연 재생 중단: {}", e.toString()); }
+            finally { incidents.stepDelayReset(); }
         });
     }
 

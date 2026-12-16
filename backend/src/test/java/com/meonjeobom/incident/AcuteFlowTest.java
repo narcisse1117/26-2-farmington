@@ -52,7 +52,7 @@ class AcuteFlowTest {
         incidents.await(id);
         v = incidents.view(id);
         assertThat(v.decisions()).hasSize(1);
-        assertThat(v.decisions().get(0).options()).extracting(Option::title).containsExactly("재활병원 4주", "집 + 외래 재활");
+        assertThat(v.decisions().get(0).options()).extracting(Option::title).containsExactly("요양병원 재활 4주", "집 + 외래 재활");
     }
 
 
