@@ -47,7 +47,24 @@ public class IncidentController {
     @GetMapping({"/guardian/parents/{seniorId}/insurance", "/senior/{seniorId}/insurance"})
     public List<Policy> insurance(@PathVariable long seniorId) { return profiles.policies(seniorId); }
 
-    /** 해커톤 범위: 캡처 읽기 대신 시연용 보험 2개를 등록한다 (부모님 앱 '캡처 올리기' 버튼이 부른다) */
+    private final com.meonjeobom.incident.llm.InsuranceReader insuranceReader;
+
+    /** 보험 앱 '보장내용' 캡처(스크롤 캡처 1장 또는 여러 장) → Gemini 가 읽어 보험·담보로 등록. 이미지는 저장하지 않는다 */
+    @PostMapping(value = {"/senior/{seniorId}/insurance/images", "/guardian/parents/{seniorId}/insurance/images"}, consumes = "multipart/form-data")
+    public List<Policy> uploadInsurance(@PathVariable long seniorId, @RequestParam("images") List<org.springframework.web.multipart.MultipartFile> images) {
+        profiles.policies(seniorId); // 보험 동의가 없으면 여기서 400
+        if (images.size() > 10) throw new com.meonjeobom.care.CareException("캡처는 10장까지 올릴 수 있어요");
+        List<com.meonjeobom.incident.llm.Explainer.Image> list = new java.util.ArrayList<>();
+        for (var f : images) {
+            String mime = f.getContentType() == null ? "image/png" : f.getContentType();
+            if (!mime.startsWith("image/")) throw new com.meonjeobom.care.CareException("이미지 파일만 올릴 수 있어요");
+            try { list.add(new com.meonjeobom.incident.llm.Explainer.Image(mime, f.getBytes())); }
+            catch (java.io.IOException e) { throw new com.meonjeobom.care.CareException("캡처를 받지 못했어요"); }
+        }
+        return profiles.savePolicies(seniorId, insuranceReader.read(list));
+    }
+
+    /** 시연용 보험 2개를 등록한다 (AI 키가 없거나 실제 보험을 쓰지 않을 때) */
     @PostMapping({"/senior/{seniorId}/insurance/demo", "/guardian/parents/{seniorId}/insurance/demo"})
     public List<Policy> demoInsurance(@PathVariable long seniorId) { return profiles.savePolicies(seniorId, profiles.demoPolicies()); }
 

@@ -133,6 +133,11 @@ interface IncidentService {
     @POST("api/senior/{seniorId}/insurance/demo")
     suspend fun demoInsurance(@Path("seniorId") seniorId: Long): List<Policy>
 
+    /** 보험 앱 보장내용 캡처 → 서버가 Gemini 로 읽어 등록. 이미지는 서버에 남지 않는다 */
+    @retrofit2.http.Multipart
+    @POST("api/senior/{seniorId}/insurance/images")
+    suspend fun uploadInsurance(@Path("seniorId") seniorId: Long, @retrofit2.http.Part images: List<okhttp3.MultipartBody.Part>): List<Policy>
+
     @GET("api/senior/{seniorId}/insurance")
     suspend fun insurance(@Path("seniorId") seniorId: Long): List<Policy>
 
@@ -212,7 +217,10 @@ fun errorMessage(e: Throwable): String {
  */
 object IncidentStore {
     val api: IncidentService by lazy {
-        Retrofit.Builder().baseUrl(BuildConfig.API_BASE_URL).addConverterFactory(GsonConverterFactory.create()).build()
+        Retrofit.Builder().baseUrl(BuildConfig.API_BASE_URL).addConverterFactory(GsonConverterFactory.create())
+            // 보험 캡처 읽기는 수십 초 걸릴 수 있다
+            .client(okhttp3.OkHttpClient.Builder().readTimeout(java.time.Duration.ofSeconds(120)).writeTimeout(java.time.Duration.ofSeconds(60)).build())
+            .build()
             .create(IncidentService::class.java)
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

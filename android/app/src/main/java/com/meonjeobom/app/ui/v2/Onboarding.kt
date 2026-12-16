@@ -513,28 +513,55 @@ fun ParentHealthScreen(onNext: () -> Unit) {
     }
 }
 
-/** 18 보험 등록 (부모님). 해커톤 범위: 캡처를 읽는 대신 시연용 보험 2개를 등록한다 */
+/** 18 보험 등록 (부모님): 보장내용 캡처를 고르면 서버가 Gemini 로 읽어 담보를 등록한다. 시연용 보험 넣기도 남겨 둔다 */
 @Composable
 fun ParentInsuranceScreen(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var policies by remember { mutableStateOf<List<Policy>>(emptyList()) }
     var message by remember { mutableStateOf<String?>(null) }
+    var reading by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { IncidentStore.api.insurance(Session.seniorId) }.onSuccess { policies = it } }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(10),
+    ) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        reading = true; message = null
+        scope.launch {
+            runCatching {
+                val parts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    uris.mapIndexed { i, uri ->
+                        val mime = context.contentResolver.getType(uri) ?: "image/png"
+                        val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                        okhttp3.MultipartBody.Part.createFormData("images", "capture$i", okhttp3.RequestBody.create(okhttp3.MediaType.parse(mime), bytes))
+                    }
+                }
+                IncidentStore.api.uploadInsurance(Session.seniorId, parts)
+            }.onSuccess { policies = it }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+            reading = false
+        }
+    }
     Page(bottom = { Btn("다 됐어요", onDone, height = 62.dp, fontSize = 20) }) {
         Spacer(Modifier.height(16.dp))
         P("마지막 단계", 15)
         Text("보험을 한 번만\n올려 두세요", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 39.sp)
         Card {
             P("보험 앱에서 보장내용 화면을 열고 길게 캡처(스크롤 캡처)해 주세요.", 16, C.Sub)
-            Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, C.Dim, RoundedCornerShape(14.dp)).clickable {
-                scope.launch {
-                    runCatching { IncidentStore.api.demoInsurance(Session.seniorId) }.onSuccess { policies = it; message = null }
-                        .onFailure { message = "보험 공유를 꺼 두셔서 올리지 않았어요" }
-                }
+            Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, C.Dim, RoundedCornerShape(14.dp)).clickable(enabled = !reading) {
+                picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
             }, contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("↑", fontSize = 22.sp, color = C.Sub); H("캡처 올리기", 17, C.Sub) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (reading) { H("AI가 캡처를 읽는 중이에요…", 17, C.Blue); P("30초쯤 걸려요", 14) }
+                    else { Text("↑", fontSize = 22.sp, color = C.Sub); H("캡처 올리기", 17, C.Sub) }
+                }
             }
             if (message != null) P(message!!, 15, C.RedInk)
+            Text("시연용 보험 넣기", fontSize = 14.sp, color = C.Gray, modifier = Modifier.clickable(enabled = !reading) {
+                scope.launch {
+                    runCatching { IncidentStore.api.demoInsurance(Session.seniorId) }.onSuccess { policies = it; message = null }
+                        .onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+                }
+            }.padding(vertical = 4.dp))
         }
         if (policies.isNotEmpty()) Card(color = C.Bg, border = C.Blue) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -543,11 +570,11 @@ fun ParentInsuranceScreen(onDone: () -> Unit) {
             }
             policies.forEach { p ->
                 Divider()
-                KeyValue(p.product.replace("무배당 삼성화재 ", "") + (p.version?.let { " ($it)" } ?: ""),
+                KeyValue(p.product.replace("무배당 ", "") .let { if (it.length > 26) it.take(26) + "…" else it },
                     if (p.kind == "SILSON") "${p.silsonGeneration ?: ""}세대 실손" else "담보 ${p.coverageCount}개", C.Gray)
             }
             P("사고가 나면 이 중 해당하는 담보만 골라 보여 드려요.", 15)
         }
-        Card(color = C.ChipBg) { P("이름·주민번호·증권번호는 저장하지 않아요. 시연에서는 등록해 둔 예시 보험이 올라가요.", 15, C.Sub) }
+        Card(color = C.ChipBg) { P("이름·주민번호·증권번호는 저장하지 않고, 캡처 사진도 서버에 남기지 않아요.", 15, C.Sub) }
     }
 }

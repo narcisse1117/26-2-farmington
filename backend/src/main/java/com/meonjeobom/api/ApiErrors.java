@@ -22,6 +22,10 @@ public class ApiErrors {
     @ResponseStatus(HttpStatus.CONFLICT)
     public Map<String, Object> incident(IncidentException e) { return Map.of("error", e.getMessage(), "incidentId", e.incidentId); }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, String> tooBig(Exception e) { return Map.of("error", "캡처가 너무 커요. 한 장 15MB, 모두 합쳐 20MB까지 올릴 수 있어요"); }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, String> body(HttpMessageNotReadableException e) { return Map.of("error", "요청 본문을 읽을 수 없음"); }

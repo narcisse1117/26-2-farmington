@@ -85,17 +85,33 @@ public class Explainer implements PlaybookRunner.Polisher {
     /** JSON 으로만 답하게 한다 (중재 에이전트의 판단처럼 코드가 검사할 답). 실패하면 null */
     public String askJson(String prompt) { return call(prompt, true); }
 
+    /** 이미지와 함께 묻고 JSON 으로 받는다 (보험 캡처 읽기). 이미지는 보내기만 하고 어디에도 남기지 않는다 */
+    public record Image(String mime, byte[] bytes) {}
+
+    public String askJsonWithImages(String prompt, List<Image> images, Duration timeout) {
+        if (!enabled) return null;
+        List<Map<String, Object>> parts = new java.util.ArrayList<>();
+        for (Image i : images)
+            parts.add(Map.of("inline_data", Map.of("mime_type", i.mime(), "data", java.util.Base64.getEncoder().encodeToString(i.bytes()))));
+        parts.add(Map.of("text", prompt));
+        return send(parts, true, timeout);
+    }
+
     private String call(String prompt, boolean jsonOnly) {
         if (!enabled) return null;
+        return send(List.of(Map.of("text", prompt)), jsonOnly, TIMEOUT);
+    }
+
+    private String send(List<Map<String, Object>> parts, boolean jsonOnly, Duration timeout) {
         try {
             Map<String, Object> config = new java.util.HashMap<>();
             if (model.startsWith("gemini-3")) config.put("thinkingConfig", Map.of("thinkingLevel", "low")); // 생각을 줄여 빨리 받는다
             if (jsonOnly) config.put("responseMimeType", "application/json");
             Map<String, Object> body = Map.of(
-                    "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", prompt)))),
+                    "contents", List.of(Map.of("role", "user", "parts", parts)),
                     "generationConfig", config);
             HttpRequest req = HttpRequest.newBuilder(URI.create(api + model + ":generateContent"))
-                    .timeout(TIMEOUT)
+                    .timeout(timeout)
                     .header("x-goog-api-key", apiKey)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)))

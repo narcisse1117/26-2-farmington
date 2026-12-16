@@ -68,10 +68,12 @@
 
 | 화면 | 메서드 | 경로 | 본문 → 응답 |
 | --- | --- | --- | --- |
-| 보험 등록 (해커톤: 시연용 보험 2개) | POST | /api/senior/{seniorId}/insurance/demo · /api/guardian/parents/{seniorId}/insurance/demo | 본문 없음 → `[Policy]`. '캡처 올리기' 버튼이 이걸 부른다 |
+| 보험 캡처 올리기 | POST | /api/senior/{seniorId}/insurance/images · /api/guardian/parents/{seniorId}/insurance/images | multipart `images` (보장내용 스크롤 캡처 1~10장, 한 장 15MB·합계 20MB) → `[Policy]` (Gemini가 읽어 바로 등록, 수십 초 걸릴 수 있음) |
+| 시연용 보험 등록 | POST | /api/senior/{seniorId}/insurance/demo · /api/guardian/parents/{seniorId}/insurance/demo | 본문 없음 → `[Policy]` (키가 없거나 실제 보험을 안 쓸 때) |
 | 등록된 보험 | GET | /api/guardian/parents/{seniorId}/insurance · /api/senior/{seniorId}/insurance | → `[Policy]` |
 
-캡처를 실제로 읽는 `insurance/images` 는 해커톤 범위 밖 (구현 안 함).
+- 캡처 읽기: Gemini가 보험사·상품명·기간·담보(이름·금액·일당/1회/비율)를 읽고, 코드가 담보 태그(간병인 일당·요양병원 제외 등)와 실손 세대(가입일 기준)를 정한다. 보험 동의가 없으면 400, 키가 없으면 400 "시연용 보험 넣기를 써 주세요".
+- 개인정보: 이름·주민번호·증권번호는 읽지 말라고 하고, 주민번호·긴 번호 모양이 섞인 줄은 코드가 버린다. 캡처 이미지는 저장하지 않는다.
 
 ```json
 // Policy
