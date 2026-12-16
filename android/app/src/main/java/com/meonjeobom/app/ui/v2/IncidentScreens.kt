@@ -115,13 +115,14 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
                         if (item.lat != null) {
                             Spacer(Modifier.height(4.dp))
                             RowGap {
-                                if (!picked) SmallBtn(if (inc.admitted) "이 병원으로" else "여기로", {
+                                if (!picked) SmallBtn(if (inc.admitted) "이 병원으로" else if (inc.type == "COGNITIVE") "여기에 예약" else "여기로", {
                                     IncidentStore.act { api, me -> api.choose(inc.incidentId, body("guardianId" to me, "name" to item.name)) }
                                 }, Modifier.weight(1f))
                                 if (item.tel != null) SmallBtn("전화 연결", { dial(context, item.tel) }, Modifier.weight(1f), primary = false)
                             }
                         }
                         if (item.source != null) SourceChip("출처: ${item.source.label}")
+                        if (picked && inc.type == "COGNITIVE") BookButton(inc)
                     }
                 } else {
                     Row(Modifier.fillMaxWidth().clickable {
@@ -185,6 +186,21 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
         P("이름·금액·병원은 예시예요. 실제 신고와 문자는 보내지 않아요.", 12, C.Dim)
         Spacer(Modifier.height(16.dp))
     }
+}
+
+/** 인지장애: 센터에 전화로 예약한 뒤 날짜를 남긴다 → 검진 마감·동행 담당 */
+@Composable
+private fun BookButton(inc: Incident) {
+    val context = LocalContext.current
+    val booked = inc.deadlines.firstOrNull { it.title.startsWith("치매 선별검사") }
+    if (booked != null) { P("${monthDay(booked.due)} 검진 예약됨 · ${booked.ownerName ?: ""} 모시고 가기", 14, C.GreenInk); return }
+    SmallBtn("예약했어요 · 날짜 고르기", {
+        val now = java.time.LocalDate.now()
+        android.app.DatePickerDialog(context, { _, y, m, d ->
+            val date = java.time.LocalDate.of(y, m + 1, d).toString()
+            IncidentStore.act { api, me -> api.booked(inc.incidentId, body("guardianId" to me, "date" to date)) }
+        }, now.year, now.monthValue - 1, now.dayOfMonth).apply { datePicker.minDate = System.currentTimeMillis() }.show()
+    }, Modifier.fillMaxWidth())
 }
 
 /** 심리고립 연락 사다리: 자녀 → 주민센터 → 119. 시간이 지나면 서버가 한 단계씩 올린다 */

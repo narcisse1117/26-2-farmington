@@ -130,6 +130,12 @@ public class IncidentController {
     @PostMapping("/guardian/incidents/{id}/discharge")
     public IncidentView discharge(@PathVariable long id, @RequestBody DischargeBody b) { return incidents.discharge(id, b.guardianId(), b.date()); }
 
+    public record BookedBody(long guardianId, LocalDate date) {}
+
+    /** 인지장애: 치매안심센터 검진을 예약했어요 (센터는 first/choose 로 먼저 고름) */
+    @PostMapping("/guardian/incidents/{id}/booked")
+    public IncidentView booked(@PathVariable long id, @RequestBody BookedBody b) { return incidents.booked(id, b.guardianId(), b.date()); }
+
     /** 심리고립: 어머님과 연락이 닿았어요 → 연락 사다리 멈춤 */
     @PostMapping("/guardian/incidents/{id}/reached")
     public IncidentView reached(@PathVariable long id, @RequestBody Who b) { return incidents.reached(id, b.guardianId()); }

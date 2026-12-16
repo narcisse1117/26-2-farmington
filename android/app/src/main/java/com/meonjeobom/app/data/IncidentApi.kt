@@ -103,6 +103,10 @@ interface IncidentService {
     @POST("api/guardian/incidents/{id}/discharge")
     suspend fun discharge(@Path("id") id: Long, @Body body: Json): Incident
 
+    /** 인지장애: 치매안심센터 검진 예약 날짜 */
+    @POST("api/guardian/incidents/{id}/booked")
+    suspend fun booked(@Path("id") id: Long, @Body body: Json): Incident
+
     /** 심리고립: 어머님과 연락이 닿았어요 → 연락 사다리 멈춤 */
     @POST("api/guardian/incidents/{id}/reached")
     suspend fun reached(@Path("id") id: Long, @Body body: Json): Incident

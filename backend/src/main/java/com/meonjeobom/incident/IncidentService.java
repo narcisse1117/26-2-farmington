@@ -186,7 +186,11 @@ public class IncidentService {
         if (f == null || f.items().stream().noneMatch(i -> i.name().equals(name))) throw new CareException("첫 칸에 없는 곳: " + name);
         inc.first(new First(f.title(), f.items(), name));
         if (inc.type().admitted) inc.hospital(name);
-        inc.say(g.name(), name + "(으)로 정했어요");
+        if (inc.type() == IncidentType.COGNITIVE) {
+            inc.memo("bookedBy", g.id());
+            inc.say(g.name(), name + "에 검진 예약 전화를 할게요");
+            tools.all().get("makeDeadlines").run(inc);
+        } else inc.say(g.name(), name + "(으)로 정했어요");
         changed(inc);
         return view(inc);
     }
@@ -359,6 +363,25 @@ public class IncidentService {
         inc.stage(Stage.DISCHARGE);
         inc.say(g.name(), "퇴원 통보 · " + date.getMonthValue() + "월 " + date.getDayOfMonth() + "일 퇴원 예정");
         start(inc, "DISCHARGE");
+        changed(inc);
+        return view(inc);
+    }
+
+    // ---------- 인지장애: 검진 예약 ----------
+
+    /** 예약했어요: 날짜를 남기면 검진 마감과 동행 역할 담당이 잡힌다 */
+    public IncidentView booked(long incidentId, long guardianId, LocalDate date) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        if (inc.type() != IncidentType.COGNITIVE) throw new CareException("검진 예약은 인지장애 사고에만 있어요");
+        if (inc.first() == null || inc.first().chosen() == null) throw new CareException("먼저 치매안심센터를 골라 주세요");
+        if (date == null || date.isBefore(LocalDate.now())) throw new CareException("오늘 이후 날짜를 골라 주세요");
+        synchronized (inc) {
+            inc.memo("bookedDate", date);
+            inc.memo("bookedBy", g.id());
+            tools.all().get("makeDeadlines").run(inc);
+            inc.say(g.name(), inc.first().chosen() + " 선별검사 " + date.getMonthValue() + "월 " + date.getDayOfMonth() + "일로 예약했어요");
+        }
         changed(inc);
         return view(inc);
     }

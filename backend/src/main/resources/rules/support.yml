@@ -37,12 +37,25 @@
   timing: 퇴원 전 신청 권장
   status: 신청 필요
   source: 국민건강보험공단 노인장기요양보험
-- id: DEMENTIA_SUPPORT
-  name: 치매 검사비·치료관리비 지원
+- id: DEMENTIA_SCREENING
+  name: 치매 선별검사 무료 (만 60세 이상)
   when: [cognitive]
-  timing: 치매안심센터 방문
-  status: 소득 확인 필요
-  source: 중앙치매센터
+  timing: 치매안심센터 · 15~20분
+  status: 해당 가능
+  source: 중앙치매센터 · 치매안심센터
+- id: DEMENTIA_SUPPORT
+  name: 치매 진단·감별검사비 지원
+  limit: 150000
+  when: [cognitive]
+  timing: 선별검사에서 인지저하가 나오면 · 감별검사는 최대 11만원 따로
+  status: 소득 확인 필요 (기준 중위소득 120% 이하)
+  source: 중앙치매센터 · 치매안심센터
+- id: DEMENTIA_TREATMENT
+  name: 치매치료관리비 (월 3만원 한도)
+  when: [cognitive]
+  timing: 치매로 진단받은 뒤 · 치매안심센터 신청
+  status: 소득 확인 필요 (기준 중위소득 120% 이하)
+  source: 국민건강보험공단 · 중앙치매센터
 - id: SENIOR_CUSTOM_CARE
   name: 노인맞춤돌봄서비스
   when: [isolation]

@@ -119,6 +119,7 @@
 | 첫 칸에서 고르기 | POST | /api/guardian/incidents/{incidentId}/first/choose | `{"guardianId":101,"name":"국립중앙의료원"}` (입원형이면 `hospital`이 됨) |
 | 찾았어요 (실종만) | POST | /api/guardian/incidents/{incidentId}/found | `{"guardianId":101,"hurt":false}` → 예방 에이전트가 돈다 |
 | 가족 피드에 남기기 | POST | /api/guardian/incidents/{incidentId}/messages | `{"guardianId":101,"text":"토요일 간병은 제가 맡을게요"}` → `timeline`에 들어감 |
+| 검진 예약했어요 (인지장애만) | POST | /api/guardian/incidents/{incidentId}/booked | `{"guardianId":102,"date":"2026-12-21"}` → 센터를 `first/choose`로 먼저 고른 뒤. 마감에 '치매 선별검사 모시고 가기'가 생김 |
 | 연락됐어요 (심리고립만) | POST | /api/guardian/incidents/{incidentId}/reached | `{"guardianId":102}` → 연락 사다리 멈춤 (`first.chosen` = "연락됨") |
 | 마무리 | POST | /api/guardian/incidents/{incidentId}/close | `{"guardianId":101}` → `CLOSED` |
 

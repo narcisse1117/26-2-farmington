@@ -124,7 +124,8 @@ public class ToolBox {
         List<FirstItem> items = near.stream().map(p -> new FirstItem(p.name(), p.km() + "km · " + nullToEmpty(p.tel()), p.lat(), p.lng(), p.tel(), src)).toList();
         inc.first(new First(firstTitle(inc, "치매안심센터 검진 예약"), items, null));
         List<Finding> f = new ArrayList<>();
-        if (!items.isEmpty()) f.add(new Finding("무료 선별검사 · " + items.get(0).name() + " " + nullToEmpty(near.get(0).tel()), src));
+        if (!items.isEmpty()) f.add(new Finding("만 60세 이상 선별검사 무료 (15~20분) · " + items.get(0).name() + " " + nullToEmpty(near.get(0).tel()), src));
+        f.add(new Finding("검진 날 챙길 것: 신분증, 드시는 약(약 봉투), 평소와 달라진 점 메모, 보호자 동행", src));
         for (JsonNode s : geo.file("dementia_stats").path("items"))
             if (s.path("gu").asText().equals(inc.senior.gu()))
                 f.add(new Finding(inc.senior.gu() + " 65세 이상 치매 추정 " + s.path("rate").asDouble() + "% · 경도인지장애 " + s.path("mciRate").asDouble() + "%",
@@ -389,6 +390,7 @@ public class ToolBox {
 
     /** 마감: 누가 언제까지. 역할을 맡은 사람이 그 일의 마감도 맡는다 */
     Result makeDeadlines(Incident inc) {
+        if (inc.type() == IncidentType.COGNITIVE) return cognitiveDeadlines(inc);
         if (!inc.type().admitted) return Result.none();
         Map<String, Boolean> wasDone = new HashMap<>();
         inc.deadlines().forEach(d -> wasDone.put(d.title(), d.done()));
@@ -436,6 +438,27 @@ public class ToolBox {
             case ISOLATION -> "연락이 다시 끊기면 연락 사다리가 다시 돌아요 · 노인맞춤돌봄 신청으로 정기 안부를 늘려요";
         };
         return new Result("다시 일어나지 않게 할 일을 정리했어요", List.of(new Finding(text, Source.of("다음 입구 규칙"))));
+    }
+
+    /** 인지장애: 예약 전화 → 검진 → (진단이 나오면) 장기요양 등급 신청 */
+    Result cognitiveDeadlines(Incident inc) {
+        Map<String, Boolean> wasDone = new HashMap<>();
+        inc.deadlines().forEach(d -> wasDone.put(d.title(), d.done()));
+        List<RoleCard> roles = inc.roles();
+        Long visit = ownerOf(roles, 0), ltc = ownerOf(roles, 1);
+        LocalDate opened = inc.openedAt.toLocalDate();
+        String center = inc.first() == null ? null : inc.first().chosen();
+        Object booked = inc.memo("bookedDate");
+        Source src = Source.of("중앙치매센터 · 치매안심센터");
+        List<Deadline> list = new ArrayList<>();
+        Long booker = inc.memo("bookedBy") instanceof Long b ? b : visit;
+        list.add(deadline(inc, "검진 예약 전화" + (center == null ? "" : " · " + center), opened.plusDays(1), null, booker,
+                booked != null ? Map.of("검진 예약 전화" + (center == null ? "" : " · " + center), true) : wasDone, src));
+        if (booked instanceof LocalDate d)
+            list.add(deadline(inc, "치매 선별검사 모시고 가기 · " + center, d, null, visit, wasDone, src));
+        list.add(deadline(inc, "장기요양 등급 신청 (진단이 나오면)", opened.plusDays(30), null, ltc, wasDone, Source.of("국민건강보험공단 노인장기요양보험")));
+        inc.deadlines(list);
+        return Result.of("마감 " + list.size() + "개를 정리했어요");
     }
 
     // =====================================================================
