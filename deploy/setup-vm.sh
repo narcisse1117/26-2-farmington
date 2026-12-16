@@ -47,6 +47,10 @@ echo "== 5. .env 확인"
 if [ ! -f "$APP/.env" ]; then
   echo "!! $APP/.env 가 없음. 키를 넣은 뒤 다시 실행: sudo nano $APP/.env  (PC의 .env 내용을 붙여넣기)"
 fi
+for k in OPS_KEY GEMINI_API_KEY; do
+  if grep -q "^$k=." "$APP/.env" 2>/dev/null; then echo "   $k 채워짐"; else echo "!! $k 비어 있음"; fi
+done
+grep -q "^OPS_KEY=." "$APP/.env" 2>/dev/null || echo "!! OPS_KEY 가 없으면 관제 대시보드가 누구에게나 열립니다: sudo nano $APP/.env 에 OPS_KEY=길고맞히기어려운값"
 chmod 600 "$APP/.env" 2>/dev/null || true
 chown meonjeobom:meonjeobom "$APP/.env" 2>/dev/null || true
 
@@ -76,6 +80,12 @@ echo "== 7. HTTPS (Caddy가 인증서를 자동으로 받음)"
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAIN {
 	encode gzip
+	# DB 관리 화면·서버 내부 정보는 바깥에 내보내지 않는다 (건강 확인만)
+	@internal {
+		path /h2-console* /actuator*
+		not path /actuator/health
+	}
+	respond @internal 404
 	reverse_proxy 127.0.0.1:8080 {
 		# SSE(실시간 관제)가 끊기지 않게 바로바로 내보냄
 		flush_interval -1
@@ -84,6 +94,11 @@ $DOMAIN {
 
 # 인증서가 안 받아질 때 쓰는 예비 주소 (http://IP)
 http://$IP {
+	@internal {
+		path /h2-console* /actuator*
+		not path /actuator/health
+	}
+	respond @internal 404
 	reverse_proxy 127.0.0.1:8080 {
 		flush_interval -1
 	}
@@ -92,8 +107,8 @@ CADDY
 systemctl reload caddy || systemctl restart caddy
 
 echo "== 8. 확인"
-for i in $(seq 1 30); do curl -fsS -o /dev/null 127.0.0.1:8080/api/ops/snapshot && break; sleep 2; done
-curl -fsS -o /dev/null 127.0.0.1:8080/api/ops/snapshot && echo "서버 OK" || { echo "서버가 안 뜸: journalctl -u meonjeobom -n 50"; exit 1; }
+for i in $(seq 1 40); do curl -fsS -o /dev/null 127.0.0.1:8080/actuator/health && break; sleep 2; done
+curl -fsS -o /dev/null 127.0.0.1:8080/actuator/health && echo "서버 OK" || { echo "서버가 안 뜸: journalctl -u meonjeobom -n 50"; exit 1; }
 echo
 echo "대시보드 : https://$DOMAIN"
 echo "앱 주소  : https://$DOMAIN/"

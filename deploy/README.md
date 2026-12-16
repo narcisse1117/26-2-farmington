@@ -38,3 +38,11 @@ sudo systemctl restart meonjeobom    # 재시작 (메모리 상태는 초기화�
 - `.env`는 VM의 `/opt/meonjeobom/.env`에만 둔다. 저장소·채팅에 붙이지 않는다
 - 서버에 로그인이 없어서 주소를 아는 사람은 누구나 시연 제어·초기화를 부를 수 있다 (해커톤용)
 - HTTPS 인증서가 안 받아지면(sslip.io 발급 한도) `journalctl -u caddy` 확인. 급하면 앱은 `http://<IP>/`로도 접속 가능 (앱이 http 허용)
+
+
+## 운영 메모
+
+- 건강 확인: `curl -s https://<도메인>/actuator/health` → `{"status":"UP"}`. 바깥에는 이것만 열려 있고 `/h2-console`·다른 `/actuator`는 Caddy 가 404
+- DB 백업: 매일 04:10 `/opt/meonjeobom/backend/data/backup/meonjeobom-날짜.zip` (최근 7개). 되살리기: `sudo systemctl stop meonjeobom` → zip 을 풀어 나온 `meonjeobom.mv.db`로 `backend/data/meonjeobom.mv.db`를 바꾸고 → `sudo systemctl start meonjeobom`
+- 다른 곳에도 두려면 Cloud Shell 에서: `gcloud compute scp meonjeobom:/opt/meonjeobom/backend/data/backup/*.zip . --zone asia-northeast3-a`
+- `.env` 필수: `OPS_KEY`(관제 잠금). 앱이 토큰을 보내면 `AUTH_REQUIRED=true`. 푸시·전화 인증은 `FIREBASE_CREDENTIALS` (docs/firebase.md)

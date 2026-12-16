@@ -8,6 +8,11 @@ spring:
   # 저장소 루트의 .env 를 읽는다 (backend 폴더에서 실행할 때 ../.env)
   config.import: "optional:file:../.env[.properties],optional:file:.env[.properties]"
 server.port: 8080
+server.forward-headers-strategy: native   # Caddy 뒤: https·실제 주소를 X-Forwarded-* 에서 읽음
+# 바깥에는 건강 상태(up/down)만. 자세한 정보·다른 엔드포인트는 내보내지 않는다
+management:
+  endpoints.web.exposure.include: health
+  endpoint.health.show-details: never
 
 # AI 안부전화 (한국AI통신). 값은 .env 에만 둔다.
 kat:
@@ -51,6 +56,10 @@ safe182:
   auth-key: ${SAFE182_AUTH_KEY:}
 
 # 통화 요약 (Google Gemini). 키가 없으면 한국AI통신 기본 요약을 쓴다.
+# H2 파일 DB 매일 백업 (backend/data/backup/, 최근 7개)
+backup:
+  keep: ${BACKUP_KEEP:7}
+
 # 개인정보 보관 기한 (일)
 retention:
   closed-incident-days: ${RETENTION_CLOSED_INCIDENT_DAYS:90}

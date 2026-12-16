@@ -3,4 +3,5 @@ spring:
     # 파일로 저장: 서버를 다시 켜도 가입 정보가 남는다 (backend/data/, git에는 안 올라감)
     url: ${H2_URL:jdbc:h2:file:./data/meonjeobom;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;AUTO_SERVER=TRUE}
     username: sa
-  h2.console.enabled: true
+  # DB 관리 화면은 끈다: 켜 두면 인터넷에서 DB를 열 수 있다 (Caddy 를 거치면 localhost 로 보임). 내 PC에서만 H2_CONSOLE=true
+  h2.console.enabled: ${H2_CONSOLE:false}

@@ -41,8 +41,6 @@ public class OpsLoginController {
         return req.isSecure() || "https".equalsIgnoreCase(req.getHeader("X-Forwarded-Proto"));
     }
 
-    public static String clientIp(HttpServletRequest req) {
-        String f = req.getHeader("X-Forwarded-For");
-        return f != null && !f.isBlank() ? f.split(",")[0].trim() : req.getRemoteAddr();
-    }
+    /** 실제 주소. Caddy 뒤에서는 server.forward-headers-strategy=native 가 X-Forwarded-For 를 믿을 만한 프록시에서만 읽어 준다 */
+    public static String clientIp(HttpServletRequest req) { return req.getRemoteAddr(); }
 }

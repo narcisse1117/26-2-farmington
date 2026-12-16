@@ -26,6 +26,9 @@ class BadInputTest {
         mvc.perform(get("/api/guardian/incidents/abc")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").exists());
         mvc.perform(get("/api/ops/demo/replay")).andExpect(status().isMethodNotAllowed());
         mvc.perform(get("/api/없는길")).andExpect(status().isNotFound());
+        mvc.perform(get("/h2-console/")).andExpect(status().isNotFound()); // DB 관리 화면은 꺼져 있다
+        mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+        mvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
         mvc.perform(post("/api/accounts/guardians").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"김\",\"phone\":\"010-1234-0000\"}")
                         .header("X-Probe", "1"))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
