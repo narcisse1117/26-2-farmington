@@ -19,6 +19,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.flywaydb:flyway-core'
+    implementation 'com.google.firebase:firebase-admin:9.12.0'  // 푸시(FCM)·전화 인증 확인. 서비스 계정 키가 없으면 쓰지 않음
     implementation 'org.flywaydb:flyway-database-postgresql'
     // Spring AI 1.1.x (Boot 3.5 호환. 2.x는 Boot 4 전용). Gemini는 Google GenAI 모듈, API 키 방식
     implementation 'org.springframework.ai:spring-ai-starter-model-google-genai'

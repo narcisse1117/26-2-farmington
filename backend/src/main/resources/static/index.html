@@ -218,7 +218,7 @@ const hm = t => t ? t.slice(11, 16) : '';
 const hms = t => t ? t.slice(11, 19) : '';
 const ago = t => { const s = Math.max(0, Math.floor((Date.now() - new Date(String(t).slice(0, 23))) / 1000)); return Math.floor(s / 60) + '분 ' + String(s % 60).padStart(2, '0') + '초'; };
 
-let S = null, INC = [], CALLS = [], ST = {}, view = 'incident', sel = 1, lastSync = 0;
+let S = null, INC = [], CALLS = [], ST = {}, PUSH = [], view = 'incident', sel = 1, lastSync = 0;
 
 // ---------- 데이터 ----------
 async function api(method, path, body) {
@@ -242,7 +242,7 @@ let pending = null;
 function refresh() {
   clearTimeout(pending);
   pending = setTimeout(async () => {
-    try { [S, INC, CALLS, ST] = await Promise.all([api('GET', '/api/ops/snapshot'), api('GET', '/api/ops/incidents').catch(() => []), api('GET', '/api/guardian/parents/1/calls').catch(() => []), api('GET', '/api/ops/status').catch(() => ({}))]); lastSync = Date.now(); render(); }
+    try { [S, INC, CALLS, ST, PUSH] = await Promise.all([api('GET', '/api/ops/snapshot'), api('GET', '/api/ops/incidents').catch(() => []), api('GET', '/api/guardian/parents/1/calls').catch(() => []), api('GET', '/api/ops/status').catch(() => ({})), api('GET', '/api/ops/pushes').catch(() => [])]); lastSync = Date.now(); render(); }
     catch (e) { if (!locked) toast('불러오기 실패: ' + e.message, true); }
   }, 80);
 }
@@ -289,12 +289,13 @@ function devPanel() {
       <span>${c.durationSec != null ? c.durationSec + '초 · ' : ''}${c.done ? '' : '진행 중 · '}${c.summary ? esc(c.summary.slice(0, 60)) : '내용은 통화 요약 동의가 켜져 있을 때만'}</span></div>`).join('') || '<div class="irow"><span>아직 통화 기록이 없습니다</span></div>';
   return `<section class="panel"><div class="ph"><h2 style="font-size:16px">개발자 도구</h2><small>시연 가구(김순자 어머님) 기준 · 키는 채워졌는지만 표시</small>${ST.opsLocked ? '<button data-logout style="margin-left:auto">로그아웃</button>' : ''}</div>
     ${ST.opsLocked === false ? '<div class="warnbar">관제 키(OPS_KEY)가 비어 있어 이 화면과 관제 API가 누구에게나 열려 있어요. 서버 .env 에 OPS_KEY 를 넣어 주세요.</div>' : ''}
-    <div class="chips" style="margin-bottom:8px">${on(ST.gemini, 'Gemini 켜짐', ST.demoMode ? 'Gemini 끔 (DEMO_MODE)' : 'Gemini 키 없음 · 템플릿 문장')} ${on(ST.call, '전화 발신 준비됨', ST.demoPhoneSet ? '한국AI통신 키 비어 있음' : '받는 번호(DEMO_PARENT_PHONE) 없음')}</div>
+    <div class="chips" style="margin-bottom:8px">${on(ST.gemini, 'Gemini 켜짐', ST.demoMode ? 'Gemini 끔 (DEMO_MODE)' : 'Gemini 키 없음 · 템플릿 문장')} ${on(ST.call, '전화 발신 준비됨', ST.demoPhoneSet ? '한국AI통신 키 비어 있음' : '받는 번호(DEMO_PARENT_PHONE) 없음')} ${on(ST.push, '푸시 켜짐', '푸시 꺼짐 (Firebase 키 없음)')} ${on(ST.authRequired, '앱 로그인 필수', '앱 로그인 선택 (AUTH_REQUIRED=false)')}</div>
     <div class="chips"><button data-m="POST" data-p="/api/guardian/parents/1/calls" data-confirm="DEMO_PARENT_PHONE 번호로 실제 전화가 갑니다. 팀원 번호가 맞나요?"><span>AI 안부전화 실제로 걸기</span></button>
       <button data-m="POST" data-p="/api/calls/1/result" data-b='{"answered":false}'><span>안 받음 흉내 (전화 안 감)</span></button>
       <button data-m="POST" data-p="/api/senior/1/sos"><span>부모님 '도와주세요'</span></button>
 </div>
-    <h3 style="margin:14px 0 4px;font-size:15px">최근 통화</h3>${rows}</section>`;
+    <h3 style="margin:14px 0 4px;font-size:15px">최근 통화</h3>${rows}
+    <h3 style="margin:14px 0 4px;font-size:15px">최근 푸시 ${ST.push ? '' : '(키가 없어 보내지는 않음)'}</h3>${(PUSH || []).slice(0, 5).map(p => `<div class="irow"><b>${esc(p.push.title)}</b><span style="white-space:normal">${esc(p.push.body)} · 자녀 ${p.to.length}명</span></div>`).join('') || '<div class="irow"><span>아직 없음</span></div>'}</section>`;
 }
 function incidentView() {
   const open = INC.filter(i => i.stage !== 'CLOSED');

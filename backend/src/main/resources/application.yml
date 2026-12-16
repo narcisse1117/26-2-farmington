@@ -51,6 +51,10 @@ safe182:
   auth-key: ${SAFE182_AUTH_KEY:}
 
 # 통화 요약 (Google Gemini). 키가 없으면 한국AI통신 기본 요약을 쓴다.
+# Firebase 서비스 계정 키 JSON 파일의 전체 경로 (푸시·전화 인증). 비우면 둘 다 꺼짐
+firebase:
+  credentials: ${FIREBASE_CREDENTIALS:}
+
 ops:
   key: ${OPS_KEY:}   # 관제 대시보드·관제 API 잠금 키. 비우면 잠그지 않음 (개발용)
 

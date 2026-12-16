@@ -30,12 +30,19 @@ public class AuthController {
     private final CodeSender sender;
     private final AccountService accounts;
     private final Profiles profiles;
+    private final com.meonjeobom.push.PhoneTokenVerifier firebase;
+    private final com.meonjeobom.push.Devices devices;
+    private final com.meonjeobom.push.PushSender push;
     private final boolean showCode, demoLogin;
     private final Throttle perPhone = new Throttle(5, 3600);   // 한 번호에 한 시간 5통
     private final Throttle perIp = new Throttle(30, 3600);     // 한 주소에서 한 시간 30통
 
     public AuthController(PhoneCodes codes, Sessions sessions, java.util.Optional<CodeSender> sender, AccountService accounts, Profiles profiles,
+                          com.meonjeobom.push.PhoneTokenVerifier firebase, com.meonjeobom.push.Devices devices, com.meonjeobom.push.PushSender push,
                           @Value("${auth.show-code:false}") boolean showCode, @Value("${demo.login:false}") boolean demoLogin) {
+        this.firebase = firebase;
+        this.devices = devices;
+        this.push = push;
         this.codes = codes;
         this.sessions = sessions;
         this.sender = sender.orElseGet(CodeSender.None::new);
@@ -48,6 +55,34 @@ public class AuthController {
     public record CodeRequest(String phone) {}
 
     public record VerifyRequest(String phone, String code) {}
+
+    public record FirebaseRequest(String idToken) {}
+
+    public record DeviceRequest(String token) {}
+
+    public record LogoutRequest(String deviceToken) {}
+
+    /** Firebase 전화 인증: 앱이 Firebase 로 문자 인증을 끝내고 받은 ID 토큰 → 우리 토큰 */
+    @PostMapping("/firebase")
+    public ResponseEntity<Map<String, Object>> firebase(@RequestBody FirebaseRequest req) {
+        if (!firebase.enabled()) return ResponseEntity.status(503).body(Map.of("error", "서버에 Firebase 설정이 없어요"));
+        return firebase.verifiedPhone(req.idToken())
+                .map(phone -> {
+                    java.util.Optional<Long> gid = accounts.guardianIdByPhone(phone);
+                    return ResponseEntity.ok(gid.isPresent() ? login(Sessions.Kind.GUARDIAN, gid.get(), phone) : login(Sessions.Kind.PHONE, null, phone));
+                })
+                .orElseGet(() -> ResponseEntity.status(401).body(Map.of("error", "전화 인증을 확인하지 못했어요. 다시 해 주세요")));
+    }
+
+    /** 푸시를 받을 기기 등록 (FCM 등록 토큰). 로그인 뒤, 그리고 FCM 토큰이 바뀔 때마다 */
+    @PutMapping("/device")
+    public ResponseEntity<Map<String, Object>> device(@RequestBody DeviceRequest req, HttpServletRequest http) {
+        Sessions.Identity me = AppAuth.identity(http);
+        if (me == null || me.kind() == Sessions.Kind.PHONE) return ResponseEntity.status(401).body(Map.of("error", "로그인이 필요해요"));
+        if (req.token() == null || req.token().isBlank() || req.token().length() > 400) throw new CareException("기기 토큰이 비었거나 너무 길어요");
+        devices.save(req.token().strip(), me.kind().name(), me.kind() == Sessions.Kind.GUARDIAN ? me.guardianId() : me.seniorId());
+        return ResponseEntity.ok(Map.of("ok", true, "push", push.enabled()));
+    }
 
     @PostMapping("/code")
     public Map<String, Object> code(@RequestBody CodeRequest req, HttpServletRequest http) {
@@ -94,9 +129,10 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public Map<String, Object> logout(HttpServletRequest http) {
+    public Map<String, Object> logout(@RequestBody(required = false) LogoutRequest req, HttpServletRequest http) {
         Sessions.Identity me = AppAuth.identity(http);
         if (me != null) sessions.delete(me.tokenHash());
+        if (req != null && req.deviceToken() != null && !req.deviceToken().isBlank()) devices.remove(req.deviceToken().strip());
         return Map.of("ok", true);
     }
 

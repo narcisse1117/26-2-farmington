@@ -32,6 +32,7 @@ public class IncidentService {
     private final Map<Long, CompletableFuture<Void>> running = new ConcurrentHashMap<>();
     private final AtomicLong seq = new AtomicLong();
     @org.springframework.beans.factory.annotation.Autowired private com.meonjeobom.state.StateStore store;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.push.Notifier notifier;
 
     public IncidentService(Profiles profiles, SseHub sse, ToolBox tools, Explainer explainer, TypeClassifier classifier,
                            com.meonjeobom.incident.llm.MediatorAI mediatorAI) {
@@ -46,6 +47,7 @@ public class IncidentService {
     private void changed(Incident inc) {
         sse.broadcast("change", Map.of("incidentId", inc.id, "seniorId", inc.senior.id()));
         if (store != null) store.mark("incidents", this::snapshot);
+        if (notifier != null) notifier.scan(inc);
     }
 
     // ---------- 저장·복원 ----------
@@ -65,6 +67,7 @@ public class IncidentService {
                     Incident inc = Incident.restore(s, store.json());
                     incidents.put(inc.id, inc);
                     seq.accumulateAndGet(inc.id, Math::max);
+                    if (notifier != null) notifier.restored(inc);
                 }
                 if (!list.isEmpty()) org.slf4j.LoggerFactory.getLogger(IncidentService.class).info("저장해 둔 사고 {}건을 되살렸어요", list.size());
             } catch (RuntimeException e) {
@@ -568,6 +571,7 @@ public class IncidentService {
         incidents.clear();
         running.clear();
         profiles.resetDemo();
+        if (notifier != null) notifier.reset();
         sse.broadcast("change", Map.of("incidentReset", true));
         if (store != null) store.mark("incidents", this::snapshot);
     }

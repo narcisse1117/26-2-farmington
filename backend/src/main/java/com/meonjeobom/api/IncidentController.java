@@ -182,12 +182,22 @@ public class IncidentController {
     @org.springframework.beans.factory.annotation.Value("${demo.mode:false}") private boolean demoMode;
     private final com.meonjeobom.incident.llm.Explainer explainer;
     private final com.meonjeobom.security.OpsLock opsLock;
+    private final com.meonjeobom.security.AppAuth appAuth;
+    private final com.meonjeobom.push.PushSender pushSender;
+    private final com.meonjeobom.push.Notifier notifier;
+
+    /** 개발자용: 최근 푸시 (보낼 대상 자녀 번호와 잠금 화면 글) */
+    @GetMapping("/ops/pushes")
+    public List<com.meonjeobom.push.Notifier.Sent> pushes() { return notifier.recent().stream().limit(10).toList(); }
 
     /** 개발자용: 키가 채워졌는지만 알려 준다 (값은 절대 내보내지 않는다) */
     @GetMapping("/ops/status")
     public java.util.Map<String, Object> status() {
         boolean kat = !katKey.isBlank() && !katAccount.isBlank() && !katAgent.isBlank() && !katFrom.isBlank();
-        return java.util.Map.of("gemini", explainer.enabled(), "demoMode", demoMode, "call", kat && !demoPhone.isBlank(), "demoPhoneSet", !demoPhone.isBlank(), "opsLocked", opsLock.locked());
+        return java.util.Map.ofEntries(java.util.Map.entry("gemini", explainer.enabled()), java.util.Map.entry("demoMode", demoMode),
+                java.util.Map.entry("call", kat && !demoPhone.isBlank()), java.util.Map.entry("demoPhoneSet", !demoPhone.isBlank()),
+                java.util.Map.entry("opsLocked", opsLock.locked()), java.util.Map.entry("push", pushSender.enabled()),
+                java.util.Map.entry("authRequired", appAuth.required()));
     }
 
     @GetMapping("/ops/incidents")
