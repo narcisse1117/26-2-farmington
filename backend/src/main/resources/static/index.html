@@ -207,7 +207,7 @@ const hm = t => t ? t.slice(11, 16) : '';
 const hms = t => t ? t.slice(11, 19) : '';
 const ago = t => { const s = Math.max(0, Math.floor((Date.now() - new Date(String(t).slice(0, 23))) / 1000)); return Math.floor(s / 60) + '분 ' + String(s % 60).padStart(2, '0') + '초'; };
 
-let S = null, INC = [], view = 'incident', sel = 1, lastSync = 0;
+let S = null, INC = [], CALLS = [], ST = {}, view = 'incident', sel = 1, lastSync = 0;
 
 // ---------- 데이터 ----------
 async function api(method, path, body) {
@@ -221,7 +221,7 @@ let pending = null;
 function refresh() {
   clearTimeout(pending);
   pending = setTimeout(async () => {
-    try { [S, INC] = await Promise.all([api('GET', '/api/ops/snapshot'), api('GET', '/api/ops/incidents').catch(() => [])]); lastSync = Date.now(); render(); }
+    try { [S, INC, CALLS, ST] = await Promise.all([api('GET', '/api/ops/snapshot'), api('GET', '/api/ops/incidents').catch(() => []), api('GET', '/api/guardian/parents/1/calls').catch(() => []), api('GET', '/api/ops/status').catch(() => ({}))]); lastSync = Date.now(); render(); }
     catch (e) { toast('불러오기 실패: ' + e.message, true); }
   }, 80);
 }
@@ -255,6 +255,18 @@ function incidentCard(i) {
       <div><h3 style="margin:0;font-size:15px">진행 기록</h3><div class="tl">${tl}</div></div></div>
     <small style="color:var(--dim)">가족끼리 나누는 금액·투표·보험 내용은 관제 화면에 보내지 않습니다. 이름·병원·금액은 예시입니다.</small></section>`;
 }
+function devPanel() {
+  const on = (v, yes, no) => `<span class="badge ${v ? 'a-DONE' : 'a-WAITING'}">${v ? yes : no}</span>`;
+  const rows = (CALLS || []).slice(0, 6).map(c => `<div class="irow"><b>${ihm(c.startedAt) || esc(c.startedAt)} · ${esc(c.statusLabel || c.status)}${c.retry ? ' (다시 건 전화)' : ''}${c.emergency ? ' · 위급 신호' : ''}</b>
+      <span>${c.durationSec != null ? c.durationSec + '초 · ' : ''}${c.done ? '' : '진행 중 · '}${c.summary ? esc(c.summary.slice(0, 60)) : '내용은 통화 요약 동의가 켜져 있을 때만'}</span></div>`).join('') || '<div class="irow"><span>아직 통화 기록이 없습니다</span></div>';
+  return `<section class="panel"><div class="ph"><h2 style="font-size:16px">개발자 도구</h2><small>시연 가구(김순자 어머님) 기준 · 키는 채워졌는지만 표시</small></div>
+    <div class="chips" style="margin-bottom:8px">${on(ST.gemini, 'Gemini 켜짐', ST.demoMode ? 'Gemini 끔 (DEMO_MODE)' : 'Gemini 키 없음 · 템플릿 문장')} ${on(ST.call, '전화 발신 준비됨', ST.demoPhoneSet ? '한국AI통신 키 비어 있음' : '받는 번호(DEMO_PARENT_PHONE) 없음')}</div>
+    <div class="chips"><button data-m="POST" data-p="/api/guardian/parents/1/calls" data-confirm="DEMO_PARENT_PHONE 번호로 실제 전화가 갑니다. 팀원 번호가 맞나요?"><span>AI 안부전화 실제로 걸기</span></button>
+      <button data-m="POST" data-p="/api/calls/1/result" data-b='{"answered":false}'><span>안 받음 흉내 (전화 안 감)</span></button>
+      <button data-m="POST" data-p="/api/senior/1/sos"><span>부모님 '도와주세요'</span></button>
+      <button data-m="POST" data-p="/api/ops/reset"><span>확인 건 초기화</span></button></div>
+    <h3 style="margin:14px 0 4px;font-size:15px">최근 통화</h3>${rows}</section>`;
+}
 function incidentView() {
   const open = INC.filter(i => i.stage !== 'CLOSED');
   return `<section class="panel"><div class="ph"><h2>사고 대응</h2><small>사고 종류에 맞는 플레이북이 에이전트 5명(치료·회복 · 비용 · 행정 · 중재 · 예방)의 순서를 정함 · 숫자는 서버 코드가 계산</small></div>
@@ -262,6 +274,7 @@ function incidentView() {
       <button data-m="POST" data-p="/api/ops/demo/replay?scenario=missing&speed=5"><span>실종 시연 재생</span></button>
       <button data-m="POST" data-p="/api/ops/incidents/reset"><span>사고 초기화</span></button></div></section>
     ${open.length ? open.map(incidentCard).join('') : '<section class="panel"><div class="ph"><h2>진행 중인 사고가 없습니다</h2><small>부모님 앱 \'도와주세요\' · 자녀 앱 \'상황 알리기\' · 안부전화 무응답으로 열립니다</small></div></section>'}
+    ${devPanel()}
     ${INC.filter(i => i.stage === 'CLOSED').slice(0, 3).map(i => `<section class="panel"><div class="ph"><h2 style="font-size:16px">${esc(i.seniorName)} · ${esc(i.typeLabel)}</h2><span class="badge s-NORMAL">마침</span><small>${ihm(i.openedAt)} 신고 · 기록 ${i.timeline.length}건</small></div></section>`).join('')}`;
 }
 
@@ -439,6 +452,7 @@ document.addEventListener('click', async e => {
     if (t.id === 'sendTr') { const tr = $('tr').value.trim(); await api('POST', `/api/calls/${sel}/result`, {answered: true, transcript: tr, summary: tr.slice(0, 40), signals: []}); toast('통화 결과 보냄'); return; }
     if (t.id === 'sendReport') { const c = S.openCases.find(x => x.householdId === sel); const h = S.households.find(x => x.id === sel);
       await api('POST', `/api/helper/${h.helper.id}/cases/${c.id}/report`, {text: $('report').value}); toast('보고 보냄'); return; }
+    if (t.dataset.confirm && !confirm(t.dataset.confirm)) return;
     if (t.dataset.m) { await api(t.dataset.m, t.dataset.p, t.dataset.b ? JSON.parse(t.dataset.b) : undefined); toast(t.querySelector('span').textContent + ' → 보냄'); }
   } catch (err) { toast(err.message, true); }
 });

@@ -143,6 +143,21 @@ public class IncidentController {
     }
 
     // ---------- 8. 관제 ----------
+    @org.springframework.beans.factory.annotation.Value("${kat.api-key:}") private String katKey = "";
+    @org.springframework.beans.factory.annotation.Value("${kat.account-id:}") private String katAccount = "";
+    @org.springframework.beans.factory.annotation.Value("${kat.agent-id:}") private String katAgent = "";
+    @org.springframework.beans.factory.annotation.Value("${kat.from-number:}") private String katFrom = "";
+    @org.springframework.beans.factory.annotation.Value("${demo.parent-phone:}") private String demoPhone = "";
+    @org.springframework.beans.factory.annotation.Value("${demo.mode:false}") private boolean demoMode;
+    private final com.meonjeobom.incident.llm.Explainer explainer;
+
+    /** 개발자용: 키가 채워졌는지만 알려 준다 (값은 절대 내보내지 않는다) */
+    @GetMapping("/ops/status")
+    public java.util.Map<String, Object> status() {
+        boolean kat = !katKey.isBlank() && !katAccount.isBlank() && !katAgent.isBlank() && !katFrom.isBlank();
+        return java.util.Map.of("gemini", explainer.enabled(), "demoMode", demoMode, "call", kat && !demoPhone.isBlank(), "demoPhoneSet", !demoPhone.isBlank());
+    }
+
     @GetMapping("/ops/incidents")
     public List<IncidentView> all() { return incidents.allForOps(); }
 
