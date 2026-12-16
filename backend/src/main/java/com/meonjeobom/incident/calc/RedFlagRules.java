@@ -48,6 +48,9 @@ public final class RedFlagRules {
 
     private RedFlagRules() {}
 
+    /** 증상 코드 → 화면 이름 (AI에게 줄 목록) */
+    public static Map<String, String> labels() { return Collections.unmodifiableMap(LABELS); }
+
     public static Result judge(String said) { return judge(said, List.of()); }
 
     /** aiSigns: AI가 근거(quote)와 함께 보탠 증상. 목록에 없는 코드, 말에 없는 근거는 버린다 */

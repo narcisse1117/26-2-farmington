@@ -20,14 +20,15 @@ public final class IncidentViews {
                                String stage, boolean running, LocalDateTime openedAt, String openedBy, String note, String hospital,
                                LocalDate dischargeDate, First first, List<AgentLane> agents, String medCard,
                                List<RoleCard> roles, List<DecisionCard> decisions, List<Deadline> deadlines,
-                               Money money, List<Guardian> family, List<TimelineItem> timeline, Orchestrator.View orchestrator) {}
+                               Money money, List<Guardian> family, List<TimelineItem> timeline, Orchestrator.View orchestrator,
+                               Warning warning) {}
 
     public record Who(String name, String doing) {}
     public record InsuranceLine(String text, List<String> docs) {}
 
     /** 부모님용: 형제 분담·투표는 넣지 않는다. 보험금은 어머님 돈이라 넣는다 */
     public record SeniorIncidentView(long incidentId, String typeLabel, String headline, String sub, List<Who> who,
-                                     List<InsuranceLine> insurance, String moneyLine, boolean recovering) {}
+                                     List<InsuranceLine> insurance, String moneyLine, boolean recovering, String alert) {}
 
     public static IncidentView guardian(Incident inc, boolean running) {
         Facts facts = inc.facts();
@@ -35,7 +36,7 @@ public final class IncidentViews {
         return new IncidentView(inc.id, inc.senior.id(), inc.senior.name(), inc.type().name(), inc.type().label, inc.admitted(),
                 inc.stage().name(), running, inc.openedAt, inc.openedBy, inc.note, inc.hospital(), inc.dischargeDate(), inc.first(),
                 inc.lanes(), inc.memoText("medCard"), inc.roles(), inc.decisions(), inc.deadlines(), money, inc.family, inc.timeline(),
-                Orchestrator.view(inc, running));
+                Orchestrator.view(inc, running), warning(inc));
     }
 
     public static SeniorIncidentView senior(Incident inc) {
@@ -55,6 +56,15 @@ public final class IncidentViews {
         String sub = inc.admitted() ? "입원 " + days + "일째" : days + "일째";
         Split s = inc.split();
         String moneyLine = f == null ? null : s != null && "AGREED".equals(s.state()) ? "병원비는 자녀들이 정리했어요" : "병원비는 자녀들이 챙기고 있어요";
-        return new SeniorIncidentView(inc.id, inc.type().label, headline, sub, List.copyOf(who), List.copyOf(ins), moneyLine, inc.dischargeDate() != null);
+        String alert = warning(inc) == null ? null : "AI 안부전화에서 걱정되는 말씀을 듣고 자녀들에게 알렸어요. 머리가 더 아프거나 정신이 흐려지면 바로 119에 전화하세요";
+        return new SeniorIncidentView(inc.id, inc.type().label, headline, sub, List.copyOf(who), List.copyOf(ins), moneyLine, inc.dischargeDate() != null, alert);
+    }
+
+    static Warning warning(Incident inc) { return inc.memo("warning") instanceof Warning w ? w : null; }
+
+    /** 관제(구청)용: 응급 신호가 있었다는 것만. 증상·말은 가족에게만 */
+    public static Warning opsWarning(Warning w) {
+        if (w == null) return null;
+        return new Warning(w.level(), "AI 안부전화 응급 신호", List.of(), List.of(), w.action(), w.note(), null, w.via(), w.at(), List.of());
     }
 }

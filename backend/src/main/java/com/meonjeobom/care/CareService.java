@@ -28,6 +28,8 @@ public class CareService {
 
     /** 안부전화 무응답으로 확인 건이 열렸을 때 (v2: 심리고립 사고 건이 같이 열린다) */
     public record NoAnswerEvent(long seniorId) {}
+    /** 통화를 받으셨을 때 부모님이 하신 말 (안부전화 에이전트가 위험 신호를 본다) */
+    public record CallHeardEvent(long seniorId, String parentSaid, String summary) {}
 
     private final org.springframework.context.ApplicationEventPublisher events;
 
@@ -114,6 +116,7 @@ public class CareService {
 
         add(h, open.orElse(null), "AI 안부전화",
                 "통화 완료" + (isBlank(summary) ? "" : " · " + summary));
+        events.publishEvent(new CallHeardEvent(id, transcript, summary));
         Optional<String> hit = AccidentRule.match(nz(transcript) + " " + nz(summary));
         if (hit.isPresent()) {
             emergency(h, CaseKind.ACCIDENT, "통화 중 '" + hit.get() + "' → AI 판단 없이 119 요청 먼저");

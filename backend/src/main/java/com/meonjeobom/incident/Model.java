@@ -80,6 +80,10 @@ public final class Model {
 
     public record TimelineItem(LocalDateTime at, String who, String text) {}
 
+    /** 안부전화 에이전트의 위험 신호 경고. 판정은 코드 규칙(RedFlagRules), 진단이 아니라 경고. aiSigns: AI가 근거와 함께 보탠 증상 */
+    public record Warning(String level, String title, List<String> signs, List<String> quotes, String action, String note,
+                          String source, String via, LocalDateTime at, List<String> aiSigns) {}
+
     // ---------- 평소에 등록해 두는 정보 ----------
 
     public record Consent(boolean basic, boolean health, boolean insurance, boolean callSummary, String notice, LocalDateTime updatedAt) {

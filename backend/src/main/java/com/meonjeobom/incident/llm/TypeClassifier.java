@@ -34,7 +34,7 @@ public class TypeClassifier {
         String n = note.replace(" ", "");
         if (has(n, "넘어", "골절", "부러", "미끄러", "낙상", "다치", "다쳤")) return IncidentType.FRACTURE;
         if (has(n, "실종", "어디계신지", "안계세요", "안계셔", "집에없", "길을잃", "사라")) return IncidentType.MISSING;
-        if (has(n, "가슴", "흉통", "어눌", "쓰러", "마비", "숨이", "의식", "뇌졸중", "심근경색", "통증")) return IncidentType.ACUTE;
+        if (has(n, "가슴", "흉통", "어눌", "쓰러", "마비", "숨이", "의식", "뇌졸중", "심근경색", "통증", "어지럽", "어지러", "토했", "구토", "뒷목", "두통")) return IncidentType.ACUTE;
         if (has(n, "기억", "치매", "같은말", "반복", "못알아", "헷갈")) return IncidentType.COGNITIVE;
         if (has(n, "연락이안", "전화를안", "안받", "우울", "외로")) return IncidentType.ISOLATION;
         return null;

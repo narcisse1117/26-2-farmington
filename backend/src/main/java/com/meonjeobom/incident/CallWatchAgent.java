@@ -1,0 +1,114 @@
+package com.meonjeobom.incident;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.meonjeobom.care.CareService;
+import com.meonjeobom.incident.Model.Warning;
+import com.meonjeobom.incident.calc.RedFlagRules;
+import com.meonjeobom.incident.calc.RedFlagRules.Level;
+import com.meonjeobom.incident.calc.RedFlagRules.Sign;
+import com.meonjeobom.incident.data.Profiles;
+import com.meonjeobom.incident.llm.Explainer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+
+/**
+ * 안부전화 에이전트. AI 안부전화가 끝나면 부모님이 하신 말을 읽고:
+ * 1) Gemini 가 사투리·돌려 말한 증상을 '근거 구절과 함께' 뽑는다 (동의했을 때만, 숫자는 가림)
+ * 2) 코드 규칙(RedFlagRules)이 근거를 확인하고 응급·진료 권함·살펴봄을 정한다
+ * 3) 응급이면 사람이 누르기 전에 급성통증 사고를 열고 경고를 단다 → 종합 에이전트가 플레이북대로 응급실부터 찾는다
+ *    진료 권함·살펴봄이면 가족 기록에 '살펴볼 점'을 남긴다
+ * 키가 없거나 한도 초과여도 낱말 규칙만으로 끝까지 돈다. 119 신고는 사람이 한다.
+ */
+@Component
+public class CallWatchAgent {
+    private static final Logger log = LoggerFactory.getLogger(CallWatchAgent.class);
+    public static final String VIA = "AI 안부전화";
+
+    public record Heard(long seniorId, Level level, String title, List<Sign> signs, boolean aiHelped, Long incidentId) {}
+
+    private final IncidentService incidents;
+    private final Profiles profiles;
+    private final CareService care;
+    private final Explainer explainer;
+    private final ObjectMapper json;
+
+    public CallWatchAgent(IncidentService incidents, Profiles profiles, CareService care, Explainer explainer, ObjectMapper json) {
+        this.incidents = incidents;
+        this.profiles = profiles;
+        this.care = care;
+        this.explainer = explainer;
+        this.json = json;
+    }
+
+    @EventListener
+    public void onCall(CareService.CallHeardEvent e) {
+        try { hear(e.seniorId(), e.parentSaid()); }
+        catch (RuntimeException ex) { log.warn("안부전화 에이전트 실패 (통화 기록은 그대로): {}", ex.toString()); }
+    }
+
+    /** 부모님이 하신 말만 넣는다 (AI 질문이 섞이면 "토하신 적 있으세요?" 같은 말에 걸린다) */
+    public Heard hear(long seniorId, String parentSaid) {
+        String said = parentSaid == null ? "" : parentSaid.trim();
+        List<Sign> ai = canAsk(seniorId) ? extract(said) : List.of();
+        RedFlagRules.Result r = RedFlagRules.judge(said, ai);
+        Long incidentId = null;
+        if (r.level() == Level.EMERGENCY) {
+            Warning w = new Warning(r.level().name(), r.title(), r.signs().stream().map(Sign::label).toList(),
+                    r.signs().stream().map(Sign::quote).toList(), r.action(), r.note(), r.source(), VIA, LocalDateTime.now(),
+                    List.copyOf(r.aiSigns()));
+            incidentId = incidents.openFromCall(seniorId, w, sentence(r));
+        } else if (r.level() != Level.NONE) {
+            try { care.note(seniorId, "안부전화 에이전트", "살펴볼 점 · " + labels(r) + " → " + r.action()); }
+            catch (RuntimeException ignored) { /* 등록 안 된 가구 */ }
+        }
+        return new Heard(seniorId, r.level(), r.title(), r.signs(), !r.aiSigns().isEmpty(), incidentId);
+    }
+
+    /** 가족에게 보이는 한 줄. 숫자가 없는 템플릿이라 키가 없어도 같다 */
+    static String sentence(RedFlagRules.Result r) {
+        return "통화에서 들은 말: " + labels(r) + ". " + r.title() + "라서 응급실부터 찾았어요. " + r.note() + ". " + r.action();
+    }
+
+    private static String labels(RedFlagRules.Result r) { return r.signs().stream().map(Sign::label).collect(Collectors.joining("·")); }
+
+    private boolean canAsk(long seniorId) {
+        try { return explainer.available() && profiles.consent(seniorId).callSummary(); }
+        catch (RuntimeException e) { return false; }
+    }
+
+    /** Gemini: 목록에 있는 증상만, 부모님 말에서 그대로 복사한 근거 구절과 함께. 판정은 하지 않는다 */
+    List<Sign> extract(String said) {
+        if (said.isBlank()) return List.of();
+        String masked = said.replaceAll("\\d", "#"); // 전화번호·주소 숫자는 보내지 않는다
+        StringBuilder vocab = new StringBuilder();
+        RedFlagRules.labels().forEach((code, label) -> vocab.append("- ").append(code).append(": ").append(label).append('\n'));
+        String prompt = """
+                너는 혼자 사시는 어르신과의 안부전화에서 어르신이 한 말을 읽는다.
+                아래 목록에 있는 증상만 찾아라. 사투리·돌려 말한 표현도 찾되, 아니라고 말한 것("안 토했어", "어지럽진 않아")은 빼라.
+                진단하거나 병명을 말하지 마라. 근거(quote)는 어르신 말에서 글자 그대로 복사한 짧은 구절이어야 한다.
+                목록:
+                %s
+                어르신이 한 말:
+                %s
+                JSON만: {"signs":[{"code":"목록의 코드","quote":"그대로 복사한 구절"}]}
+                """.formatted(vocab, masked);
+        try {
+            String out = explainer.askJson(prompt);
+            if (out == null) return List.of();
+            JsonNode n = json.readTree(out).path("signs");
+            List<Sign> list = new ArrayList<>();
+            for (JsonNode s : n) list.add(new Sign(s.path("code").asText(), null, s.path("quote").asText()));
+            return list;
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+}

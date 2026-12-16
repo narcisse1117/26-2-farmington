@@ -94,6 +94,23 @@ public class IncidentService {
         catch (RuntimeException e) { /* 등록 안 된 가구 등: SOS 자체는 계속 */ }
     }
 
+    public static final String CALL_WATCH = "안부전화 에이전트";
+
+    /**
+     * 안부전화 에이전트가 응급 신호를 들으면 사람이 누르기 전에 급성통증으로 연다 (가족이 종류를 바꿀 수 있다).
+     * 이미 열린 사고가 있으면 새로 열지 않고 경고만 붙인다. 돌려주는 값: 사고 번호
+     */
+    public long openFromCall(long seniorId, Warning w, String said) {
+        Optional<Incident> open = openOf(seniorId);
+        Incident inc = open.orElseGet(() -> openInternal(seniorId, Incident.CALL_AGENT, IncidentType.ACUTE, "AI 안부전화: " + String.join(", ", w.signs()), null,
+                "AI 안부전화 → 응급 위험 신호 → 급성통증으로 먼저 시작 (가족이 종류를 바꿀 수 있어요)"));
+        inc.memo("warning", w);
+        inc.say(CALL_WATCH, said);
+        if (open.isPresent()) Orchestrator.event(inc, "AI 안부전화에서 응급 위험 신호 → 경고를 붙임");
+        changed(inc);
+        return inc.id;
+    }
+
     /** 안부전화 무응답이면 서버가 심리고립으로 연다 (사람이 열지 않는다). 이미 열린 사고가 있으면 그대로 둔다 */
     @org.springframework.context.event.EventListener
     public void onNoAnswer(com.meonjeobom.care.CareService.NoAnswerEvent e) {
@@ -106,11 +123,11 @@ public class IncidentService {
         Optional<Incident> open = openOf(seniorId);
         if (open.isPresent()) throw new IncidentException("진행 중인 사고가 있습니다", open.get().id);
         List<Guardian> family = profiles.family(seniorId);
-        if (guardianId != 0 && family.stream().noneMatch(g -> g.id() == guardianId)) throw new CareException("이 가구의 자녀가 아님: " + guardianId);
+        if (guardianId > 0 && family.stream().noneMatch(g -> g.id() == guardianId)) throw new CareException("이 가구의 자녀가 아님: " + guardianId);
         Incident inc = new Incident(seq.incrementAndGet(), type, profiles.senior(seniorId), family, guardianId,
                 note == null ? "" : note, blankToNull(hospital), profiles.consent(seniorId), profiles.healthOrEmpty(seniorId), profiles.policiesOrEmpty(seniorId));
         incidents.put(inc.id, inc);
-        inc.say(guardianId == 0 ? inc.openedBy : inc.nameOf(guardianId), type.label + " 사고 대응을 열었어요");
+        inc.say(guardianId <= 0 ? inc.openedBy : inc.nameOf(guardianId), type.label + " 사고 대응을 열었어요");
         Orchestrator.trigger(inc, trigger);
         start(inc, Playbook.OPEN);
         return inc;
@@ -228,7 +245,8 @@ public class IncidentService {
     public List<IncidentView> allForOps() {
         return all().stream().map(v -> new IncidentView(v.incidentId(), v.seniorId(), v.seniorName(), v.type(), v.typeLabel(), v.admitted(), v.stage(),
                 v.running(), v.openedAt(), v.openedBy(), null, v.hospital(), v.dischargeDate(), v.first(), opsLanes(v.agents()), null, v.roles(), List.of(),
-                v.deadlines(), null, v.family(), v.timeline().stream().map(IncidentService::opsLine).toList(), v.orchestrator())).toList();
+                v.deadlines(), null, v.family(), v.timeline().stream().map(IncidentService::opsLine).toList(), v.orchestrator(),
+                IncidentViews.opsWarning(v.warning()))).toList();
     }
     public Map<String, Object> agentsForOps(long incidentId) {
         Incident i = inc(incidentId);
@@ -252,6 +270,7 @@ public class IncidentService {
     }
 
     private static TimelineItem opsLine(TimelineItem t) {
+        if (t.who().equals(CALL_WATCH)) return new TimelineItem(t.at(), t.who(), "AI 안부전화에서 응급 위험 신호 · 가족에게 알리고 대응을 시작했어요");
         return t.who().equals(AgentKind.COST.name()) || privateText(t.text(), null) ? new TimelineItem(t.at(), t.who(), FAMILY_ONLY) : t;
     }
 
@@ -289,6 +308,7 @@ public class IncidentService {
                 blankToNull(hospital) != null ? hospital : old.hospital(), old.consent, old.health, old.policies);
         incidents.put(inc.id, inc);
         Orchestrator.carry(old, inc);
+        if (old.memo("warning") != null) inc.memo("warning", old.memo("warning"));
         Orchestrator.event(inc, "가족이 종류를 " + old.type().label + " → " + type.label + "(으)로 바꿈 · 앞 단계를 멈추고 새 순서로");
         inc.say(inc.nameOf(guardianId), "사고 종류를 " + type.label + "(으)로 바꿨어요");
         start(inc, Playbook.OPEN);
