@@ -451,6 +451,12 @@ fun ParentStatusScreen(onBack: (() -> Unit)?) {
         } else {
             P(inc.sub ?: inc.typeLabel, 15)
             Text(inc.headline, fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 39.sp)
+            inc.alert?.let { alert ->
+                Card(color = C.RedBg, border = C.Red) {
+                    P(alert, 19, C.RedInk)
+                    Btn("119에 전화하기", { dial(context, "119") }, bg = C.Red, height = 60.dp, fontSize = 21)
+                }
+            }
             if (inc.who.isNotEmpty()) {
                 Card {
                     inc.who.forEachIndexed { i, w ->

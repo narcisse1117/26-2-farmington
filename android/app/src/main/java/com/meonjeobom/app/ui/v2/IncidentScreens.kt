@@ -87,6 +87,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
         }
         H(if (missing) "어머니를 찾고 있어요" else "어머니 사고 대응", 22)
         Message()
+        inc.warning?.let { WarningCard(it) }
 
         // 첫 칸
         val first = inc.first
@@ -634,6 +635,25 @@ fun TimelineScreen(onBack: () -> Unit) {
 
 
 /** 종합 에이전트 카드: 시작 이유, 단계 흐름(의존 깊이별), 넘겨주는 것, 다시 짠 기록 */
+/** 안부전화 에이전트가 통화에서 위험 신호를 듣고 연 사고: 무엇을 들었는지, 지금 할 일, 진단이 아니라는 말 */
+@Composable
+private fun WarningCard(w: com.meonjeobom.app.data.IncidentWarning) {
+    val context = LocalContext.current
+    Card(color = C.RedBg, border = C.Red) {
+        Text("${w.via ?: "AI 안부전화"} · 안부전화 에이전트", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = C.RedInk)
+        Text(w.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.RedInk, lineHeight = 27.sp)
+        val signs = w.signs.orEmpty()
+        if (signs.isNotEmpty()) P("통화에서 들은 말 · " + signs.joinToString(" · "), 15, C.Ink)
+        val quotes = w.quotes.orEmpty()
+        if (quotes.isNotEmpty()) P(quotes.joinToString("  ") { "“$it”" }, 14)
+        if (w.action != null) P(w.action, 15, C.Ink)
+        Spacer(Modifier.height(4.dp))
+        RowGap { SmallBtn("119 전화", { dial(context, "119") }, Modifier.weight(1f)) }
+        if (w.note != null) P(w.note, 13)
+        if (w.source != null) SourceChip("기준: ${w.source}")
+    }
+}
+
 @Composable
 private fun OrchestratorCard(o: com.meonjeobom.app.data.Orchestrator) {
     val byId = o.steps.associateBy { it.id }

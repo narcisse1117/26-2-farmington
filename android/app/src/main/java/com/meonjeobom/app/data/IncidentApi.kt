@@ -61,9 +61,16 @@ data class Incident(
     val roles: List<RoleCard>, val decisions: List<DecisionCard>, val deadlines: List<Deadline>,
     val money: Money?, val family: List<FamilyMember>, val timeline: List<TimelineItem>,
     val orchestrator: Orchestrator? = null,
+    val warning: IncidentWarning? = null,
 ) {
     fun lane(agent: String): AgentLane? = agents.firstOrNull { it.agent == agent }
 }
+
+/** 안부전화 에이전트의 위험 신호 경고 (판정은 서버 코드 규칙, 진단이 아니라 경고) */
+data class IncidentWarning(
+    val level: String, val title: String, val signs: List<String>?, val quotes: List<String>?, val action: String?,
+    val note: String?, val source: String?, val via: String?, val at: String?,
+)
 
 /** 종합 에이전트: 왜 이 순서인지, 누가 누구 결과를 받아 움직이는지, 다시 짠 기록 */
 data class OrchStep(val id: String, val agent: String, val agentLabel: String, val `when`: String, val whenLabel: String, val needs: List<String>, val state: String)
@@ -115,6 +122,7 @@ data class InsuranceLine(val text: String, val docs: List<String>)
 data class SeniorIncident(
     val incidentId: Long, val typeLabel: String, val headline: String, val sub: String?,
     val who: List<SeniorWho>, val insurance: List<InsuranceLine>, val moneyLine: String?, val recovering: Boolean = false,
+    val alert: String? = null,
 )
 data class Policy(val insurer: String?, val product: String, val version: String?, val kind: String?, val silsonGeneration: Int?, val coverageCount: Int)
 
