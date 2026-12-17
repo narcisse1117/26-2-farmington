@@ -435,7 +435,7 @@ fun WelcomeScreen(onNext: () -> Unit) {
 fun IntroScreen(onNext: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.Bg)) {
         Column(Modifier.fillMaxWidth().background(Beige).systemBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 22.dp)) {
-            Text("AI 에이전트가\n우리 가족의 결정을 도와드려요", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 34.sp)
+            Text("에이전트가 정보를 모으고\n결정은 가족이 해요", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 34.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             H("이용 가능한 서비스", 18)

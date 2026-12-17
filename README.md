@@ -1,52 +1,50 @@
-# 먼저봄
+# 함께이음
 
-2026 FARMing-thon 4번 주제 프로젝트. 지금은 기획 확정 전 **틀**만 있음.
+2026 동국대 × 한국사회보장정보원 FARMing-thon 4번 주제 **향덕(向德) Multi-AI Agent** · 25조.
+부모님께 사고(급성통증·외상골절·인지장애·안전실종·심리고립)가 생겼을 때, 흩어져 사는 형제들이 같은 화면을 보며
+병원·비용·서류·역할·회복을 함께 정하도록 돕는 앱과 서버.
+
+## 어떻게 움직이나
+
+- **사고 5종 = 입구.** 사고 종류가 플레이북(`backend/src/main/resources/playbooks/*.yml`)을 고르고, 총괄(플레이북 규칙·코드)이 에이전트 5개를 순서대로·병렬로 돌린다.
+- **에이전트 5개**: 예방 · 치료·회복 · 비용 · 행정 · 중재. 같은 에이전트가 사고마다 다른 순서로 일한다.
+- **숫자와 판정은 코드가 한다.** 비용·지원금·위험 신호 판정·평소 동선 범위는 규칙과 계산이다. Gemini는 통화·대화와 보험 캡처에서 정보를 뽑고, 덧붙일 도구를 고르고, 문장을 다듬는 데 쓴다. 키가 없으면 규칙과 템플릿 문장으로 끝까지 돈다.
+- 결과마다 출처 칩을 단다 (응급의료포털 병상, 한국사회보장정보원 중앙부처복지서비스, 식약처 DUR 등).
+
+## 시연에서 실제와 다른 것
+
+| 항목 | 지금 상태 |
+| --- | --- |
+| 이름·금액·병원 | 시연 가구 예시 값. 시연 모드의 병상은 "시연 값"으로 표시 |
+| 119·112 버튼 | 전화 앱에 번호만 채움 (앱이 직접 걸지 않음). 실제 신고·문자는 보내지 않음 |
+| 행정 '대신 보내기' | 시연 접수번호만 만듦. 실제 기관 전송 없음 |
+| 낙상 감지 | 시연 화면 (워치 연동은 로드맵) |
+| 위치 이탈 감지 | 최근 위치 기록으로 계산한 평소 범위 규칙. 예측 AI 아님 |
+| 두뇌 체조 | 점수 추세만 보여 줌. 진단 아님 |
 
 ## 구조
 
 ```
-backend/    Spring Boot 3.5 · Java 21 · Gradle   (서버 + 관제 대시보드 정적 페이지)
-android/    Kotlin · Jetpack Compose              (부모 / 자녀 / 당번 앱)
-docs/       API 초안
-docker-compose.yml   PostgreSQL
+backend/    Spring Boot 3.5 · Java 21 · Gradle  (서버 + 관제 대시보드)
+android/    Kotlin · Jetpack Compose            (부모님 / 자녀 한 앱)
+data-tools/ 공공데이터 받기 스크립트 (build_welfare.py 등)
+docs/api.md API 기준 문서 ("사고 대응 (v2)" 절)
 ```
 
-## 서버 실행
+## 실행
 
 ```bash
-cd backend
-./gradlew bootRun          # Windows: gradlew.bat bootRun
+cp .env.example .env      # 키는 .env 에만. 커밋 금지
+cd backend && ./gradlew bootRun    # Windows: gradlew.bat bootRun
+./gradlew test
 ```
 
-- 기본은 H2(설치 필요 없음). PostgreSQL을 쓰려면 `docker compose up -d` 후 `./gradlew bootRun --args='--spring.profiles.active=postgres'`
-- http://localhost:8080 → 관제 대시보드 틀 (실시간 이벤트 연결 확인용)
-- 테스트: `./gradlew test`
-
-## 앱 실행
-
-1. Android Studio → Open → `android` 폴더
-2. Gradle Sync 후 에뮬레이터에서 Run
-3. 시작하기 → 역할 선택 (부모님 / 자녀·보호자 / 당번)
-   - 지금은 **화면 껍데기**: 화면마다 "들어갈 내용"과 다음 화면으로 가는 (임시) 버튼만 있음
-   - 부모: 홈의 "도와주세요" → 5초 안에 취소 가능 → 서버로 신고 + 전화 앱에 119 띄움(자동 발신 아님)
-   - 자녀: 홈 탭의 부모 상태 카드 (서버의 `/api/guardian/parents/1/status`)
-   - 화면 목록과 이동 규칙은 `CLAUDE.md` 참고
-   - Gradle JDK는 17~24 (Android Studio 기본 JDK가 25면 빌드 실패)
-4. 에뮬레이터는 `10.0.2.2:8080`으로 노트북 서버에 접속함
-5. **실기기(USB 연결)**: `android/local.properties`에 `api.baseUrl=http://127.0.0.1:8080/` 한 줄을 넣고 다시 빌드한 뒤,
-   `adb reverse tcp:8080 tcp:8080` 실행 (USB를 다시 꽂으면 또 실행). 와이파이·IP 설정이 필요 없다.
-   같은 와이파이로 접속하려면 `api.baseUrl=http://<노트북 IP>:8080/` (방화벽에서 8080 허용 필요)
-
-## 패키지 (backend)
-
-| 패키지 | 내용 |
-| --- | --- |
-| api | 부모·자녀·관제 API |
-| agent | 예측·편성·확인·보고 에이전트 (빈 클래스, 기획 확정 후 구현) |
-| external | 공공데이터·음성 전화·푸시 연동. 음성 전화는 한국AI통신(`KatVoiceCall`) 연결됨 |
-| event | 대시보드 실시간 전송(SSE) |
+- http://localhost:8080 → 관제 대시보드 (OPS_KEY 를 채우면 잠김)
+- 앱: Android Studio로 `android` 열기 → Run. 에뮬레이터는 `10.0.2.2:8080`, 실기기는 `android/local.properties`에 `api.baseUrl=...`
+- Gradle JDK 17~24
 
 ## 규칙
 
-- API 키는 `.env`에만 두고 커밋하지 않음 (`.env.example` 참고)
-- API를 바꾸면 `docs/api.md`도 같이 수정
+- API 키는 `.env`에만. 대회 보안서약 데이터와 원본 다운로드 파일은 레포에 올리지 않는다
+- 실종 검색 결과는 건수만 쓰고 이름·사진·주소는 보여 주지 않는다
+- API를 바꾸면 `docs/api.md`도 같이 고친다

@@ -25,7 +25,7 @@
 
 ## 핵심 설계
 
-**5대 사고 = 입구** (`type`): `FRACTURE` 외상골절(메인 시연) · `ACUTE` 급성통증 · `MISSING` 안전실종 · `COGNITIVE` 인지장애 · `ISOLATION` 심리고립.
+**5대 사고 = 입구** (`type`): `FRACTURE` 외상골절 · `ACUTE` 급성통증(메인 시연) · `MISSING` 안전실종 · `COGNITIVE` 인지장애 · `ISOLATION` 심리고립.
 **에이전트 5명** (`agent`): `CARE` 치료·회복 · `COST` 비용 · `ADMIN` 행정 · `MEDIATOR` 중재 · `PREVENT` 예방.
 
 - 같은 5명이 사고마다 다른 의존 그래프(플레이북)로 돈다:

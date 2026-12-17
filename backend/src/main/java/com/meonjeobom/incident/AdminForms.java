@@ -129,7 +129,7 @@ public final class AdminForms {
 
     static String polish(Explainer explainer, String template, String seniorName) { return polish(explainer, template, seniorName, List.of()); }
 
-    /** 검색한 근거 원문(RAG)을 같이 주고, 그 제도의 지원 대상 표현에 맞춰 다듬게 한다. 숫자는 원문(template)에 있는 것만 허용 */
+    /** 검색한 근거 원문(근거 인용 검색)을 같이 주고, 그 제도의 지원 대상 표현에 맞춰 다듬게 한다. 숫자는 원문(template)에 있는 것만 허용 */
     static String polish(Explainer explainer, String template, String seniorName, List<Basis> basis) {
         String ctx = basis.isEmpty() ? "" : "\n제도 원문(복지로) — 이 표현에 맞추되 원문에 없는 자격·금액을 지어내지 마라:\n"
                 + String.join("\n", basis.stream().map(b -> "- " + b.text()).toList());

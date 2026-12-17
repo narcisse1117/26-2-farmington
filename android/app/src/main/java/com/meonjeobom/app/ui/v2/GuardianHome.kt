@@ -130,7 +130,7 @@ private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit
             }
         } else {
             Card(color = C.Blue) {
-                Text("오늘", fontSize = 13.sp, color = Color.White)
+                Text("오늘 · 아래 값은 예시예요", fontSize = 13.sp, color = Color.White)
                 Text("평소와 같아요", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Spacer(Modifier.height(4.dp))
                 RowGap {
@@ -224,7 +224,7 @@ fun ReportScreen(onBack: () -> Unit, onDetail: (String) -> Unit, onOpened: () ->
     val message by IncidentStore.message.collectAsState()
     Page("어머니 상황 알리기", onBack, "어머니께 일이 생긴 것 같다면 골라 주세요. 고른 종류에 맞춰 에이전트가 움직여요.") {
         if (message != null) P(message!!, 14, C.RedInk)
-        Entry("+", C.RedBg, C.Red, "다치시거나 넘어지셨어요", "이웃·119·병원에서 연락을 받았다면", "→ 응급실 병상 찾기 · 삼 남매 동시 브리핑", true) { onDetail("FRACTURE") }
+        Entry("+", C.RedBg, C.Red, "다치시거나 넘어지셨어요", "이웃·119·병원에서 연락을 받았다면", "→ 응급실 병상 찾기 · 가족 모두에게 같은 알림", true) { onDetail("FRACTURE") }
         Entry("♥", C.RedBg, C.Red, "갑자기 많이 아프세요", "가슴 통증, 말이 어눌해지심 등", "→ 응급실 병상 · 중증 산정특례 안내", true) { onDetail("ACUTE") }
         Entry("?", C.OrangeBg, C.OrangeInk, "어디 계신지 몰라요", "연락이 안 되고 집에도 안 계세요", "→ 112 신고 · 가까운 지구대 · 형제끼리 나눠 찾기", false) {
             IncidentStore.report("MISSING", "연락이 안 되고 집에도 안 계세요", null, onOpened)

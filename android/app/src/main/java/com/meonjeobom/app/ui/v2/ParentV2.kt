@@ -164,7 +164,7 @@ fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> U
     val okScope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().background(C.Bg).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
-            P(today(), 15)
+            P(today(), 18)
             Text("김순자 님, 안녕하세요", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 36.sp)
         }
         if (inc != null) {
@@ -174,8 +174,8 @@ fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> U
             }
         } else {
             Card {
-                P("다음 안부전화", 14)
-                H("오늘 저녁 9시", 19)
+                P("다음 안부전화", 18)
+                H("자녀가 정한 시각에 전화가 와요", 21)
             }
         }
         Surface(
@@ -291,7 +291,7 @@ fun ParentTodayTab(onSos: () -> Unit) {
 
         // 오늘 일정 (시연용 예시 일정)
         Card(color = C.Bg, border = C.Line) {
-            Text("오늘 일정", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.Sub)
+            Text("오늘 일정 (예시)", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.Sub)
             ScheduleRow("오후", "2:00", "방문간호사가 와요", "상처 소독, 혈압 확인", C.Blue)
             Divider()
             ScheduleRow("내일", "10:00", "정형외과 외래", "딸 민지가 9시에 모시러 와요", C.Gray)
@@ -346,7 +346,7 @@ fun ParentTodayTab(onSos: () -> Unit) {
                 drawRoundRect(C.Dim, cornerRadius = CornerRadius(18.dp.toPx()),
                     style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
             }, contentAlignment = Alignment.Center) {
-            Text(if (notice) "퇴원 안내문 접기" else "퇴원 안내문 보기", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.Sub)
+            Text(if (notice) "퇴원 안내문 접기" else "퇴원 안내문 보기 (예시)", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.Sub)
         }
         if (notice) Card {
             P("• 수술 부위는 물에 닿지 않게 해 주세요", 18, C.Sub)

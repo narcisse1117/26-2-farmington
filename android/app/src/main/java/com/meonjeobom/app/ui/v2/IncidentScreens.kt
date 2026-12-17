@@ -841,7 +841,7 @@ fun DecisionScreen(onBack: () -> Unit) {
         if (i == null) { Empty("진행 중인 사고가 없어요"); return@Page }
         if (i.dischargeDate != null) Card(color = C.OrangeBg) {
             H("퇴원 통보 · ${monthDay(i.dischargeDate)} 퇴원 예정", 16, C.OrangeInk)
-            P(if (i.running) "다섯 에이전트가 계획을 다시 짜고 있어요…" else "다섯 에이전트가 계획을 다시 짰어요", 14, C.OrangeInk)
+            P(if (i.running) "총괄(플레이북 규칙)이 에이전트 일을 다시 나누는 중이에요…" else "총괄(플레이북 규칙)이 퇴원에 맞춰 에이전트 일을 다시 나눴어요", 14, C.OrangeInk)
         }
         val d = i.decisions.firstOrNull()
         if (d == null) {
@@ -1036,8 +1036,8 @@ fun DeadlinesScreen(onBack: () -> Unit) {
             }
         }
         Card {
-            H("구청 통합돌봄에도 알렸어요")
-            P("퇴원 예정일과 필요한 돌봄이 담당자 화면에 올라갔어요. 연락이 오면 여기서 알려 드려요.")
+            H("구청 통합돌봄 연계 (시연에서는 보내지 않아요)")
+            P("실제 서비스라면 퇴원 예정일과 필요한 돌봄을 구청 담당자에게 넘겨요. 지금은 기관 연동이 없어 화면 안내만 해요.")
         }
         i.deadlines.mapNotNull { it.source?.label }.distinct().forEach { SourceChip(it) }
     }

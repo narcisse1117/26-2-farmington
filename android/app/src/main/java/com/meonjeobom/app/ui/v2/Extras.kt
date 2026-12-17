@@ -289,7 +289,7 @@ fun AlertsScreen(onBack: () -> Unit) {
             AlertRow(C.OrangeInk, "안부전화를 안 받으셨어요", "10분 뒤 다시 걸어 받으셨어요", "그제 21:00"); Divider()
             AlertRow(C.Blue, "김민서님이 가족에 들어왔어요", null, "3일 전")
         }
-        P("사고 알림 말고는 예시예요.", 12, C.Dim)
+        Chip("맨 위 사고 알림만 실제이고 나머지 줄은 예시예요", Tone.ORANGE)
     }
 }
 
@@ -417,6 +417,7 @@ fun FallScreen(onBack: () -> Unit, onConfirmed: () -> Unit) {
         P("'확인됨'을 누르면 외상골절 대응이 시작돼요. 워치 연동은 로드맵이라 이 화면의 값은 예시예요.", 12, C.Dim)
     }) {
         Spacer(Modifier.height(16.dp))
+        Chip("시연 화면 · 워치 연동은 로드맵이라 시각·위치 값은 예시", Tone.ORANGE)
         Row { Text("긴급 · 낙상 감지", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(C.Red).padding(horizontal = 12.dp, vertical = 6.dp)) }
         Text("어머니가 넘어지신 것\n같아요", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 38.sp)
         P("오후 3:12 워치가 낙상을 감지했고, \"괜찮으세요?\"에 1분 동안 응답이 없었어요.", 15)
