@@ -370,11 +370,12 @@ public class IncidentService {
         if (f == null || f.items().stream().noneMatch(i -> i.name().equals(name))) throw new CareException("첫 칸에 없는 곳: " + name);
         inc.first(new First(f.title(), f.items(), name));
         if (inc.type().admitted) inc.hospital(name);
-        if (inc.type() == IncidentType.COGNITIVE) {
+        if (inc.type() == IncidentType.COGNITIVE && ToolBox.cognitiveCenter(inc) != null) {
             inc.memo("bookedBy", g.id());
             inc.say(g.name(), name + "에 검진 예약 전화를 할게요");
             tools.all().get("makeDeadlines").run(inc);
-        } else inc.say(g.name(), Ko.ro(name) + " 정했어요");
+        } else if (inc.type() == IncidentType.COGNITIVE) inc.say(g.name(), name + "에 바로 전화할게요");
+        else inc.say(g.name(), Ko.ro(name) + " 정했어요");
         changed(inc);
         return view(inc);
     }
@@ -568,7 +569,7 @@ public class IncidentService {
         Incident inc = inc(incidentId);
         Guardian g = member(inc, guardianId);
         if (inc.type() != IncidentType.COGNITIVE) throw new CareException("검진 예약은 인지장애 사고에만 있어요");
-        if (inc.first() == null || inc.first().chosen() == null) throw new CareException("먼저 치매안심센터를 골라 주세요");
+        if (ToolBox.cognitiveCenter(inc) == null) throw new CareException("먼저 치매안심센터를 골라 주세요");
         if (date == null || date.isBefore(LocalDate.now())) throw new CareException("오늘 이후 날짜를 골라 주세요");
         synchronized (inc) {
             inc.memo("bookedDate", date);

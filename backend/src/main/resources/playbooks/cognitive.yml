@@ -2,21 +2,22 @@
 type: COGNITIVE
 label: 인지장애
 admitted: false
-first: 치매안심센터 검진 예약
+first: 지금 판단 · 갑자기 생겼으면 섬망부터
 steps:
   # 예방 에이전트가 먼저: 무엇을 어디서 감지했는지(안부전화·말벗·SOS·무응답·가족 메모) 정리해 첫 칸에 넘긴다
   - id: detect
     agent: PREVENT
     tools: [detectSignal]
+  # 첫 칸은 검진 예약이 아니라 '지금 판단' (계획서 사례 ①: 섬망인지 치매인지, 응급실을 가야 하는지)
   - id: first
-    agent: ADMIN
+    agent: CARE
     needs: [detect]
-    tools: [dementiaCenter]
+    tools: [cognitiveNow, erMedNote]
     blocking: true
   - id: admin
     agent: ADMIN
     needs: [first]
-    tools: [ltcGrade, supportPrograms, draftForms] # 장기요양 등급, 치매 검사비·약제비 지원 + 신청서 초안
+    tools: [dementiaCenter, ltcGrade, supportPrograms, draftForms] # 장기요양 등급, 치매 검사비·약제비 지원 + 신청서 초안
   - id: care
     agent: CARE
     needs: [first]

@@ -23,7 +23,7 @@ steps:
   - id: first
     agent: CARE
     needs: [detect]
-    tools: [nearestEr, nearestFire]
+    tools: [nearestEr, nearestFire, erMedNote]
     blocking: true
   - id: cost
     agent: COST

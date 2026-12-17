@@ -63,4 +63,21 @@ class AcuteFlowTest {
             return ((java.util.Map<Long, Incident>) f.get(incidents)).get(id);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
+
+    @Test
+    void 사연2_첫_칸에서_응급실에_알릴_약을_정리한다() {
+        long id = incidents.open(1, 101, IncidentType.ACUTE, "어머니가 극심한 통증으로 쓰러지셨대요", null).incidentId();
+        incidents.await(id);
+        IncidentView v = incidents.view(id);
+        assertThat(v.medCard()).startsWith("드시는 약: ").contains("아스피린").contains("가장 먼저 말해 주세요");
+        AgentLane care = v.agents().stream().filter(a -> a.agent() == AgentKind.CARE).findFirst().orElseThrow();
+        assertThat(care.findings()).anyMatch(f -> f.text().startsWith("드시는 약 ") && f.text().contains("구급대원·응급실"));
+        assertThat(care.findings()).anyMatch(f -> f.text().startsWith("아스피린") && f.text().contains("피를 잘 멎지 않게"));
+        assertThat(v.timeline()).anyMatch(t -> t.text().startsWith("응급실에 알릴 약"));
+        // 관제에는 약 이름이 가지 않는다
+        IncidentView ops = incidents.allForOps().stream().filter(o -> o.incidentId() == id).findFirst().orElseThrow();
+        assertThat(ops.agents()).allMatch(l -> (l.headline() == null || !l.headline().contains("아스피린")) && l.findings().stream().noneMatch(f -> f.text().contains("아스피린")));
+        assertThat(ops.timeline()).noneMatch(t -> t.text().contains("아스피린"));
+        assertThat(ops.trace()).noneMatch(t -> t.text().contains("아스피린"));
+    }
 }

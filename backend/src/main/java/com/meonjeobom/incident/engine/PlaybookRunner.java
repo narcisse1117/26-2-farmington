@@ -94,7 +94,8 @@ public class PlaybookRunner {
             Map.entry("makeRoles", "가족 역할 나누기"), Map.entry("makeDecisions", "결정 카드 만들기"), Map.entry("makeDeadlines", "마감 정리"),
             Map.entry("homeHazards", "집 낙상 위험"), Map.entry("accidentSpots", "보행사고 잦은 곳"), Map.entry("nextEntrance", "다음 사고 연결"),
             Map.entry("missingPrevent", "실종 예방"), Map.entry("coldShelter", "한파쉼터"), Map.entry("recoveryWatch", "회복 경과 지켜보기"),
-            Map.entry("draftForms", "신청서 초안"), Map.entry("detectSignal", "감지 보고 (무엇을 어디서 감지했나)"));
+            Map.entry("draftForms", "신청서 초안"), Map.entry("detectSignal", "감지 보고 (무엇을 어디서 감지했나)"),
+            Map.entry("erMedNote", "응급실에 알릴 약 (DUR)"), Map.entry("cognitiveNow", "지금 판단 (섬망·치매)"));
 
     private void exec(Incident inc, Step s, List<String> from) {
         if (inc.cancelled) return;

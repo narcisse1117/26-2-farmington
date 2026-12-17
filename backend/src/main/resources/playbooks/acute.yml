@@ -11,7 +11,7 @@ steps:
   - id: first
     agent: CARE
     needs: [detect]
-    tools: [nearestEr, nearestFire]
+    tools: [nearestEr, nearestFire, erMedNote]     # 응급실에 알릴 약을 첫 칸에서 바로 (계획서 사례 ②)
     blocking: true
   # 급성통증은 행정이 비용보다 먼저: 산정특례(급여 본인부담 5%)를 찾아야 비용을 제대로 계산한다
   - id: admin

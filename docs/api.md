@@ -75,7 +75,7 @@
 | `FRACTURE` | 외상골절 (메인 시연) | O | 응급실 병상 · 가까운 병원 |
 | `ACUTE` | 급성통증 (뇌졸중·심근경색 등) | O | 응급실 병상 · 행정(산정특례)이 비용보다 먼저: 산정특례면 급여 본인부담 20%→5%로 계산, 퇴원 뒤 재활병원/집+외래 결정 카드 |
 | `MISSING` | 안전실종 | X | 112 신고 · 가까운 지구대 |
-| `COGNITIVE` | 인지장애 | X | 치매안심센터 검진 예약 |
+| `COGNITIVE` | 인지장애 | X | 지금 판단 · 갑자기 생겼으면 섬망부터 (119 · 치매상담콜센터 1899-9988 · 가까운 치매안심센터) |
 | `ISOLATION` | 심리고립 | X | 연락 사다리 (자녀 알림 → 주민센터 → 119) |
 
 비입원형도 입원·요양으로 넘어가면 `admitted: true`가 되고 입원형과 같은 흐름을 탄다.
@@ -232,7 +232,7 @@
 | 첫 칸에서 고르기 | POST | /api/guardian/incidents/{incidentId}/first/choose | `{"guardianId":101,"name":"국립중앙의료원"}` (입원형이면 `hospital`이 됨) |
 | 찾았어요 (실종만) | POST | /api/guardian/incidents/{incidentId}/found | `{"guardianId":101,"hurt":false}` → 예방 에이전트가 돈다 |
 | 가족 피드에 남기기 | POST | /api/guardian/incidents/{incidentId}/messages | `{"guardianId":101,"text":"토요일 간병은 제가 맡을게요"}` → `timeline`에 들어감 |
-| 검진 예약했어요 (인지장애만) | POST | /api/guardian/incidents/{incidentId}/booked | `{"guardianId":102,"date":"2026-12-21"}` → 센터를 `first/choose`로 먼저 고른 뒤. 마감에 '치매 선별검사 모시고 가기'가 생김 |
+| 검진 예약했어요 (인지장애만) | POST | /api/guardian/incidents/{incidentId}/booked | `{"guardianId":102,"date":"2026-12-21"}` → 첫 칸에서 치매안심센터를 `first/choose`로 먼저 고른 뒤 (119·치매상담콜센터를 고르면 "바로 전화할게요"만 남고 검진 예약은 아님). 마감에 '치매 선별검사 모시고 가기'가 생김 |
 | 연락됐어요 (심리고립만) | POST | /api/guardian/incidents/{incidentId}/reached | `{"guardianId":102}` → 연락 사다리 멈춤 (`first.chosen` = "연락됨") |
 | 마무리 | POST | /api/guardian/incidents/{incidentId}/close | `{"guardianId":101}` → `CLOSED` |
 
@@ -252,7 +252,7 @@
     "headline": "보험에서 하루 2만원 간병 일당 · 실손 4세대",
     "findings": [{"text": "질병 입원 간병인 사용일당 (요양병원 제외) 1일 20,000원",
                   "source": {"label": "보험 캡처 · 삼성화재 약관 2306", "at": null}}]}],
- "medCard": "응급실 의료진께: 아스피린 복용 중 …",   // health 동의가 있을 때만
+ "medCard": "드시는 약: 아모디핀, 메트포르민, 아스피린. 아스피린은 피를 잘 멎지 않게 하는 약이라 가장 먼저 말해 주세요.",   // health 동의가 있을 때만. 급성통증·골절·인지장애는 첫 칸에서 바로 만든다 (erMedNote, DUR 병용금기 포함)
  "family": [{"id": 101, "name": "김민지", "relation": "딸", "lives": "서울 중구"}],
  "roles": [RoleCard],
  "decisions": [DecisionCard],

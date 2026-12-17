@@ -41,6 +41,8 @@ public class ToolBox {
         this.demoMode = demoMode;
         tools.put("detectSignal", this::detectSignal);
         tools.put("nearestEr", this::nearestEr);
+        tools.put("erMedNote", this::erMedNote);
+        tools.put("cognitiveNow", this::cognitiveNow);
         tools.put("nearestPolice", this::nearestPolice);
         tools.put("safe182Count", this::safe182Count);
         tools.put("dementiaCenter", this::dementiaCenter);
@@ -139,6 +141,53 @@ public class ToolBox {
                 new Finding(top.name() + " · " + top.detail(), top.source()));
     }
 
+    private static final String[] BLOOD_THINNERS = {"아스피린", "와파린", "클로피도그렐", "플라빅스", "리바록사반", "자렐토", "아픽사반", "엘리퀴스", "에독사반", "릭시아나", "다비가트란", "프라닥사"};
+
+    /**
+     * 첫 칸에서 바로 (계획서 사례 ② "혈압약과 충돌하지 않는 응급 처치"): 응급실·구급대원에게 알릴 복용약.
+     * 무엇을 처치할지는 의료진 몫이라 말하지 않고, 알려야 할 사실(약 목록·피를 묽게 하는 약·DUR 병용금기·알레르기)만 정리한다.
+     */
+    Result erMedNote(Incident inc) {
+        if (!inc.consent.health() || inc.health.medicines().isEmpty()) return Result.none();
+        List<String> names = inc.health.medicines().stream().map(m -> m.split(" ")[0]).distinct().toList();
+        List<String> blood = names.stream().filter(n -> containsAny(n, BLOOD_THINNERS)).toList();
+        Source mine = Source.of("가족이 등록한 건강 정보");
+        List<Finding> f = new ArrayList<>();
+        f.add(new Finding("드시는 약 " + names.size() + "가지 · " + String.join(", ", names) + " · 구급대원·응급실에 이 목록을 그대로 보여 주기", mine));
+        if (!blood.isEmpty())
+            f.add(new Finding(String.join(", ", blood) + " · 피를 잘 멎지 않게 하는 약 · 출혈·수술 판단에 중요해서 가장 먼저 말하기",
+                    Source.of("가족이 등록한 건강 정보 · 항혈전제 분류")));
+        var check = medications.check(inc.health.medicines());
+        Source dur = Source.of("DUR · " + check.source());
+        for (var c : check.pairs()) f.add(new Finding(c.a() + " + " + c.b() + " · 함께 쓰면 안 되는 조합 · 의료진에게 알리기", dur));
+        for (String a : inc.health.allergies()) f.add(new Finding(a + " 알레르기 · 병원에 전하기", mine));
+        inc.memo("medCard", "드시는 약: " + String.join(", ", names) + "."
+                + (blood.isEmpty() ? "" : " " + String.join(", ", blood) + "은 피를 잘 멎지 않게 하는 약이라 가장 먼저 말해 주세요.")
+                + (inc.health.allergies().isEmpty() ? "" : " 알레르기: " + String.join(", ", inc.health.allergies()) + "."));
+        return new Result("응급실에 알릴 약 " + names.size() + "가지를 약 카드로 정리했어요" + (blood.isEmpty() ? "" : " · " + blood.get(0) + " 복용 중"), f);
+    }
+
+    /**
+     * 인지장애 첫 칸 '지금 판단' (계획서 사례 ① "섬망인지 치매인지, 응급실을 가야 하는지"):
+     * 갑자기 생겼으면 섬망부터(응급) · 서서히면 검진 · 지금 대하는 법 · 가족 마음 상담. 판단 기준은 시간(갑자기/서서히) 하나라 코드 문장으로 둔다.
+     */
+    Result cognitiveNow(Incident inc) {
+        Source rule = Source.of("응급 안내 규칙 (갑작스러운 변화·발열은 섬망 의심)");
+        Source call = Source.of("중앙치매센터 치매상담콜센터");
+        List<FirstItem> items = new ArrayList<>();
+        items.add(new FirstItem("119", "몇 시간~며칠 사이 갑자기 생겼거나 열·처짐이 있으면 섬망일 수 있어요 · 응급", null, null, "119", rule));
+        items.add(new FirstItem("치매상담콜센터", "지금 어떻게 대할지 · 가족 마음 상담 · 24시간", null, null, "1899-9988", call));
+        List<Place> near = geo.nearest("dementia", inc.senior.lat(), inc.senior.lng(), 1);
+        Source center = Source.of("중앙치매센터 치매안심센터 현황");
+        for (Place p : near) items.add(new FirstItem(p.name(), "몇 달에 걸쳐 서서히 나빠졌으면 무료 검진 예약 · " + p.km() + "km", p.lat(), p.lng(), p.tel(), center));
+        inc.first(new First(firstTitle(inc, "지금 판단 · 갑자기 생겼으면 섬망부터"), List.copyOf(items), null));
+        List<Finding> f = new ArrayList<>();
+        f.add(new Finding("갑자기 생긴 혼란·환각·공격적인 말과 행동은 섬망일 수 있어요 · 열, 소변 문제, 새로 드신 약, 물을 못 드심이 흔한 원인 → 검진을 기다리지 말고 오늘 진료나 119", rule));
+        f.add(new Finding("지금은 말로 맞서거나 바로잡지 않기 · 위험한 물건 치우기 · 한 걸음 물러나 서로 안전 먼저", call));
+        f.add(new Finding("나를 몰라보셔도 병 때문이에요 · 혼자 감당하지 말고 1899-9988에서 가족 상담도 받을 수 있어요", call));
+        return new Result("지금 판단: 갑자기 생겼으면 섬망부터(119·오늘 진료), 서서히면 치매안심센터 검진", f);
+    }
+
     /** 가까운 지구대·파출소 */
     Result nearestPolice(Incident inc) {
         List<Place> near = geo.nearest("police", inc.senior.lat(), inc.senior.lng(), 3);
@@ -167,7 +216,7 @@ public class ToolBox {
         List<Place> near = geo.nearest("dementia", inc.senior.lat(), inc.senior.lng(), 2);
         Source src = Source.of("중앙치매센터 치매안심센터 현황");
         List<FirstItem> items = near.stream().map(p -> new FirstItem(p.name(), p.km() + "km · " + nullToEmpty(p.tel()), p.lat(), p.lng(), p.tel(), src)).toList();
-        inc.first(new First(firstTitle(inc, "치매안심센터 검진 예약"), items, null));
+        if (inc.first() == null) inc.first(new First(firstTitle(inc, "치매안심센터 검진 예약"), items, null)); // '지금 판단' 첫 칸은 덮지 않는다
         List<Finding> f = new ArrayList<>();
         if (!items.isEmpty()) f.add(new Finding("만 60세 이상 선별검사 무료 (15~20분) · " + items.get(0).name() + " " + nullToEmpty(near.get(0).tel()), src));
         f.add(new Finding("검진 날 챙길 것: 신분증, 드시는 약(약 봉투), 평소와 달라진 점 메모, 보호자 동행", src));
@@ -644,6 +693,12 @@ public class ToolBox {
         return Result.of("마감 " + list.size() + "개를 정리했어요");
     }
 
+    /** 인지장애 '지금 판단' 첫 칸에서 고른 곳이 치매안심센터면 그 이름 (119·상담콜을 고른 건 검진 예약이 아님) */
+    public static String cognitiveCenter(Incident inc) {
+        String c = inc.first() == null ? null : inc.first().chosen();
+        return c == null || c.equals("119") || c.equals("치매상담콜센터") ? null : c;
+    }
+
     /** 인지장애: 예약 전화 → 검진 → (진단이 나오면) 장기요양 등급 신청 */
     Result cognitiveDeadlines(Incident inc) {
         Map<String, Boolean> wasDone = new HashMap<>();
@@ -651,7 +706,7 @@ public class ToolBox {
         List<RoleCard> roles = inc.roles();
         Long visit = ownerOf(roles, 0), ltc = ownerOf(roles, 1);
         LocalDate opened = inc.openedAt.toLocalDate();
-        String center = inc.first() == null ? null : inc.first().chosen();
+        String center = cognitiveCenter(inc);
         Object booked = inc.memo("bookedDate");
         Source src = Source.of("중앙치매센터 · 치매안심센터");
         List<Deadline> list = new ArrayList<>();
