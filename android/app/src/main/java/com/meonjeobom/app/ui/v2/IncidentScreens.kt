@@ -97,6 +97,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
         }
         H(when {
             searching -> "어머니를 찾고 있어요"
+            !missing && names.size == 5 && now == 4 -> "어머니는 퇴원하고\n회복 중이세요"
             inc.admitted && inc.dischargeDate != null && !dischargePast -> "어머니는 ${monthDay(inc.dischargeDate)}에\n퇴원하실 예정이에요"
             inc.admitted && inc.hospital != null -> "어머니는 ${inc.hospital}에\n입원해 계세요"
             chosen != null -> "${chosen}(으)로 정했어요"
@@ -124,8 +125,9 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
                 }
             }
             if (searching) PoliceCard(inc)
-            MyTaskCard(inc, me)
-            AnswerCards(inc, me, nav)
+            val roleStage = missing || names.size != 5 || now <= 2
+            MyTaskCard(inc, me, offer = roleStage)
+            AnswerCards(inc, me, nav, roles = roleStage)
             // 퇴원 뒤 재활 (팀원 기능): 퇴원 준비·회복 단계에서 보인다
             if (now >= names.size - 2) inc.rehab?.let { RehabCard(it) }
             if (!missing && inc.admitted && inc.dischargeDate == null && !inc.running && chosen != null)
@@ -381,10 +383,10 @@ private fun StepBar(names: List<String>, now: Int, sel: Int, onPick: (Int) -> Un
 
 /** 내가 할 일: 내가 맡은 역할 하나. 없으면 나에게 제안된 역할 */
 @Composable
-private fun MyTaskCard(inc: Incident, me: Long) {
+private fun MyTaskCard(inc: Incident, me: Long, offer: Boolean = true) {
     val context = LocalContext.current
     val mine = inc.roles.firstOrNull { it.assignee == me && it.state == "ACCEPTED" }
-    val offered = inc.roles.firstOrNull { it.suggested == me && it.state != "DONE" && it.state != "ACCEPTED" && it.declined.isNullOrEmpty() }
+    val offered = if (!offer) null else inc.roles.firstOrNull { it.suggested == me && it.state != "DONE" && it.state != "ACCEPTED" && it.declined.isNullOrEmpty() }
     val tel = inc.first?.items?.firstOrNull { it.name == inc.first?.chosen }?.tel
     val role = mine ?: offered ?: run {
         if (inc.roles.any { it.assignee == me && it.state == "DONE" }) Card(color = C.GreenBg) { H("✓ 내가 맡은 일은 다 했어요", 17, C.GreenInk) }
@@ -407,11 +409,11 @@ private fun MyTaskCard(inc: Incident, me: Long) {
 
 /** 답해 주세요: 가족 결정 투표, 아직 아무도 맡지 않은 역할 */
 @Composable
-private fun AnswerCards(inc: Incident, me: Long, nav: IncidentNav) {
+private fun AnswerCards(inc: Incident, me: Long, nav: IncidentNav, roles: Boolean = true) {
     inc.decisions.filter { it.state != "DECIDED" }.forEach { d ->
         AnswerRow(if (d.votes.containsKey(me.toString())) "투표했어요 · 다른 가족 기다리는 중" else "답해 주세요", d.question, nav.decision)
     }
-    inc.roles.filter { it.state != "DONE" && it.state != "ACCEPTED" && it.suggested != me }.take(2).forEach { r ->
+    if (roles) inc.roles.filter { it.state != "DONE" && it.state != "ACCEPTED" && it.suggested != me }.take(2).forEach { r ->
         AnswerRow("답해 주세요", "${r.title}, 아직 정해지지 않았어요", nav.roles)
     }
 }
