@@ -210,7 +210,7 @@ class IncidentFlowTest {
         incidents.await(v.incidentId());
         v = incidents.view(v.incidentId());
         assertThat(v.type()).isEqualTo("ISOLATION");
-        assertThat(v.first().items()).hasSize(3); // 연락 사다리: 자녀 → 주민센터 → 119
+        assertThat(v.first().items()).hasSize(4); // 연락 사다리: 0 다른 생존 신호 → 자녀 → 주민센터 → 119
         assertThat(v.openedBy()).isEqualTo("AI 안부전화");
     }
 

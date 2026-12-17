@@ -36,7 +36,7 @@ class DataToolsTest {
         long id = incidents.open(1, 101, IncidentType.ISOLATION, "전화를 안 받으세요", null).incidentId();
         incidents.await(id);
         IncidentView v = incidents.view(id);
-        assertThat(v.first().items().get(2).detail()).contains("119안전센터");
+        assertThat(v.first().items().get(3).detail()).contains("119안전센터"); // 0단계(다른 생존 신호) 다음 1·2·3단계
         int m = LocalDate.now().getMonthValue();
         boolean winter = m == 12 || m <= 2;
         assertThat(lane(v, AgentKind.PREVENT).findings().stream().anyMatch(f -> f.text().startsWith("한파쉼터 · "))).isEqualTo(winter);

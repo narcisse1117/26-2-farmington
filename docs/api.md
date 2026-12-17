@@ -76,7 +76,7 @@
 | `ACUTE` | 급성통증 (뇌졸중·심근경색 등) | O | 응급실 병상 · 행정(산정특례)이 비용보다 먼저: 산정특례면 급여 본인부담 20%→5%로 계산, 퇴원 뒤 재활병원/집+외래 결정 카드 |
 | `MISSING` | 안전실종 | X | 112 신고 · 가까운 지구대 |
 | `COGNITIVE` | 인지장애 | X | 지금 판단 · 갑자기 생겼으면 섬망부터 (119 · 치매상담콜센터 1899-9988 · 가까운 치매안심센터) |
-| `ISOLATION` | 심리고립 | X | 연락 사다리 (자녀 알림 → 주민센터 → 119) |
+| `ISOLATION` | 심리고립 | X | 연락 사다리 (0 다른 생존 신호 확인 → 자녀 알림 → 주민센터 → 119) |
 
 비입원형도 입원·요양으로 넘어가면 `admitted: true`가 되고 입원형과 같은 흐름을 탄다.
 
@@ -217,6 +217,8 @@
 - 종류를 바꾸면 새 플레이북으로 처음부터 다시 돈다 (`incidentId`는 그대로).
 - 이미 열린 사고가 있으면 409 `{"error":"진행 중인 사고가 있습니다","incidentId":7}`.
 - 심리고립의 첫 칸은 연락 사다리: `first.items[].state` = `DONE` 완료 · `NOW` 지금 · `NEXT` 대기 · `SKIPPED` 필요 없음. 2단계는 어머님 집에서 가장 가까운 주민센터(한파쉼터 목록에서 찾음).
+- 연락 사다리 맨 앞(`items[0]`)은 `0단계 · 다른 생존 신호 확인 (예방 에이전트)`(`state: DONE`): 부모님 앱 '괜찮아요'·'외출해요', 위치 공유 갱신, 말벗 봄이 대화, 받은 안부전화 중 `INCIDENT_SIGNAL_HOURS`(기본 3시간) 안에 온 것 (무엇이 언제 왔는지만). 그래서 1·2·3단계는 `items[1..3]`
+- 안부전화 무응답이라도 그 시간 안에 다른 생존 신호가 있으면 심리고립 사고는 열지 않는다 (무응답 확인 건의 기록에 "다른 생존 신호 있음 (…) → 심리고립 대응은 열지 않고 자녀 확인과 다음 안부전화로"). 신호가 없을 때만 연다
 - 심리고립은 사람이 열지 않는다: AI 안부전화를 받지 않으면 서버가 `ISOLATION`으로 연다 (`openedBy: "AI 안부전화"`). 이미 열린 사고가 있으면 그대로 둔다.
 - **안부전화 에이전트**: 안부전화를 받으시면 부모님이 하신 말만 읽어 위험 신호와 필요한 사고 대응(계획서 5대 사고)을 분별한다. 응급(급성통증 `ACUTE`·낙상 `FRACTURE`·길 잃음 `MISSING`)이면 사람이 누르기 전에 그 종류로 열고, 기억 혼동(`COGNITIVE`)·외로움·위기(`ISOLATION`)는 진료 권함 단계(URGENT)에서 연다 (`openedBy: "안부전화 에이전트"`, 가족이 종류를 바꿀 수 있음). 판정은 코드 규칙(`RedFlagRules`), Gemini는 목록에 있는 단서와 근거 구절만. 이미 열린 사고가 있으면 새로 열지 않고 `warning`만 붙인다. 말벗 봄이 대화(`POST /api/senior/{id}/buddy`)에서 부모님이 쓴 말도 같은 판정을 거친다 (`warning.via: "말벗 봄이 대화"`, 응급이면 봄이 답이 "지금 바로 119"이고 `emergency: true`).
   - 판정은 코드 규칙(`RedFlagRules`)만 한다. 뇌출혈 전조(두통·어지럼 / 구토·메스꺼움 / 뒷목 세 묶음이 다 있으면 응급, 둘이면 진료 권함) · 뇌졸중(말 어눌·한쪽 힘 빠짐·얼굴 처짐 중 하나면 응급) · 심장(가슴 통증 + 식은땀이나 숨참이면 응급, 가슴 통증만이면 진료 권함). 아니라고 한 말("어지럽진 않아", "안 토했어")은 세지 않는다.
@@ -233,7 +235,7 @@
 | 찾았어요 (실종만) | POST | /api/guardian/incidents/{incidentId}/found | `{"guardianId":101,"hurt":false}` → 예방 에이전트가 돈다 |
 | 가족 피드에 남기기 | POST | /api/guardian/incidents/{incidentId}/messages | `{"guardianId":101,"text":"토요일 간병은 제가 맡을게요"}` → `timeline`에 들어감 |
 | 검진 예약했어요 (인지장애만) | POST | /api/guardian/incidents/{incidentId}/booked | `{"guardianId":102,"date":"2026-12-21"}` → 첫 칸에서 치매안심센터를 `first/choose`로 먼저 고른 뒤 (119·치매상담콜센터를 고르면 "바로 전화할게요"만 남고 검진 예약은 아님). 마감에 '치매 선별검사 모시고 가기'가 생김 |
-| 연락됐어요 (심리고립만) | POST | /api/guardian/incidents/{incidentId}/reached | `{"guardianId":102}` → 연락 사다리 멈춤 (`first.chosen` = "연락됨") |
+| 연락됐어요 (심리고립만) | POST | /api/guardian/incidents/{incidentId}/reached | `{"guardianId":102,"cause":"PHONE"}` → 연락 사다리 멈춤 (`first.chosen` = "연락됨"). `cause`(없어도 됨): `PHONE` 휴대폰 문제 · `OUTING` 외출 · `SLEEP` 주무심 · `OTHER` 기타 → 예방 에이전트 줄이 "이번엔 휴대폰 문제였어요 · 보조 연락처…"처럼 다음에 할 일로 바뀌고 가족 피드에 이유가 남음 |
 | 마무리 | POST | /api/guardian/incidents/{incidentId}/close | `{"guardianId":101}` → `CLOSED` |
 
 ```json

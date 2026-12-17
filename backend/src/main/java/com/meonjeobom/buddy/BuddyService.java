@@ -78,6 +78,10 @@ public class BuddyService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setWatch(com.meonjeobom.incident.CallWatchAgent watch) { this.watch = watch; }
 
+    private com.meonjeobom.incident.LifeSignals signals;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSignals(com.meonjeobom.incident.LifeSignals signals) { this.signals = signals; }
+
     public BuddyService(ParentMemory memory, CareService care, IncidentService incidents, Profiles profiles, CallSummarizer llm, ObjectMapper json,
                         @Value("${demo.mode:false}") boolean demoMode,
                         @Value("${gemini.buddy-model:gemini-3.5-flash-lite}") String model) {
@@ -108,6 +112,7 @@ public class BuddyService {
     public synchronized BuddyView say(long seniorId, String text) {
         if (text == null || text.isBlank()) return view(seniorId, List.of(), false);
         String said = text.strip();
+        if (signals != null) signals.saw(seniorId, "말벗 봄이 대화");
         push(seniorId, "PARENT", said);
         pending.remove(seniorId);
 

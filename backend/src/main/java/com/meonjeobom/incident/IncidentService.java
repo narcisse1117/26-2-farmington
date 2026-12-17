@@ -137,7 +137,7 @@ public class IncidentService {
     @org.springframework.context.event.EventListener
     public void onNoAnswer(com.meonjeobom.care.CareService.NoAnswerEvent e) {
         if (openOf(e.seniorId()).isPresent()) return;
-        try { openInternal(e.seniorId(), 0, IncidentType.ISOLATION, "AI 안부전화를 받지 않으세요", null, "AI 안부전화 무응답 → 예방 신호로 심리고립 대응을 열었어요"); }
+        try { openInternal(e.seniorId(), 0, IncidentType.ISOLATION, "AI 안부전화를 받지 않으세요", null, "AI 안부전화 무응답 + 다른 생존 신호 없음 → 예방 에이전트가 심리고립 대응을 열었어요"); }
         catch (RuntimeException ex) { /* 등록 안 된 가구: 확인 건(v1)만 열린다 */ }
     }
 
@@ -588,8 +588,20 @@ public class IncidentService {
             "자녀 모두 연락이 닿지 않아 2단계로 올렸어요 · 가까운 주민센터에 확인을 요청할게요 (시연: 실제 요청은 안 나가요)",
             "주민센터도 확인하지 못해 3단계로 올렸어요 · 119 신고를 권해요"};
 
+    /** 연락이 닿은 이유 → 예방 에이전트가 다음에 같은 일로 놀라지 않게 할 일 (계획서 사례 ⑤: 알고 보니 휴대폰 고장) */
+    public enum ReachCause {
+        PHONE("휴대폰 문제 (고장·배터리·무음)", "휴대폰이 꺼지면 앱·위치 신호도 같이 끊겨요 → 이웃·통장을 보조 연락처로 두고, 노인맞춤돌봄 생활지원사 방문 확인을 신청해 두세요"),
+        OUTING("외출 중", "외출하실 땐 부모님 앱 '오늘 외출해요'를 누르시면 안부전화를 못 받으셔도 사고로 넘어가지 않아요"),
+        SLEEP("주무심", "안부전화 시간을 깨어 계신 때로 옮겨 보세요 (가족 앱 안부전화 시간)"),
+        OTHER("기타", "같은 일이 또 있으면 가족 피드에 이유를 남겨 주세요 · 예방 에이전트가 다음 안부전화 때 참고해요");
+        public final String label, next;
+        ReachCause(String label, String next) { this.label = label; this.next = next; }
+    }
+
     /** 연락이 닿았어요: 사다리를 멈추고 예방 단계로 */
-    public IncidentView reached(long incidentId, long guardianId) {
+    public IncidentView reached(long incidentId, long guardianId) { return reached(incidentId, guardianId, null); }
+
+    public IncidentView reached(long incidentId, long guardianId, ReachCause cause) {
         Incident inc = inc(incidentId);
         Guardian g = member(inc, guardianId);
         if (inc.type() != IncidentType.ISOLATION) throw new CareException("연락 사다리는 심리고립 사고에만 있어요");
@@ -598,8 +610,17 @@ public class IncidentService {
             int step = ladderStep(inc);
             inc.memo("ladderDone", g.name());
             inc.first(new First(inc.first().title(), tools.ladder(inc, step, g.name()), "연락됨"));
-            inc.say(g.name(), "어머님과 연락이 닿았어요");
-            inc.say(AgentKind.MEDIATOR.name(), "연락 사다리를 멈췄어요 · " + step + "단계에서 확인");
+            inc.say(g.name(), "어머님과 연락이 닿았어요" + (cause == null ? "" : " · 이유: " + cause.label));
+            inc.say(AgentKind.MEDIATOR.name(), "연락 사다리를 멈췄어요 · " + step + "단계에서 확인 · 가족 모두에게 같은 내용이 갔어요");
+            if (cause != null) {
+                inc.memo("reachCause", cause.name());
+                AgentLane p = inc.lane(AgentKind.PREVENT);
+                List<Finding> f = new ArrayList<>(p.findings());
+                f.add(0, new Finding("연락이 닿은 이유 · " + cause.label + " → " + cause.next, Source.now("가족이 남긴 이유")));
+                inc.lane(new AgentLane(AgentKind.PREVENT, AgentKind.PREVENT.label, RunState.DONE, "이번엔 " + cause.label + "였어요 · " + cause.next, List.copyOf(f)));
+                inc.say(AgentKind.PREVENT.name(), "이번엔 " + cause.label + "였어요 · " + cause.next);
+                inc.trace("예방 에이전트", "DONE", "가족이 남긴 이유(" + cause.label + ")로 다음 예방을 정함");
+            }
         }
         changed(inc);
         return view(inc);
@@ -713,7 +734,10 @@ public class IncidentService {
     }
 
     /** 시연 초기화 */
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private LifeSignals signals;
+
     public void reset() {
+        if (signals != null) signals.reset();
         incidents.clear();
         running.clear();
         profiles.resetDemo();

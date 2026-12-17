@@ -85,12 +85,17 @@ public class LocationService {
         return shareView(seniorId);
     }
 
+    private com.meonjeobom.incident.LifeSignals signals;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSignals(com.meonjeobom.incident.LifeSignals signals) { this.signals = signals; }
+
     // ---------- 위치 받기 ----------
 
     public Point report(long seniorId, double lat, double lng, Double accuracy) {
         if (!share(seniorId).on()) throw new CareException("어머님이 위치 공유에 동의하지 않으셨어요");
         if (lat < -90 || lat > 90 || lng < -180 || lng > 180) throw new CareException("위치 값이 이상해요");
         Point p = new Point(lat, lng, accuracy, LocalDateTime.now(), "폰");
+        if (signals != null) signals.saw(seniorId, "위치 공유 갱신");
         Deque<Point> d = trails.computeIfAbsent(seniorId, k -> new ArrayDeque<>());
         synchronized (d) {
             d.addLast(p);

@@ -247,6 +247,18 @@ public class ToolBox {
      * 연락 사다리 칸: step 은 지금 단계(1~3), resolvedBy 는 연락이 닿았을 때 누가 확인했는지 (그 뒤 단계는 필요 없음).
      * 2단계 주민센터는 어머님 집에서 가장 가까운 주민센터·행정복지센터 (한파쉼터 목록에서 찾음).
      */
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.LifeSignals signals;
+    @Value("${incident.signal-hours:3}") int signalHours = 3;
+
+    /** 0단계: 다른 생존 신호 (부모님 앱·위치·봄이 대화·받은 안부전화). 무엇이 언제 왔는지만 */
+    FirstItem signalCheck(Incident inc) {
+        var recent = signals == null ? List.<com.meonjeobom.incident.LifeSignals.Seen>of() : signals.recent(inc.senior.id(), java.time.Duration.ofHours(signalHours));
+        String detail = recent.isEmpty()
+                ? "부모님 앱·위치 공유·봄이 대화 모두 " + signalHours + "시간 안에 신호 없음 → 사다리 시작"
+                : com.meonjeobom.incident.LifeSignals.describe(recent) + " · 휴대폰만 안 받으셨을 수 있어요";
+        return new FirstItem("0단계 · 다른 생존 신호 확인 (예방 에이전트)", detail, null, null, null, Source.now("함께이음 기록 (부모님 앱·위치·봄이)"), "DONE");
+    }
+
     public List<FirstItem> ladder(Incident inc, int step, String resolvedBy) {
         Source src = Source.of("연락 사다리 규칙");
         Place office = geo.nearest("shelter", inc.senior.lat(), inc.senior.lng(), 1,
@@ -258,7 +270,7 @@ public class ToolBox {
         }
         String done = resolvedBy == null ? null : resolvedBy + " 연락이 닿았어요";
         Place fire = geo.nearest("fire119", inc.senior.lat(), inc.senior.lng(), 1).stream().findFirst().orElse(null);
-        return List.of(
+        return List.of(signalCheck(inc),
                 new FirstItem("1단계 · 자녀 " + inc.family.size() + "명에게 동시에 알림",
                         step == 1 && done != null ? done : "먼저 연락해 본 사람이 '연락됐어요'를 눌러요", null, null, null, src, state[0]),
                 new FirstItem("2단계 · 주민센터 확인 요청" + (office == null ? "" : " · " + office.name()),

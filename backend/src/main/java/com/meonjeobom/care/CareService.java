@@ -89,6 +89,17 @@ public class CareService {
                 .map(this::view).toList();
     }
 
+    // ---------- 다른 생존 신호 (예방 에이전트가 무응답 때 먼저 본다) ----------
+
+    private com.meonjeobom.incident.LifeSignals signals;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSignals(com.meonjeobom.incident.LifeSignals signals) { this.signals = signals; }
+    private void saw(long id, String what) { if (signals != null) signals.saw(id, what); }
+
+    /** 무응답이어도 이 시간 안에 다른 신호가 있으면 심리고립 대응은 열지 않는다 */
+    @org.springframework.beans.factory.annotation.Value("${incident.signal-hours:3}")
+    private int signalHours = 3;
+
     // ---------- AI 안부전화 (서버의 전화 모듈이 통화 결과를 넣음) ----------
 
     public synchronized Views.HouseholdView callResult(long id, boolean answered, String transcript,
@@ -97,6 +108,7 @@ public class CareService {
         List<String> sig = signals == null ? List.of() : List.copyOf(signals);
         h.lastCall = new CallRecord(LocalDateTime.now(), answered, summary, sig);
         if (answered) {
+            saw(id, "AI 안부전화 통화");
             h.missedCalls = 0;
             h.lastActivity = LocalDateTime.now();
         } else {
@@ -146,6 +158,7 @@ public class CareService {
         Household h = h(id);
         h.lastActivity = LocalDateTime.now();
         h.missedCalls = 0;
+        saw(id, "부모님 앱 " + what);
         Optional<CheckCase> open = openCase(id);
         add(h, open.orElse(null), "부모님 앱", what);
         if (open.isPresent() && open.get().stage == CaseStage.EMERGENCY) {
@@ -366,6 +379,13 @@ public class CareService {
         }
         h.getGuardians().forEach(g -> c.family.put(g.id(), FamilyAnswer.NOTIFIED));
         add(h, c, "규칙", "자녀 " + h.getGuardians().size() + "명에게 동시에 확인 요청 알림");
+        // 0단계: 다른 생존 신호부터 본다. 있으면 심리고립 대응(연락 사다리)은 열지 않는다 (휴대폰만 안 받은 경우 과잉 대응 막기)
+        var recent = signals == null ? List.<com.meonjeobom.incident.LifeSignals.Seen>of() : signals.recent(h.getId(), java.time.Duration.ofHours(signalHours));
+        if (!recent.isEmpty()) {
+            add(h, c, "예방 에이전트", "다른 생존 신호 있음 (" + com.meonjeobom.incident.LifeSignals.describe(recent) + ") → 심리고립 대응은 열지 않고 자녀 확인과 다음 안부전화로");
+            return;
+        }
+        add(h, c, "예방 에이전트", "다른 생존 신호 " + signalHours + "시간 안에 없음 (부모님 앱·위치·봄이 대화) → 심리고립 대응을 열어요");
         events.publishEvent(new NoAnswerEvent(h.getId()));
     }
 
