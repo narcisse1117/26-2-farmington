@@ -19,6 +19,7 @@ python build_care.py          # 에이전트용 돌봄·치료 자원 (build_lay
 | build_care.py | 통합돌봄 자원(구별 8,131곳), 재택의료센터 67곳, 정신건강기관 144곳, 구별 치매 현황, 장기요양 평가 등급 |
 | build_layers.py | 원본 + 공공 API → 서울 레이어 JSON 8개. 주소→좌표는 카카오, `.cache/`에 모아 둠 |
 | check_new_apis.py | 심평원, DUR, 응급실, 중앙부처복지, 생명보험, 실종검색, 한파쉼터 |
+| build_welfare.py | 한국사회보장정보원 중앙부처복지서비스 (노년 + 사고 대응 제도) → static/data/welfare.json. 상세 API 하루 한도가 작아 이미 받은 상세는 다시 안 부르고, 못 받으면 목록 요약만 둔다 |
 | check_data.py | 응급실·기상·보행노인 API, 카카오, 다운로드 파일, 확인용 지도 (out/) |
 | check_extra.py | 서울 생활인구, 화재 |
 | check_seoul_welfare.py | 서울 복지서비스 상세 |

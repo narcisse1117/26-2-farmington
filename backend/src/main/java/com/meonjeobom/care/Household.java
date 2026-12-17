@@ -64,6 +64,14 @@ public class Household {
 
     public Map<Vulnerable, String> getVulnerable() { return Map.copyOf(vulnerable); }
 
+    /**
+     * 위기정보 (시연용 모의 값). 실제는 한국사회보장정보원 위기가구 발굴 정보(단전·단수·체납 등)인데 개인 단위라 공개되지 않아,
+     * 시연 가구에만 "(모의)"를 붙인 가짜 값을 넣는다. 실제 연계는 지자체 복지 담당 권한으로만 가능
+     */
+    private volatile List<String> crisis = List.of();
+    public List<String> getCrisis() { return crisis; }
+    public void setCrisis(List<String> c) { this.crisis = c == null ? List.of() : List.copyOf(c); }
+
     /** 이 특보에 오늘 집중 확인 대상인지 */
     public boolean focus(Weather w) {
         return w != null && w.active() && vulnerable.keySet().stream().anyMatch(v -> v.weather == w.kind());

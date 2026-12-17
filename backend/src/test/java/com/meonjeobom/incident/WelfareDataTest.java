@@ -1,0 +1,42 @@
+package com.meonjeobom.incident;
+
+import com.meonjeobom.incident.IncidentViews.IncidentView;
+import com.meonjeobom.incident.Model.*;
+import com.meonjeobom.incident.data.Welfare;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 공동주최 데이터: 한국사회보장정보원 중앙부처복지서비스. 지원 제도의 출처가 복지로 서비스 ID가 된다 */
+@SpringBootTest(properties = {"care.auto-call=false", "demo.mode=true"})
+@DirtiesContext
+class WelfareDataTest {
+    @Autowired IncidentService incidents;
+    @Autowired Welfare welfare;
+
+    @BeforeEach
+    void clean() { incidents.reset(); }
+
+    @Test
+    void 받은_서비스_목록이_있다() {
+        assertThat(welfare.source()).startsWith("한국사회보장정보원 중앙부처복지서비스 API");
+        assertThat(welfare.all()).hasSizeGreaterThan(100);
+        assertThat(welfare.find("WLF00005442")).get().extracting(Welfare.Service::name).isEqualTo("긴급돌봄 지원사업");
+    }
+
+    @Test
+    void 골절이면_긴급돌봄이_복지로_출처로_붙는다() {
+        long id = incidents.open(1, 101, IncidentType.FRACTURE, "넘어져서 무릎을 다치셨어요", null).incidentId();
+        incidents.await(id);
+        IncidentView v = incidents.view(id);
+        AgentLane admin = v.agents().stream().filter(a -> a.agent() == AgentKind.ADMIN).findFirst().orElseThrow();
+        assertThat(admin.findings()).anyMatch(f -> f.text().startsWith("긴급돌봄 지원사업")
+                && f.source().label().contains("한국사회보장정보원") && f.source().label().contains("WLF00005442"));
+        assertThat(admin.findings()).anyMatch(f -> f.text().startsWith("노인 무릎인공관절 수술 지원"));
+        assertThat(admin.findings()).anyMatch(f -> f.text().startsWith("긴급복지 의료지원") && f.source().label().contains("WLF00003179"));
+    }
+}

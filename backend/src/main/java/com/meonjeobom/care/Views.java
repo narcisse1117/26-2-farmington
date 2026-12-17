@@ -12,7 +12,7 @@ public final class Views {
                                 CallRecord lastCall, List<Person> guardians, Person helper,
                                 Long openCaseId, LocalDateTime updatedAt,
                                 List<String> vulnerable, boolean focus, RiskRule.Risk risk,
-                                int missedCalls, LocalDateTime lastActivity, Double lat, Double lng) {}
+                                int missedCalls, LocalDateTime lastActivity, Double lat, Double lng, List<String> crisis) {}
 
     public record FamilyView(long guardianId, String name, String role, String answer, String answerLabel) {}
 

@@ -44,6 +44,10 @@ public final class RiskRule {
             score += 3;
             why.add("다시 건 전화도 무응답 +3");
         }
+        if (!h.getCrisis().isEmpty()) {
+            score += 2;
+            why.add("위기정보 " + String.join("·", h.getCrisis()) + " +2");
+        }
         if (h.lastActivity == null || h.lastActivity.toLocalDate().isBefore(today)) {
             score += 1;
             why.add("오늘 활동 신호 없음 +1");

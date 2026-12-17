@@ -93,7 +93,20 @@ public class CareService {
 
     private com.meonjeobom.incident.LifeSignals signals;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    public void setSignals(com.meonjeobom.incident.LifeSignals signals) { this.signals = signals; }
+    public void setSignals(com.meonjeobom.incident.LifeSignals signals) {
+        this.signals = signals;
+        signals.crisisFrom(id -> { Household h = households.get(id); return h == null ? List.of() : h.getCrisis(); });
+    }
+
+    /** 시연: 이 가구에 모의 위기정보를 넣거나(빈 목록이면) 지운다. 실제 위기가구 정보가 아니다 */
+    public synchronized Views.HouseholdView demoCrisis(long id, List<String> signals) {
+        Household h = h(id);
+        List<String> c = signals == null ? List.of() : signals.stream().filter(s -> s != null && !s.isBlank())
+                .map(s -> s.contains("(모의)") ? s.strip() : s.strip() + " (모의)").limit(6).toList();
+        h.setCrisis(c);
+        add(h, openCase(id).orElse(null), "관제", c.isEmpty() ? "모의 위기정보를 지움" : "모의 위기정보 " + String.join("·", c));
+        return done(h);
+    }
     private void saw(long id, String what) { if (signals != null) signals.saw(id, what); }
 
     /** 무응답이어도 이 시간 안에 다른 신호가 있으면 심리고립 대응은 열지 않는다 */
@@ -385,7 +398,8 @@ public class CareService {
             add(h, c, "예방 에이전트", "다른 생존 신호 있음 (" + com.meonjeobom.incident.LifeSignals.describe(recent) + ") → 심리고립 대응은 열지 않고 자녀 확인과 다음 안부전화로");
             return;
         }
-        add(h, c, "예방 에이전트", "다른 생존 신호 " + signalHours + "시간 안에 없음 (부모님 앱·위치·봄이 대화) → 심리고립 대응을 열어요");
+        add(h, c, "예방 에이전트", "다른 생존 신호 " + signalHours + "시간 안에 없음 (부모님 앱·위치·봄이 대화)"
+                + (h.getCrisis().isEmpty() ? "" : " + 위기정보 " + String.join("·", h.getCrisis())) + " → 심리고립 대응을 열어요");
         events.publishEvent(new NoAnswerEvent(h.getId()));
     }
 
@@ -521,7 +535,7 @@ public class CareService {
         return new Views.HouseholdView(h.getId(), h.getName(), h.getDong(), h.getAddress(), h.state.name(), h.state.label,
                 h.getCallTime(), h.lastCall, h.getGuardians(), h.getHelper(),
                 openCase(h.getId()).map(CheckCase::getId).orElse(null), h.updatedAt,
-                vul, h.focus(weather), risk(h), h.missedCalls, h.lastActivity, h.getLat(), h.getLng());
+                vul, h.focus(weather), risk(h), h.missedCalls, h.lastActivity, h.getLat(), h.getLng(), h.getCrisis());
     }
 
     private Views.CaseView view(CheckCase c) {

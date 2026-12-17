@@ -32,6 +32,7 @@ public class ToolBox {
     private final Profiles profiles;
     private final boolean demoMode;
     @org.springframework.beans.factory.annotation.Autowired private com.meonjeobom.medication.Medications medications;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.data.Welfare welfare;
     private final Map<String, Tool> tools = new LinkedHashMap<>();
 
     public ToolBox(GeoData geo, MapLive live, Profiles profiles, @Value("${demo.mode:false}") boolean demoMode) {
@@ -109,6 +110,11 @@ public class ToolBox {
             head = (trigger.isBlank() ? "가족이 알린 상황" : trigger) + " → " + next;
             f.add(new Finding("감지 경로 · 가족이 알림 (앱에서 입구 선택 또는 메모)", Source.now("가족 앱")));
         }
+        // 위기가구 정보 (한국사회보장정보원 위기정보와 같은 종류. 지금은 시연용 모의 값만)
+        List<String> crisis = signals == null ? List.of() : signals.crisis(inc.senior.id());
+        if (!crisis.isEmpty())
+            f.add(new Finding("위기정보 " + crisis.size() + "종 · " + String.join(", ", crisis) + " · 실제 연계는 지자체 권한 (사회보장정보원 위기가구 발굴 정보)",
+                    Source.of("시연용 모의 위기정보 (실제 데이터 아님)")));
         return new Result(head, f);
     }
 
@@ -362,7 +368,8 @@ public class ToolBox {
             boolean ok = r.when().stream().anyMatch(flags::contains);
             if (!ok) continue;
             if (r.id().equals("LTC_GRADE") && com.meonjeobom.incident.AdminForms.graded(inc.health)) continue; // 이미 등급이 있음
-            Source src = Source.of(r.source());
+            var svc = welfare == null ? Optional.<com.meonjeobom.incident.data.Welfare.Service>empty() : welfare.find(r.welfare());
+            Source src = svc.map(s -> Source.of("복지로 · 한국사회보장정보원 중앙부처복지서비스 · " + s.name() + " (" + s.id() + ")")).orElse(Source.of(r.source()));
             String money = r.amount() > 0 ? " · " + man(r.amount()) : r.limit() > 0 ? " · " + man(r.limit()) + " 한도" : "";
             f.add(new Finding(r.name() + money + " · " + r.timing() + " · " + r.status(), src));
             list.add(new Support(r.id(), r.name(), r.amount(), r.status(), r.timing(), src));

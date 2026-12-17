@@ -43,6 +43,15 @@ public class OpsController {
         return care.opsClose(caseId, body == null ? null : body.get("note"));
     }
 
+    /**
+     * 시연: 가구에 모의 위기정보(단전·체납 등)를 넣는다. 실제 위기가구 정보(한국사회보장정보원)는 개인 단위라 지자체 권한으로만 연계되므로
+     * 화면에 늘 "(모의)"가 붙는다. 본문이 없거나 signals 가 비면 지운다
+     */
+    @PostMapping("/demo/crisis/{id}")
+    public Views.HouseholdView demoCrisis(@PathVariable long id, @RequestBody(required = false) Map<String, List<String>> body) {
+        return care.demoCrisis(id, body == null ? List.of() : body.getOrDefault("signals", List.of()));
+    }
+
     /** 지금 특보 (기상청 또는 시연) */
     @GetMapping("/weather")
     public Views.WeatherView weather() { return care.snapshot().weather(); }

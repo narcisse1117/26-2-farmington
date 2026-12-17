@@ -361,6 +361,8 @@ function devPanel() {
     ${ST.geminiUse ? `<p class="src" style="margin:0 0 8px">Gemini 실제 요청 ${ST.geminiUse.calls}번 · 같은 질문이라 다시 안 보낸 것 ${ST.geminiUse.cached}번 · 결과 문장 다듬기 ${ST.geminiUse.polish ? '켜짐' : '꺼짐 (코드 문장 그대로)'} · 서버를 켠 뒤부터</p>` : ''}
     <div class="chips"><button data-m="POST" data-p="/api/guardian/parents/1/calls" data-confirm="DEMO_PARENT_PHONE 번호로 실제 전화가 갑니다. 팀원 번호가 맞나요?"><span>AI 안부전화 실제로 걸기</span></button>
       <button data-m="POST" data-p="/api/calls/1/result" data-b='{"answered":false}'><span>안 받음 흉내 (전화 안 감)</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/crisis/1" data-b='{"signals":["단전","건강보험료 3개월 체납"]}'><span>김순자 어머님 모의 위기정보 넣기</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/crisis/1" data-b='{"signals":[]}'><span>모의 위기정보 지우기</span></button>
       <button data-m="POST" data-p="/api/senior/1/sos"><span>부모님 '도와주세요'</span></button>
 </div>
     <h3 style="margin:14px 0 4px;font-size:15px">최근 통화</h3>${rows}
@@ -506,9 +508,9 @@ const MAP = (() => {
       const hot = h.state === 'EMERGENCY' || !!inc?.warning;
       const col = inc ? '#F04438' : STATE_COLOR[h.state] || '#667085';
       const icon = window.L.divIcon({className: '', iconSize: [30, 30], iconAnchor: [15, 30],
-        html: `<div class="hm ${hot ? 'ring' : ''}" style="background:${col}"><b>⌂</b></div>`});
+        html: `<div class="hm ${hot ? 'ring' : ''}" style="background:${col}${h.crisis?.length ? ';box-shadow:0 0 0 3px #F79009' : ''}"><b>⌂</b></div>`});
       const m = window.L.marker([h.lat, h.lng], {icon, pane: 'home', zIndexOffset: (inc ? 4 : RANK[h.state] || 0) * 100});
-      m.bindTooltip(`<b>${esc(h.name)}</b> · ${esc(inc ? inc.typeLabel + ' 대응 중' : h.stateLabel)}<br><small>${esc(h.dong)} · 시연용 위치</small>`, {direction: 'top', offset: [0, -28]});
+      m.bindTooltip(`<b>${esc(h.name)}</b> · ${esc(inc ? inc.typeLabel + ' 대응 중' : h.stateLabel)}<br><small>${esc(h.dong)} · 시연용 위치</small>${h.crisis?.length ? `<br><small style="color:#B54708">위기정보 ${esc(h.crisis.join(' · '))}</small>` : ''}`, {direction: 'top', offset: [0, -28]});
       m.on('click', () => inc ? focusIncident(inc.incidentId, true) : focus(h.id, true));
       homeLayer.addLayer(m);
     }
@@ -538,6 +540,7 @@ const MAP = (() => {
     const c = S.openCases.find(x => x.householdId === id);
     $('mfocus').innerHTML = `<button class="x" data-unfocus>×</button>
       <h4>${esc(h.name)}</h4><div>${esc(h.dong)} · ${esc(c ? c.kindLabel + ' · ' + c.stageLabel : h.stateLabel)}</div>
+      ${h.crisis?.length ? `<div class="k">위기정보 (시연용 모의 값 · 실제는 사회보장정보원 위기가구 정보, 지자체 권한)</div><div style="color:#B54708">${esc(h.crisis.join(' · '))}</div>` : ''}
       <div class="k">가까운 응급실 ${hasLive ? '(지금 병상 있는 곳)' : '(병상 정보 없음)'}</div>
       <ol>${ers.map(p => `<li>${esc(p.x.name)} <span>${p.d.toFixed(1)}km${hasLive ? ' · 병상 ' + bedsOf(p.x) : ''}</span></li>`).join('') || '<li>없음</li>'}</ol>
       ${dem.length ? `<div class="k">치매안심센터</div><div>${esc(dem[0].x.name)} <span style="color:#98a2b3">${dem[0].d.toFixed(1)}km · ☎ ${esc(dem[0].x.tel)}</span></div>` : ''}

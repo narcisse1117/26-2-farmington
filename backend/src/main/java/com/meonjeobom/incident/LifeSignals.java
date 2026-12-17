@@ -44,5 +44,10 @@ public class LifeSignals {
         return m < 1 ? "방금" : m < 60 ? m + "분 전" : (m / 60) + "시간 전";
     }
 
+    /** 위기정보 (가구별, 지금은 시연용 모의 값). 돌봄 쪽이 알려 준다 */
+    private volatile java.util.function.Function<Long, List<String>> crisis = id -> List.of();
+    public void crisisFrom(java.util.function.Function<Long, List<String>> f) { this.crisis = f; }
+    public List<String> crisis(long seniorId) { try { return crisis.apply(seniorId); } catch (RuntimeException e) { return List.of(); } }
+
     public void reset() { last.clear(); }
 }

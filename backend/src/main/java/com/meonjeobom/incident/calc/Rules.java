@@ -14,7 +14,7 @@ public final class Rules {
     }
     public record CostOption(String key, String title, String location, List<String> notes, List<CostLine> items) {}
     public record CostPlan(List<CostLine> base, String question, List<CostOption> options) {}
-    public record SupportRule(String id, String name, long amount, long limit, List<String> when, String timing, String status, String source) {}
+    public record SupportRule(String id, String name, long amount, long limit, List<String> when, String timing, String status, String source, String welfare) {}
 
     private final Map<IncidentType, CostPlan> cost = new EnumMap<>(IncidentType.class);
     private final List<SupportRule> support = new ArrayList<>();
@@ -38,7 +38,8 @@ public final class Rules {
         }
         for (Map<String, Object> s : (List<Map<String, Object>>) yaml("/rules/support.yml")) {
             support.add(new SupportRule((String) s.get("id"), (String) s.get("name"), num(s.get("amount")), num(s.get("limit")),
-                    (List<String>) s.getOrDefault("when", List.of()), (String) s.get("timing"), (String) s.get("status"), (String) s.get("source")));
+                    (List<String>) s.getOrDefault("when", List.of()), (String) s.get("timing"), (String) s.get("status"), (String) s.get("source"),
+                    (String) s.get("welfare")));
         }
     }
 

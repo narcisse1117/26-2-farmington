@@ -91,4 +91,21 @@ class IsolationLadderTest {
         var prevent = v.agents().stream().filter(a -> a.agent() == Model.AgentKind.PREVENT).findFirst().orElseThrow();
         assertThat(prevent.headline()).startsWith("이번엔 휴대폰 문제").contains("보조 연락처");
     }
+
+    @Test
+    void 모의_위기정보는_예방_에이전트_감지에_모의라고_붙는다() {
+        care.reset();
+        care.demoCrisis(1, java.util.List.of("단전", "건강보험료 3개월 체납"));
+        assertThat(care.household(1).crisis()).containsExactly("단전 (모의)", "건강보험료 3개월 체납 (모의)");
+        assertThat(care.household(1).risk().reasons()).anyMatch(r -> r.startsWith("위기정보 단전 (모의)"));
+        care.callResult(1, false, null, null, null);
+        IncidentView v = incidents.all().stream().filter(x -> x.seniorId() == 1 && x.type().equals("ISOLATION")).findFirst().orElseThrow();
+        incidents.await(v.incidentId());
+        v = incidents.view(v.incidentId());
+        var prevent = v.agents().stream().filter(a -> a.agent() == Model.AgentKind.PREVENT).findFirst().orElseThrow();
+        assertThat(prevent.findings()).anyMatch(f -> f.text().startsWith("위기정보 2종 · 단전 (모의)") && f.source().label().contains("모의"));
+        assertThat(care.householdLog(1)).anyMatch(t -> t.text().contains("+ 위기정보 단전 (모의)"));
+        care.demoCrisis(1, java.util.List.of());
+        assertThat(care.household(1).crisis()).isEmpty();
+    }
 }

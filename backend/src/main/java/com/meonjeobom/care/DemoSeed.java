@@ -61,8 +61,12 @@ final class DemoSeed {
     private static final String[] KID = {"지훈", "수진", "민호", "은영", "현우", "지영", "성민", "혜진", "준호", "미경", "동현", "소영"};
     private static final String[] CONCERN = {"무릎이 쑤신다고 하심", "입맛이 없다고 하심", "잠을 잘 못 주무신다고 하심", "약을 하루 거르셨다고 하심"};
 
+    /** 위기가구 발굴 정보 중 흔한 것 (모의). 실제 값이 아님을 화면에서도 "(모의)"로 보인다 */
+    static final String[] CRISIS = {"단전 (모의)", "단수 (모의)", "가스 공급 중단 (모의)", "건강보험료 체납 (모의)", "통신비 체납 (모의)", "공동주택 관리비 체납 (모의)"};
+
     static List<Household> area() {
         Random r = new Random(20261218L); // 매번 같은 가구가 나오게
+        Random rc = new Random(20261219L); // 모의 위기정보 (위 가구 배치에 영향 없게 따로)
         LocalDate today = LocalDate.now();
         List<Household> out = new ArrayList<>();
         long id = 9001, kid = 90001, helper = 99001;
@@ -91,6 +95,11 @@ final class DemoSeed {
                     h.state = HouseholdState.OUTING;
                     h.lastActivity = morning.minusHours(14);
                 } // 나머지: 오늘 전화 전
+                if (rc.nextInt(100) < 15) {
+                    List<String> c = new ArrayList<>(List.of(CRISIS));
+                    java.util.Collections.shuffle(c, rc);
+                    h.setCrisis(c.subList(0, 1 + rc.nextInt(2)));
+                }
                 out.add(h);
             }
         }

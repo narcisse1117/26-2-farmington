@@ -350,6 +350,10 @@
 - `handoffs`: 누구 결과가 누구 입력이 되는지 (예: 행정 → 비용 · 지원 제도·산정특례) · 예방 → 치료·회복 · 감지한 위험 신호와 사고 종류
 - `events`: 다시 짠 기록 (퇴원 통보, 찾았어요, 종류 바꿈, 역할 거절 → 중재 다시)
 
+### 5-0-1. 지원 제도의 출처 (한국사회보장정보원)
+
+행정 에이전트의 지원 제도(`rules/support.yml`)는 `welfare:`에 복지로 서비스 ID가 있으면 출처가 `복지로 · 한국사회보장정보원 중앙부처복지서비스 · 긴급돌봄 지원사업 (WLF00005442)`처럼 붙는다. 서비스 목록과 원문(지원 대상·선정 기준·신청 방법)은 `static/data/welfare.json` (`data-tools/build_welfare.py`가 중앙부처복지서비스 API에서 받음. 상세 API는 하루 요청 수가 작아 못 받은 서비스는 목록 요약만 두고, 다시 돌리면 채운다). 새로 이은 제도: 긴급돌봄 지원사업·가사·간병 방문 지원(입원·퇴원), 노인 무릎인공관절 수술 지원(골절), 독거노인·장애인 응급안전안심서비스(심리고립·인지장애).
+
 ### 5-1. 신청서 초안 (행정 에이전트)
 
 | 화면 | 메서드 | 경로 | 본문 → 응답 |
@@ -573,8 +577,9 @@ Parent: `{seniorId, name, dong, address, relation, linked, linkCode, inviteCode,
 | GET | /api/ops/stream | SSE. `change` 이벤트가 오면 snapshot 다시 읽기 |
 | GET | /api/ops/weather | 지금 특보 (WeatherView) |
 | POST | /api/ops/weather | 시연 제어: `{"kind":"COLD"}` 한파 · `HEAT` 폭염 · `NONE` 해제 · `LIVE` 기상청 실제 값으로 |
+| POST | /api/ops/demo/crisis/{id} | 시연: 모의 위기정보 `{"signals":["단전","건강보험료 3개월 체납"]}` → 가구 `crisis`에 `"단전 (모의)"`처럼 붙음. 빈 목록이면 지움. 실제 위기가구 정보(한국사회보장정보원)는 개인 단위라 지자체 권한으로만 연계되어 쓰지 않는다 |
 
-snapshot에 `weather`가 붙고, 가구(HouseholdView)와 확인 건(CaseView)에 `focus`(오늘 집중 확인), `risk`가 붙는다. 가구에는 `vulnerable`(예: "한랭 취약(난방비 부담)"), `missedCalls`, `lastActivity`도 있다.
+snapshot에 `weather`가 붙고, 가구(HouseholdView)와 확인 건(CaseView)에 `focus`(오늘 집중 확인), `risk`가 붙는다. 가구에는 `vulnerable`(예: "한랭 취약(난방비 부담)"), `missedCalls`, `lastActivity`, `crisis`(모의 위기정보, 늘 "(모의)"로 끝남. 관할 시연 가구의 약 15%에 미리 있음, 위험 점수 +2)도 있다.
 진행 중인 확인 건은 119 → 위험 점수 높은 순 → 최근 순으로 온다.
 
 ## 관제 지도 (서울 전체)
