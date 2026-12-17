@@ -126,6 +126,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
             }
             if (searching) PoliceCard(inc)
             val roleStage = missing || names.size != 5 || now <= 2
+            if (inc.type == "COGNITIVE") GuideCards(inc)
             MyTaskCard(inc, me, offer = roleStage)
             AnswerCards(inc, me, nav, roles = roleStage)
             // 퇴원 뒤 재활 (팀원 기능): 퇴원 준비·회복 단계에서 보인다
@@ -523,6 +524,28 @@ private fun BookButton(inc: Incident) {
             IncidentStore.act { api, me -> api.booked(inc.incidentId, body("guardianId" to me, "date" to date)) }
         }, now.year, now.monthValue - 1, now.dayOfMonth).apply { datePicker.minDate = System.currentTimeMillis() }.show()
     }, Modifier.fillMaxWidth())
+}
+
+/** 인지장애: 돌발 행동 대처 카드 (중재 에이전트가 형제 모두에게 같은 내용으로). 누르면 펼쳐진다 */
+@Composable
+private fun GuideCards(inc: Incident) {
+    val cards = inc.lane("MEDIATOR")?.findings.orEmpty().filter { it.text.startsWith("대처 카드 · ") }
+    if (cards.isEmpty()) return
+    var open by remember(inc.incidentId) { mutableStateOf<Int?>(0) }
+    Card(color = C.BlueBg2, border = C.BlueLine) {
+        Text("돌발 행동 대처 카드 · 형제 모두 같은 내용", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+        cards.forEachIndexed { n, f ->
+            val rest = f.text.removePrefix("대처 카드 · ")
+            val title = rest.substringBefore(" · ")
+            val body = rest.substringAfter(" · ")
+            if (n > 0) Divider()
+            Column(Modifier.fillMaxWidth().clickable { open = if (open == n) null else n }.padding(vertical = 8.dp)) {
+                Text((if (open == n) "▾ " else "▸ ") + title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+                if (open == n) body.split(" · ").forEach { line -> Text("· $line", fontSize = 15.sp, color = C.Sub, lineHeight = 22.sp) }
+            }
+        }
+        cards.firstOrNull()?.source?.let { SourceChip(it.label) }
+    }
 }
 
 /** 실종: 경찰에게 들은 진행 상황을 남기면 가족 모두에게 같은 내용이 간다 (가족 피드·푸시) */

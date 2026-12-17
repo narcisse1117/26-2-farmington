@@ -30,7 +30,9 @@ class PlanCellsTest {
         assertThat(cost.state()).isEqualTo(RunState.DONE);
         assertThat(cost.findings()).anyMatch(f -> f.text().startsWith("진단·감별검사비 지원 최대 15만원") && f.source().label().contains("WLF00005004"))
                 .anyMatch(f -> f.text().contains("1년이면 최대 36만원"));
-        assertThat(v.timeline()).anyMatch(t -> t.who().equals("MEDIATOR") && t.text().startsWith("돌발 행동 대처법을 형제 모두에게 보냈어요"));
+        assertThat(v.timeline()).anyMatch(t -> t.who().equals("MEDIATOR") && t.text().startsWith("돌발 행동 대처 카드 4장을 형제 모두에게 보냈어요"));
+        assertThat(lane(v, AgentKind.MEDIATOR).findings()).filteredOn(f -> f.text().startsWith("대처 카드 · ")).hasSize(5)
+                .anyMatch(f -> f.text().startsWith("대처 카드 · 환각·의심"));
     }
 
     @Test
