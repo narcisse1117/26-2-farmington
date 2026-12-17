@@ -122,15 +122,50 @@ public class IncidentService {
         String sig = "EMERGENCY".equals(w.level()) ? "응급 위험 신호" : "위험 신호";
         Incident inc = open.orElseGet(() -> openInternal(seniorId, Incident.CALL_AGENT, type, via + ": " + String.join(", ", w.signs()), null,
                 via + " → " + sig + " → " + Ko.ro(type.label) + " 먼저 시작 (가족이 종류를 바꿀 수 있어요)", Map.of("warning", w)));
+        // 이미 열린 비입원 사고(심리고립·인지장애·실종) 중에 응급 신호가 오면: 예방 에이전트가 사람 없이 응급 플레이북으로 다시 짠다
+        if (open.isPresent() && "EMERGENCY".equals(w.level()) && type.admitted && !inc.type().admitted && !inc.admitted())
+            inc = escalate(inc, type, w, via + "에서 응급 위험 신호");
         inc.memo("warning", w);
         inc.say(CALL_WATCH, said);
         int ai = w.aiSigns() == null ? 0 : w.aiSigns().size();
         inc.trace(w.at() == null ? java.time.LocalDateTime.now() : w.at().minusNanos(1_000_000), CALL_WATCH, "HEARD",
                 via + "에서 들은 말 → 단서 " + w.signs().size() + "개" + (ai > 0 ? " (Gemini가 근거 구절과 함께 " + ai + "개 보탬)" : "")
                         + " → 코드 규칙 판정: " + ("EMERGENCY".equals(w.level()) ? "응급" : "진료 권함") + " · " + type.label);
-        if (open.isPresent()) Orchestrator.event(inc, via + "에서 " + sig + " → 경고를 붙임");
+        if (open.isPresent() && inc == open.get()) Orchestrator.event(inc, via + "에서 " + sig + " → 경고를 붙임");
         changed(inc);
         return inc.id;
+    }
+
+    /** 예방 에이전트가 종류를 바꿔 새로 짠다 (가족이 바꾸는 changeType 과 같지만 기록을 이어 붙이고, 누가 왜 바꿨는지 남긴다) */
+    private synchronized Incident escalate(Incident old, IncidentType type, Warning w, String reason) {
+        old.cancelled = true;
+        running.put(old.id, CompletableFuture.completedFuture(null));
+        Incident inc = new Incident(old.id, type, old.senior, old.family, old.openedById, old.note, old.hospital(), old.consent, old.health, old.policies);
+        inc.carryHistory(old);
+        incidents.put(inc.id, inc);
+        Orchestrator.carry(old, inc);
+        inc.memo("warning", w);
+        Orchestrator.event(inc, "예방 에이전트: " + reason + " → " + old.type().label + "에서 " + Ko.ro(type.label) + " 사람 없이 다시 짬");
+        inc.trace("예방 에이전트", "HANDOFF", reason + " → " + old.type().label + " 대응을 멈추고 " + type.label + " 플레이북으로 처음부터 (가족이 되돌릴 수 있어요)");
+        inc.say(AgentKind.PREVENT.name(), reason + "를 들어 " + old.type().label + " 대응을 " + Ko.ro(type.label) + " 바꿨어요 · 가족이 되돌릴 수 있어요");
+        start(inc, Playbook.OPEN);
+        return inc;
+    }
+
+    /**
+     * 에이전트가 낸 이벤트로 다른 에이전트들이 사람 없이 다시 움직인다 (계획서: 한 에이전트의 결과가 다른 에이전트의 입력이 되어 스스로 대응을 고침).
+     * 예: 예방 에이전트가 '아파요' 2일 → PAIN → 치료·회복이 외래 앞당기기·약 점검, 중재가 역할 하나 더. 플레이북 replanOn 에 없는 이벤트는 무시
+     */
+    public void agentEvent(long incidentId, AgentKind from, String event, String reason) {
+        Incident inc = incidents.get(incidentId);
+        if (inc == null || inc.stage() == Stage.CLOSED) return;
+        if (!Playbook.load(inc.type()).replanOn().contains(event)) return;
+        inc.memo("event", event);
+        Orchestrator.event(inc, from.label + " 에이전트: " + reason + " → " + Orchestrator.whenLabel(event) + " 단계를 사람 없이 다시 부름");
+        inc.trace(from.label + " 에이전트", "HANDOFF", reason + " → 다른 에이전트를 다시 부름");
+        inc.say(from.name(), reason + " · 다른 에이전트를 다시 불렀어요");
+        start(inc, event);
+        changed(inc);
     }
 
     /** 안부전화 무응답이면 서버가 심리고립으로 연다 (사람이 열지 않는다). 이미 열린 사고가 있으면 그대로 둔다 */
@@ -687,11 +722,10 @@ public class IncidentService {
         if (inc.memo("foundBy") != null) throw new CareException("이미 찾았다고 남겼어요");
         inc.memo("foundBy", g.name());
         inc.say(g.name(), hurt ? "찾았어요 · 다치셔서 병원으로 가요" : "찾았어요 · 무사하세요");
-        if (hurt) {
-            inc.admitted(true);
-            inc.say(AgentKind.MEDIATOR.name(), "다치셨으면 사고 종류를 '다치시거나 넘어지셨어요'로 바꾸면 병원·비용 에이전트가 이어서 움직여요");
-        }
+        if (hurt) inc.admitted(true);
         start(inc, "FOUND");
+        // 다치셨으면 중재 에이전트가 치료·비용·행정을 사람 없이 다시 부른다 (예전엔 가족이 종류를 바꿔야 했음)
+        if (hurt) agentEvent(inc.id, AgentKind.MEDIATOR, "HURT", "찾았는데 다치셨어요");
         return view(inc);
     }
 

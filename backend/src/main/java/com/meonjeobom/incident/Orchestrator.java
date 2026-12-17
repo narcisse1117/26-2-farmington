@@ -31,6 +31,8 @@ public final class Orchestrator {
             case "OPEN" -> "사고가 열리면";
             case "DISCHARGE" -> "퇴원 통보가 오면";
             case "FOUND" -> "찾으면";
+            case "HURT" -> "찾았는데 다치셨으면";
+            case "PAIN" -> "'아파요'가 이어지면";
             default -> when;
         };
     }

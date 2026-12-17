@@ -1,4 +1,4 @@
-# 안전실종 (비입원형, 얇은 경로). 찾은 뒤 다쳤으면 admitted=true 로 바뀌고 COST·CARE가 돈다
+# 안전실종 (비입원형). 찾은 뒤 다치셨으면 admitted=true 로 바뀌고 중재 에이전트가 HURT 를 내 치료·비용·행정이 다시 돈다
 type: MISSING
 label: 안전실종
 admitted: false
@@ -37,4 +37,24 @@ steps:
     when: FOUND
     needs: [prevent]
     tools: [makeDeadlines]
-replanOn: [FOUND]
+  # 찾았는데 다치셨으면 (HURT, 중재 에이전트가 냄): 종류를 바꾸지 않아도 치료·비용·행정이 다시 돈다
+  - id: care_hurt
+    agent: CARE
+    when: HURT
+    tools: [nearestEr, erMedNote, compareHospitals]
+  - id: cost_hurt
+    agent: COST
+    when: HURT
+    needs: [care_hurt]
+    tools: [matchCoverages, estimateCost]
+  - id: admin_hurt
+    agent: ADMIN
+    when: HURT
+    needs: [care_hurt]
+    tools: [supportPrograms, caregiverPlan, draftForms]
+  - id: mediate_hurt
+    agent: MEDIATOR
+    when: HURT
+    needs: [cost_hurt, admin_hurt]
+    tools: [followUpRole, makeDeadlines]
+replanOn: [FOUND, HURT]

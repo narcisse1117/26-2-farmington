@@ -106,7 +106,13 @@ public class RecoveryService {
         String body = senior + "이 오늘 몸 상태를 '아파요'로 누르셨어요. 전화해 보세요";
         List<Long> family = profiles.family(seniorId).stream().map(Guardian::id).toList();
         notifier.direct(family, senior + " · 회복 기록", body, "recovery-" + seniorId, Map.of("kind", "RECOVERY", "seniorId", String.valueOf(seniorId)));
-        incidents.openOf(seniorId).ifPresent(inc -> incidents.agentSay(inc.id, "PREVENT", "회복 기록: 오늘 '아파요'를 누르셨어요 · 가족에게 알렸어요"));
+        incidents.openOf(seniorId).ifPresent(inc -> {
+            incidents.agentSay(inc.id, "PREVENT", "회복 기록: 오늘 '아파요'를 누르셨어요 · 가족에게 알렸어요");
+            // 어제도 '아파요'였으면 예방 에이전트가 PAIN 을 낸다 → 치료·회복·중재가 사람 없이 다시 움직인다
+            Day y = log.getOrDefault(seniorId, Map.of()).get(LocalDate.now().minusDays(1));
+            if (y != null && "아파요".equals(y.feel()))
+                incidents.agentEvent(inc.id, com.meonjeobom.incident.Model.AgentKind.PREVENT, "PAIN", "'아파요'가 2일 이어졌어요");
+        });
     }
 
     // ---------- 자녀: 회복 경과 리포트 ----------

@@ -49,4 +49,14 @@ steps:
     when: DISCHARGE
     needs: [decide]
     tools: [durElderly, recoveryWatch, nextEntrance]
-replanOn: [DISCHARGE]
+  # 예방 에이전트가 '아파요' 2일을 보면 (PAIN): 사람이 누르지 않아도 치료·회복과 중재가 다시 움직인다
+  - id: care_pain
+    agent: CARE
+    when: PAIN
+    tools: [painRecheck, durElderly]
+  - id: mediate_pain
+    agent: MEDIATOR
+    when: PAIN
+    needs: [care_pain]
+    tools: [followUpRole]
+replanOn: [DISCHARGE, PAIN]

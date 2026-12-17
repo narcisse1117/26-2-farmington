@@ -179,6 +179,13 @@ public class Incident {
 
     public synchronized void say(String who, String text) { timeline.add(new TimelineItem(LocalDateTime.now(), who, text)); }
 
+    /** 에이전트가 사고 종류를 바꿔 새로 짤 때: 그동안의 기록과 생각 흐름을 이어 붙인다 */
+    public void carryHistory(Incident from) {
+        List<TimelineItem> t = from.timeline();
+        synchronized (this) { timeline.addAll(0, t); }
+        for (TraceItem x : from.trace()) trace(x.at(), x.who(), x.kind(), x.text());
+    }
+
     public void trace(String who, String kind, String text) { trace(LocalDateTime.now(), who, kind, text); }
 
     public void trace(LocalDateTime at, String who, String kind, String text) {

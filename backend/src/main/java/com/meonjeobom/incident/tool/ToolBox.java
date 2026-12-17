@@ -45,6 +45,8 @@ public class ToolBox {
         tools.put("erMedNote", this::erMedNote);
         tools.put("cognitiveNow", this::cognitiveNow);
         tools.put("caregiverPlan", this::caregiverPlan);
+        tools.put("painRecheck", this::painRecheck);
+        tools.put("followUpRole", this::followUpRole);
         tools.put("nearestPolice", this::nearestPolice);
         tools.put("safe182Count", this::safe182Count);
         tools.put("dementiaCenter", this::dementiaCenter);
@@ -323,6 +325,8 @@ public class ToolBox {
     /** 예상 비용. 퇴원 통보 뒤에는 선택지별 비용도 계산해 둔다 */
     Result estimateCost(Incident inc) {
         var plan = Rules.get().cost(inc.type()).orElse(null);
+        // 실종 뒤 다쳐서 입원하면 외상(골절) 비용 규칙으로 계산한다
+        if (plan == null && inc.type() == IncidentType.MISSING && inc.admitted()) plan = Rules.get().cost(IncidentType.FRACTURE).orElse(null);
         if (plan == null) return Result.of("이번 사고는 병원비 계산 대상이 아니에요");
         // 행정 에이전트가 산정특례를 찾았으면 급여 본인부담을 5%로 계산한다 (그래서 급성통증은 행정이 비용보다 먼저 돈다)
         boolean severe = Boolean.TRUE.equals(inc.memo("severeSpecial"));
@@ -584,6 +588,36 @@ public class ToolBox {
             return Result.of("역할 " + roles.size() + "개 나눔", new Finding("직장에 다니는 자녀 · 가족돌봄휴가 연 10일(무급, 하루 단위) · 길어지면 가족돌봄휴직 연 90일(휴가 포함, 시작 30일 전 신청)",
                     Source.of("남녀고용평등과 일·가정 양립 지원에 관한 법률 제22조의2")));
         return Result.of("역할 " + roles.size() + "개 나눔");
+    }
+
+    /** 치료·회복: 예방 에이전트가 '아파요'가 이어진다고 알리면 (PAIN) 외래를 앞당기고 응급 신호를 다시 알린다. 진단하지 않는다 */
+    Result painRecheck(Incident inc) {
+        Source rec = Source.now("회복 기록 (부모님 앱)");
+        List<Finding> f = new ArrayList<>();
+        f.add(new Finding("'아파요'가 2일 이어졌어요 → 다음 외래를 기다리지 말고 퇴원한 병원(또는 재활 외래)에 전화해 진료를 앞당기기", rec));
+        f.add(new Finding("숨이 차거나 가슴 통증·한쪽 마비·심한 두통이면 기다리지 말고 119", Source.of("응급 안내 규칙")));
+        if (inc.consent.health() && !inc.health.medicines().isEmpty())
+            f.add(new Finding("최근 바뀐 약이 있으면 부작용일 수 있어요 · 약 점검(DUR)을 다시 했어요", Source.of("가족이 등록한 건강 정보")));
+        return new Result("'아파요'가 이어져 외래를 앞당기길 권해요 · 약도 다시 봤어요", f);
+    }
+
+    /** 중재: 다른 에이전트가 낸 이벤트(PAIN·HURT)에 맞춰 역할 하나를 더 (이미 있으면 그대로). 가장 가까운 자녀에게 제안 */
+    Result followUpRole(Incident inc) {
+        String event = String.valueOf(inc.memo("event"));
+        record R(String title, String detail, LocalDateTime due) {}
+        R r = switch (event) {
+            case "PAIN" -> new R("외래 진료 앞당겨 모시고 가기", "'아파요'가 이어졌어요 · 퇴원한 병원에 먼저 전화", LocalDateTime.now().plusDays(1));
+            case "HURT" -> new R("병원 가서 입원 수속", "찾은 뒤 다치셨어요 · 신분증·복용약 목록 챙기기", LocalDateTime.now().plusHours(2));
+            default -> null;
+        };
+        if (r == null || inc.roles().stream().anyMatch(x -> x.title().equals(r.title()))) return Result.none();
+        List<Guardian> near = byDistance(inc);
+        if (near.isEmpty()) return Result.none();
+        Guardian who = near.get(0);
+        List<RoleCard> roles = new ArrayList<>(inc.roles());
+        roles.add(new RoleCard(inc.nextId(), r.title(), r.detail(), r.due(), who.id(), who.name(), null, null, "OPEN", List.of(), null));
+        inc.roles(roles);
+        return Result.of("역할 하나를 더 나눴어요 · " + r.title() + " → " + who.name() + " 제안");
     }
 
     /** 결정 카드: 퇴원 뒤 선택지를 비용과 함께 */

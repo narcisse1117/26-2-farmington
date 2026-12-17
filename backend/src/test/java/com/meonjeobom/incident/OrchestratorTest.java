@@ -53,7 +53,8 @@ class OrchestratorTest {
         incidents.await(id);
         v = incidents.view(id);
         assertThat(v.orchestrator().events()).anyMatch(e -> e.contains("퇴원"));
-        assertThat(v.orchestrator().steps()).allMatch(s -> s.state().equals("DONE") || s.state().equals("SKIPPED"));
+        assertThat(v.orchestrator().steps()).filteredOn(s -> !s.when().equals("PAIN")) // '아파요' 단계는 예방 에이전트가 PAIN 을 낼 때만
+                .allMatch(s -> s.state().equals("DONE") || s.state().equals("SKIPPED"));
         incidents.changeType(id, 101, IncidentType.ACUTE);
         incidents.await(id);
         assertThat(incidents.view(id).orchestrator().events()).anyMatch(e -> e.contains("종류") && e.contains("급성통증"));
