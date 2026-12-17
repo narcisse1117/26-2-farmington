@@ -25,6 +25,17 @@ public class RecoveryController {
         return brain.answer(seniorId, b.questionId(), b.choice());
     }
 
+    private final com.meonjeobom.recovery.HomeCheck homeCheck;
+
+    /** 집 낙상 위험 점검 (자녀): 점검표 · 위험 점수 · 고칠 방법 · 도와주는 곳 (코드 계산) */
+    @GetMapping("/guardian/parents/{seniorId}/home-check")
+    public com.meonjeobom.recovery.HomeCheck.Result homeCheck(@PathVariable long seniorId) { return homeCheck.get(seniorId); }
+
+    @PutMapping("/guardian/parents/{seniorId}/home-check")
+    public com.meonjeobom.recovery.HomeCheck.Result saveHomeCheck(@PathVariable long seniorId, @RequestBody java.util.Map<String, Boolean> answers) {
+        return homeCheck.save(seniorId, answers);
+    }
+
     /** 두뇌 체조 (자녀): 최근 점수와 추세 (진단 아님) */
     @GetMapping("/guardian/parents/{seniorId}/brain")
     public com.meonjeobom.recovery.BrainTraining.Report brainReport(@PathVariable long seniorId, @RequestParam(defaultValue = "7") int days) {

@@ -836,7 +836,20 @@ public class ToolBox {
     // 예방
     // =====================================================================
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.recovery.HomeCheck homeCheck;
+
+    /** 예방 (골절): 가족이 채운 집 점검표가 있으면 위험 점수·고칠 곳·도와주는 곳, 없으면 같은 구 주거개선 기관 수 */
     Result homeHazards(Incident inc) {
+        if (homeCheck != null) {
+            var r = homeCheck.get(inc.senior.id());
+            if (!r.answers().isEmpty()) {
+                Source src = Source.of("가족이 채운 집 점검표 (코드 점수)" + (r.example() ? " · 시연 예시 답" : ""));
+                List<Finding> f = new ArrayList<>();
+                for (String fix : r.fixes()) f.add(new Finding("고칠 곳 · " + fix, src));
+                for (String h : r.helpers()) f.add(new Finding("도와주는 곳 · " + h, h.startsWith("장기요양") ? Source.of("국민건강보험공단 노인장기요양보험 복지용구") : Source.of(geo.sourceOf("care"))));
+                return new Result(r.summary(), f);
+            }
+        }
         long n = 0;
         for (JsonNode it : geo.file("care").path("items")) {
             if (!it.path("gu").asText().equals(inc.senior.gu())) continue;

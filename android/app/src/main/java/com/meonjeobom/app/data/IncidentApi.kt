@@ -127,6 +127,10 @@ data class FormDraft(
     val basis: List<FormBasis>? = null,
 )
 data class FormBasis(val text: String, val source: String, val link: String?)
+/** 집 낙상 위험 점검: 가족 답 → 서버 코드가 점수·고칠 곳·도와주는 곳 */
+data class HomeItem(val id: String, val room: String, val question: String, val weight: Int, val fix: String, val aid: Boolean)
+data class HomeCheckResult(val items: List<HomeItem>, val answers: Map<String, Boolean>, val score: Int, val level: String,
+                           val fixes: List<String>, val helpers: List<String>, val summary: String, val example: Boolean, val note: String?)
 /** 두뇌 체조: 문제·정답·채점은 서버 코드. 점수는 진단이 아니다 */
 data class BrainQuestion(val id: String, val kind: String, val text: String, val options: List<String>)
 data class BrainToday(val date: String, val questions: List<BrainQuestion>, val answered: Map<String, String>, val correct: Set<String>, val done: Boolean, val note: String?)
@@ -267,6 +271,12 @@ interface IncidentService {
     /** 맡기기: 가족 승인 → 행정 에이전트가 대신 보냄 (시연) */
     @POST("api/guardian/incidents/{id}/forms/{formId}/approve")
     suspend fun formApprove(@Path("id") id: Long, @Path("formId") formId: String, @Body body: Json): List<FormDraft>
+
+    @GET("api/guardian/parents/{seniorId}/home-check")
+    suspend fun homeCheck(@Path("seniorId") seniorId: Long): HomeCheckResult
+
+    @PUT("api/guardian/parents/{seniorId}/home-check")
+    suspend fun saveHomeCheck(@Path("seniorId") seniorId: Long, @Body body: Map<String, Boolean>): HomeCheckResult
 
     @GET("api/senior/{seniorId}/brain")
     suspend fun brainToday(@Path("seniorId") seniorId: Long): BrainToday

@@ -576,7 +576,7 @@ fun RecoveryTab(inc: Incident?, open: (String) -> Unit) {
                 SmallBtn("재활 기관 추천", { open("rehab") }, Modifier.weight(1f), primary = false)
             }
         }
-        GrayBtn("집 사진으로 낙상 위험 점검하기", { open("homeCheck") })
+        GrayBtn("집 낙상 위험 점검하기", { open("homeCheck") })
     }
 }
 
@@ -608,33 +608,52 @@ fun RehabScreen(onBack: () -> Unit) {
 /** 45 집 낙상 위험 점검 */
 @Composable
 fun HomeCheckScreen(onBack: () -> Unit) {
-    val inc by IncidentStore.incident.collectAsState()
-    var asked by remember { mutableStateOf(false) }
-    Page("집 낙상 위험 점검", onBack, "방마다 사진 한 장씩 올리면 넘어지기 쉬운 곳을 찾아 드려요", bottom = {
-        Btn(if (asked) "안내를 가족 피드에 남겼어요 (시연)" else "주거 개선 신청 안내 보기", { asked = true })
-    }) {
-        RowGap {
-            listOf("욕실 사진", "현관 사진", "거실 사진").forEach { t ->
-                Box(Modifier.weight(1f).height(84.dp).clip(RoundedCornerShape(14.dp)).background(C.ChipBg), contentAlignment = Alignment.Center) { Text(t, fontSize = 13.sp, color = C.Gray) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var r by remember { mutableStateOf<com.meonjeobom.app.data.HomeCheckResult?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching { IncidentStore.api.homeCheck(Session.seniorId) }.onSuccess { r = it }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+    }
+    fun answer(id: String, yes: Boolean) = scope.launch {
+        runCatching { IncidentStore.api.saveHomeCheck(Session.seniorId, mapOf(id to yes)) }.onSuccess { r = it; message = null }
+            .onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+    }
+    Page("집 낙상 위험 점검", onBack, "어머님 집을 떠올리며 그렇다·아니다만 눌러 주세요. 점수와 고칠 곳은 서버가 계산해요") {
+        if (message != null) P(message!!, 14, C.RedInk)
+        val res = r ?: run { P("불러오는 중…"); return@Page }
+        Card(color = if (res.level == "위험") C.RedBg else if (res.level == "주의") C.OrangeBg else C.BlueBg2) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                H("위험 점수 ${res.score}", 20)
+                Spacer(Modifier.weight(1f))
+                Chip(res.level, when (res.level) { "위험" -> Tone.RED; "주의" -> Tone.ORANGE; else -> Tone.GREEN })
             }
+            P(res.summary, 14, C.Ink)
+            if (res.example) P("지금 답은 시연 예시예요 · 눌러서 바꿀 수 있어요", 12, C.Dim)
         }
         Card {
-            H("사진 분석 예시 · 로드맵")
-            listOf("욕실 · 미끄럼 방지 매트·손잡이 없음" to ("위험" to Tone.RED), "현관 · 문턱 높이 약 3cm" to ("주의" to Tone.ORANGE),
-                "거실 · 바닥에 전선이 지나감" to ("주의" to Tone.ORANGE), "침실 → 화장실 · 밤에 켜지는 등 있음" to ("괜찮음" to Tone.GREEN)).forEach { (t, c) ->
-                Divider()
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(t, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f)); Chip(c.first, c.second)
+            res.items.forEachIndexed { n, it ->
+                if (n > 0) Divider()
+                val a = res.answers[it.id]
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Text("${it.room} · ${it.question}", fontSize = 15.sp, color = C.Ink, lineHeight = 21.sp)
+                    Spacer(Modifier.height(4.dp))
+                    RowGap {
+                        SmallBtn(if (a == true) "✓ 그래요" else "그래요", { answer(it.id, true) }, Modifier.weight(1f), primary = a == true)
+                        SmallBtn(if (a == false) "✓ 아니에요" else "아니에요", { answer(it.id, false) }, Modifier.weight(1f), primary = a == false)
+                    }
                 }
             }
         }
-        val fix = inc?.lane("PREVENT")?.findings?.firstOrNull { it.text.contains("주거") }
-        Card {
-            H("고치는 걸 도와주는 곳")
-            P(fix?.text ?: "중구 주거환경 개선 기관 · 욕실 손잡이와 문턱 없애기를 지원해요.", 14, C.Sub)
-            SourceChip(fix?.source?.label ?: "통합돌봄 서비스 자원 · 주거")
+        if (res.fixes.isNotEmpty()) Card {
+            H("고칠 곳")
+            res.fixes.forEach { P("· $it", 14, C.Ink) }
         }
-        P("사진 분석은 로드맵이에요. 기관 정보는 실제 통합돌봄 자원 데이터에서 찾았어요.", 13)
+        if (res.helpers.isNotEmpty()) Card {
+            H("도와주는 곳")
+            res.helpers.forEach { P("· $it", 14, C.Sub) }
+            SourceChip("국민건강보험공단 장기요양 복지용구 · 통합돌봄 서비스 자원")
+        }
+        res.note?.let { P(it, 12, C.Dim) }
     }
 }
 
