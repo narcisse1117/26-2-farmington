@@ -148,4 +148,25 @@ class AdminFormsTest {
         assertThat(f.path("basis").get(0).path("source").asText()).contains("한국사회보장정보원").contains("WLF00005442");
         assertThat(f.path("basis").get(0).path("text").asText()).isNotBlank();
     }
+
+    /** 안부전화가 먼저 연 사고: 신청인은 에이전트가 아니라 보호자가 직접 적는 칸. */
+    @Test
+    void 에이전트가_연_사고면_신청인은_직접_적기() throws Exception {
+        long id = incidents.open(1, Incident.CALL_AGENT, IncidentType.FRACTURE, "넘어지셨대요", null).incidentId();
+        incidents.await(id);
+        JsonNode em = form(forms(id), "EMERGENCY_WELFARE_MEDICAL");
+        for (JsonNode f : em.get("fields")) if (f.get("label").asText().startsWith("신청인")) {
+            assertThat(f.path("value").isNull() || f.path("value").isMissingNode()).isTrue();
+            assertThat(f.get("mine").asBoolean()).isTrue();
+            return;
+        }
+        throw new AssertionError("신청인 칸 없음");
+    }
+
+    @Test
+    void 가족이_연_사고면_신청인은_그_가족() throws Exception {
+        long id = incidents.open(1, 101, IncidentType.FRACTURE, "넘어지셨대요", null).incidentId();
+        incidents.await(id);
+        assertThat(field(form(forms(id), "EMERGENCY_WELFARE_MEDICAL"), "신청인 (보호자)")).doesNotContain("에이전트").isNotBlank();
+    }
 }

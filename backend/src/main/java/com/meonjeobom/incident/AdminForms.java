@@ -147,7 +147,9 @@ public final class AdminForms {
         Facts f = inc.facts();
         v.put("senior", inc.senior.name());
         v.put("area", inc.senior.gu() == null ? null : "서울 " + inc.senior.gu());
-        v.put("applicant", inc.openedBy);
+        // 신청인은 보호자. 안부전화·위치 에이전트가 먼저 연 사고면 비워 두고 가족이 직접 적게 한다.
+        boolean byFamily = inc.family.stream().anyMatch(g -> g.id() == inc.openedById);
+        v.put("applicant", byFamily ? inc.openedBy : null);
         v.put("incident", inc.type().label + " · " + inc.openedAt.toLocalDate());
         v.put("type", inc.type().label);
         String hospital = inc.first() != null && inc.first().chosen() != null ? inc.first().chosen() : inc.hospital();
@@ -171,7 +173,7 @@ public final class AdminForms {
             case "rrn" -> new Field("주민등록번호", null, true);
             case "phone" -> new Field("연락처", null, true);
             case "account" -> new Field("지원금 받을 계좌", null, true);
-            case "applicant" -> new Field("신청인 (보호자)", v.get("applicant"), false);
+            case "applicant" -> new Field("신청인 (보호자)", v.get("applicant"), v.get("applicant") == null);
             case "incident" -> new Field("사고", v.get("incident"), false);
             case "hospital" -> new Field("병원", v.get("hospital"), false);
             case "admitted" -> new Field("치료", v.get("admitted"), false);
