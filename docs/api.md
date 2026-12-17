@@ -360,8 +360,10 @@
 
 | 화면 | 메서드 | 경로 | 본문 → 응답 |
 | --- | --- | --- | --- |
-| 신청서 초안 | GET | /api/guardian/incidents/{id}/forms | → `[{formId, title, office, how, deadline, fields:[{label, value, mine}], attachments:[…], reason, aiWritten, submittedBy, submittedAt}]` |
+| 신청서 초안 | GET | /api/guardian/incidents/{id}/forms | → `[{formId, title, office, how, deadline, fields:[{label, value, mine}], attachments:[…], reason, aiWritten, submittedBy, submittedAt, sentBy, sentAt, receipt}]` |
 | 냈어요 | POST | /api/guardian/incidents/{id}/forms/{formId}/submitted | `{"guardianId":101}` → 위와 같음 + 진행 기록에 "'긴급복지 의료지원' 신청서를 냈어요" |
+| 맡기기 (대행 전송, 시연) | POST | /api/guardian/incidents/{id}/forms/{formId}/approve | `{"guardianId":102}` → 위와 같음 (`sentBy`·`sentAt`·`receipt:"시연-1218-3-1"`). 진행 기록에 "'…' 신청을 맡겼어요" + 행정 에이전트 "…앞으로 대신 보냈어요 · 접수번호 … (시연: 실제 기관에는 안 나가요)". 같은 신청서는 한 번만 (두 번째는 400) |
+| 완료 보고서 | GET | /api/guardian/incidents/{id}/report?guardianId=101 | → `{incidentId, title:"김순자 어머님 · 외상골절 대응 보고서", createdAt, sections:[{agent, title, lines:[…]}], note}`. 감지(예방) → 병원·회복(치료·회복) → 지원 제도·신청 상태(행정) → 비용·분담(비용) → 역할·결정(중재) → 남은 일 → 재발 방지. 숫자는 코드 계산 그대로, 가족만 |
 
 - 만드는 신청서 (`rules/forms.yml`): 간호·간병통합서비스 이용(입원, 병원에 냄) · 긴급돌봄 지원(입원·퇴원) · 긴급복지 의료지원(입원) · 재난적의료비·퇴원환자 단기 집중 돌봄(퇴원 날짜가 정해지면) · 장기요양 인정(등급이 없을 때) · 치매 진단·감별검사비(인지장애) · 노인맞춤돌봄(심리고립)
 - 칸은 코드가 아는 값만 채운다. `mine:true` 칸(주민등록번호·연락처·계좌)은 서버에 없고 가족이 서류에 직접 적는다

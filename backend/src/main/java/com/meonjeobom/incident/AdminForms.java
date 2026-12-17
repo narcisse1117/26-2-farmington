@@ -19,8 +19,13 @@ import java.util.*;
 public final class AdminForms {
     public record Field(String label, String value, boolean mine) {}
 
+    /**
+     * sentBy·sentAt·receipt: 가족이 승인해 행정 에이전트가 대신 보낸 기록 (시연: 실제 기관에는 나가지 않고 접수번호도 '시연-'으로 시작).
+     * submittedBy·submittedAt: 가족이 직접 냈다고 누른 기록
+     */
     public record FormView(String formId, String title, String office, String how, String deadline, List<Field> fields,
-                           List<String> attachments, String reason, boolean aiWritten, String submittedBy, String submittedAt) {}
+                           List<String> attachments, String reason, boolean aiWritten, String submittedBy, String submittedAt,
+                           String sentBy, String sentAt, String receipt) {}
 
     public record Template(String id, String title, String office, String how, String deadline, List<String> needs,
                     List<String> fields, List<String> attachments, String reason) {}
@@ -73,10 +78,27 @@ public final class AdminForms {
                 if (polished != null) { inc.memo(cacheKey, polished); reason = polished; ai = true; }
             }
             String done = inc.memoText("formDone:" + t.id());
+            String[] sent = inc.memoText("formSent:" + t.id()) == null ? null : inc.memoText("formSent:" + t.id()).split("\\|");
             out.add(new FormView(t.id(), t.title(), t.office(), t.how(), t.deadline(), fields, t.attachments(), reason, ai,
-                    done == null ? null : done.split("\\|")[0], done == null ? null : done.split("\\|")[1]));
+                    done == null ? null : done.split("\\|")[0], done == null ? null : done.split("\\|")[1],
+                    sent == null ? null : sent[0], sent == null ? null : sent[1], sent == null ? null : sent[2]));
         }
         return out;
+    }
+
+    /**
+     * 가족이 승인 → 행정 에이전트가 대신 보냄 (시연). 실제 기관 연동은 기관 전자신청 API·본인 인증이 필요해 여기서는 보내지 않고,
+     * 무엇을 어디로 보낼지와 접수 기록만 남긴다. 돌려주는 값: [제도 이름, 접수번호]
+     */
+    public static String[] approve(Incident inc, String formId, String who) {
+        Template t = applicable(inc).stream().filter(x -> x.id().equals(formId)).findFirst()
+                .orElseThrow(() -> new com.meonjeobom.care.CareException("이 사고에 없는 신청서예요: " + formId));
+        if (inc.memoText("formSent:" + formId) != null) throw new com.meonjeobom.care.CareException("이미 대신 보냈어요");
+        long n = inc.memo("formSeq") instanceof Long l ? l + 1 : 1;
+        inc.memo("formSeq", n);
+        String receipt = "시연-" + LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("MMdd")) + "-" + inc.id + "-" + n;
+        inc.memo("formSent:" + formId, who + "|" + LocalDateTime.now().withNano(0) + "|" + receipt);
+        return new String[]{t.title().replace(" 신청서", ""), receipt, t.office()};
     }
 
     /** 가족이 '냈어요'를 누름 */

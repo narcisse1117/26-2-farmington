@@ -260,6 +260,25 @@ public class IncidentService {
         return AdminForms.build(inc, explainer);
     }
 
+    /** 가족이 승인 → 행정 에이전트가 대신 보냄 (시연: 실제 기관에는 안 나감). 진행 기록과 생각 흐름에 남는다 */
+    public List<AdminForms.FormView> formApproved(long incidentId, long guardianId, String formId) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        String[] r = AdminForms.approve(inc, formId, g.name());
+        inc.say(g.name(), "'" + r[0] + "' 신청을 맡겼어요");
+        inc.say(AgentKind.ADMIN.name(), "'" + r[0] + "' 신청서를 " + r[2].split(" ")[0] + " 앞으로 대신 보냈어요 · 접수번호 " + r[1] + " (시연: 실제 기관에는 안 나가요)");
+        inc.trace("행정 에이전트", "DONE", "가족 승인 → '" + r[0] + "' 대행 전송 (시연)");
+        changed(inc);
+        return AdminForms.build(inc, explainer);
+    }
+
+    /** 완료 보고서 (계획서: "예상 의료비 영수증 및 국가 보조금 신청 완료 보고서", "객관적 비용 분담 리포트"). 숫자는 코드가 계산한 그대로 */
+    public IncidentReport.Report report(long incidentId, long guardianId) {
+        Incident inc = inc(incidentId);
+        member(inc, guardianId);
+        return IncidentReport.of(view(inc), AdminForms.build(inc, null));
+    }
+
     /** 에이전트 말을 사고 기록에 더한다 (사고 밖에서 생긴 일: 회복 기록 등) */
     public void agentSay(long incidentId, String agent, String text) {
         Incident inc = incidents.get(incidentId);

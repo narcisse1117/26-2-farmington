@@ -172,6 +172,18 @@ public class IncidentController {
         return incidents.formSubmitted(id, b.guardianId(), formId);
     }
 
+    /** 가족 승인 → 행정 에이전트가 대신 보냄 (시연: 실제 기관에는 안 나감) */
+    @PostMapping("/guardian/incidents/{id}/forms/{formId}/approve")
+    public List<com.meonjeobom.incident.AdminForms.FormView> formApprove(@PathVariable long id, @PathVariable String formId, @RequestBody Who b) {
+        return incidents.formApproved(id, b.guardianId(), formId);
+    }
+
+    /** 완료 보고서 (가족만): 감지 → 병원 → 지원 제도·신청 → 비용·분담 → 역할 → 회복 → 남은 일 */
+    @GetMapping("/guardian/incidents/{id}/report")
+    public com.meonjeobom.incident.IncidentReport.Report report(@PathVariable long id, @RequestParam long guardianId) {
+        return incidents.report(id, guardianId);
+    }
+
     // ---------- 6. 돈 (자녀 앱만) ----------
     public record SplitBody(long guardianId, String method) {}
     public record ContributionBody(long guardianId, String kind, Integer days, Long amount) {}

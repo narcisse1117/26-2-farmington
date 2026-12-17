@@ -109,4 +109,31 @@ class AdminFormsTest {
         assertThat(form(forms(iso), "SENIOR_CUSTOM_CARE")).isNotNull();
         assertThat(List.of()).isEmpty();
     }
+
+    @Test
+    void 가족이_승인하면_행정_에이전트가_대신_보내고_보고서에_남는다() throws Exception {
+        long id = incidents.open(1, 101, IncidentType.FRACTURE, "넘어지셨어요", null).incidentId();
+        incidents.await(id);
+        String body = mvc.perform(post("/api/guardian/incidents/" + id + "/forms/INTEGRATED_NURSING/approve")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"guardianId\":102}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode sent = null;
+        for (JsonNode f : json.readTree(body)) if (f.path("formId").asText().equals("INTEGRATED_NURSING")) sent = f;
+        assertThat(sent).isNotNull();
+        assertThat(sent.path("sentBy").asText()).isEqualTo("김민수");
+        assertThat(sent.path("receipt").asText()).startsWith("시연-");
+        // 두 번은 못 보낸다
+        mvc.perform(post("/api/guardian/incidents/" + id + "/forms/INTEGRATED_NURSING/approve")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"guardianId\":102}")).andExpect(status().is4xxClientError());
+        var v = incidents.view(id);
+        assertThat(v.timeline()).anyMatch(t -> t.text().startsWith("'간호·간병통합서비스 이용' 신청서를") && t.text().contains("시연: 실제 기관에는 안 나가요"));
+
+        JsonNode report = json.readTree(mvc.perform(get("/api/guardian/incidents/" + id + "/report?guardianId=101"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(report.path("title").asText()).endsWith("외상골절 대응 보고서");
+        String all = report.path("sections").toString();
+        assertThat(all).contains("감지 · 예방 에이전트", "지원 제도·신청 · 행정 에이전트", "가족 승인으로 대행 전송 (김민수, 접수번호 시연-",
+                "비용·분담 · 비용 에이전트", "가족 실부담", "가족 역할·결정 · 중재 에이전트");
+        assertThat(report.path("note").asText()).contains("AI는 만들지 않았어요");
+    }
 }
