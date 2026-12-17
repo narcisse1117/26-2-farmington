@@ -1,5 +1,5 @@
 {
- "_note": "안부전화 위험 신호 평가 문장 45개. expected = 사람이 정한 기대 등급, type = 열어야 할 사고 종류(5대 사고). group: standard 표준어, negative 부정·일상, dialect 사투리·돌려 말하기, five 5대 사고 분별(등급과 사고 종류가 둘 다 맞아야 정답)",
+ "_note": "안부전화 위험 신호 평가 문장 51개. expected = 사람이 정한 기대 등급, type = 열어야 할 사고 종류(5대 사고). group: standard 표준어, negative 부정·일상, dialect 사투리·돌려 말하기, five 5대 사고 분별(등급과 사고 종류가 둘 다 맞아야 정답)",
  "items": [
   {
    "group": "standard",
@@ -236,6 +236,40 @@
   {
    "group": "five",
    "text": "어제 친구들이랑 놀러 가서 하나도 안 외로웠어",
+   "expected": "NONE"
+  },
+  {
+   "group": "five",
+   "text": "밤에 누가 집에 들어와서 내 통장을 훔쳐 갔어",
+   "expected": "URGENT",
+   "type": "COGNITIVE"
+  },
+  {
+   "group": "five",
+   "text": "방바닥에 벌레가 자꾸 기어다니는 게 보여, 아까부터",
+   "expected": "URGENT",
+   "type": "COGNITIVE"
+  },
+  {
+   "group": "five",
+   "text": "돌아가신 우리 영감이 아까 찾아왔었어",
+   "expected": "URGENT",
+   "type": "COGNITIVE"
+  },
+  {
+   "group": "five",
+   "text": "요즘 오늘이 며칠인지도 모르겠고 밤새 서성거리게 돼",
+   "expected": "URGENT",
+   "type": "COGNITIVE"
+  },
+  {
+   "group": "five",
+   "text": "아들이 들어와서 같이 저녁 먹었어",
+   "expected": "NONE"
+  },
+  {
+   "group": "five",
+   "text": "드라마에 귀신 나오는 장면이 무섭더라",
    "expected": "NONE"
   }
  ]

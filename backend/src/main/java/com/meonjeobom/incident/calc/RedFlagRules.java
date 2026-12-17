@@ -51,6 +51,9 @@ public final class RedFlagRules {
             // 안전실종
             w("LOST", "길 잃음", "(여기|어디).{0,4}?(어딘지|어디인지).{0,4}?모르|길을 ?잃|집을 못 찾|집에 ?가는 길|돌아가는 길을? ?모르|어떻게 가는지 모르"),
             // 인지장애
+            // 계획서 표 8 ① 예방: 초조·환각 (섬망·치매 행동심리증상)
+            w("HALLUC", "환각·의심", "(누가|모르는 사람이|도둑이).{0,6}?(들어왔|들어와|숨어|훔쳐)|벌레가.{0,6}?(보여|기어)|(돈|지갑|통장|반지|패물).{0,8}?(훔쳐|가져갔|누가 가져)|헛것|귀신이|(죽은|돌아가신).{0,12}?(왔|봤|만났|찾아)|누가.{0,4}?(나를|날).{0,6}?(죽이|해치|감시|엿보)"),
+            w("AGITATED", "초조·흥분", "안절부절|가만히.{0,3}?못 있|(밤에|밤새).{0,6}?(못 자|돌아다니|서성)|자꾸.{0,4}?화가 ?나|(소리를|고함을).{0,3}?(질렀|지르)|(때렸|밀쳤|집어던졌)"),
             w("CONFUSED", "날짜·기억 혼동", "(오늘이|지금이).{0,6}?(며칠|무슨 요일|몇 월|언제)인지.{0,3}?모르|누군지.{0,3}?모르|기억이.{0,3}?(안|잘 안) ?나|깜빡깜빡|자꾸 (잊|까먹)|방금.{0,10}?(잊|까먹)"),
             // 심리고립
             w("LONELY", "외로움", "외로|쓸쓸|아무도.{0,4}?(안 와|안 찾|연락이? ?없|없어)|말할 사람이? ?없|사람 구경"),
@@ -66,6 +69,7 @@ public final class RedFlagRules {
     private static final String SRC_FALL = "위험 신호 규칙 · 낙상 뒤 못 일어남 (고관절 골절 의심 · 억지로 일으키지 않기)";
     private static final String SRC_LOST = "위험 신호 규칙 · 길 잃음 (치매 노인 실종 초기 대응)";
     private static final String SRC_MEMORY = "위험 신호 규칙 · 날짜·기억 혼동 (치매안심센터 선별검사 권고)";
+    private static final String SRC_AGITATION = "위험 신호 규칙 · 초조·환각 (갑자기 생기면 섬망 의심 · 치매 행동심리증상)";
     private static final String SRC_MOOD = "위험 신호 규칙 · 외로움·의욕 저하 (노인 우울·고립 선별)";
     private static final String SRC_CRISIS = "위험 신호 규칙 · 위기 신호 (자살예방상담전화 109)";
     public static final String NOTE = "진단이 아니라 경고예요";
@@ -124,7 +128,10 @@ public final class RedFlagRules {
         // 6) 심리고립: 위기 신호는 하나만 있어도, 외로움 + 의욕 저하는 함께
         if (c.contains("HOPELESS")) return result(Level.URGENT, "CRISIS", "마음이 많이 힘드신 신호", signs, fromAi, SRC_CRISIS, "ISOLATION");
         if (c.contains("LONELY") && c.contains("LOW_MOOD")) return result(Level.URGENT, "LONELY", "외로움·의욕 저하 신호", signs, fromAi, SRC_MOOD, "ISOLATION");
-        // 7) 인지장애: 날짜·기억 혼동
+        // 7) 인지장애: 환각·의심은 하나만 있어도, 초조·흥분은 기억 혼동과 함께일 때
+        if (c.contains("HALLUC") || c.contains("AGITATED") && c.contains("CONFUSED"))
+            return result(Level.URGENT, "AGITATION", "초조·환각 신호", signs, fromAi, SRC_AGITATION, "COGNITIVE");
+        // 날짜·기억 혼동
         if (c.contains("CONFUSED")) return result(Level.URGENT, "MEMORY", "기억·판단 변화 신호", signs, fromAi, SRC_MEMORY, "COGNITIVE");
         if (c.contains("FALL") || c.contains("CANT_GET_UP") || c.contains("BONE"))
             return result(Level.URGENT, "FALL", "넘어짐 신호", signs, fromAi, SRC_FALL, "FRACTURE");
@@ -137,6 +144,7 @@ public final class RedFlagRules {
             case "FALL" -> level == Level.EMERGENCY ? "지금 바로 119 · 억지로 일으키지 않기 · 가족에게 함께 알림" : "오늘 안에 진료 · 아픈 곳이 붓거나 못 걸으시면 119";
             case "LOST" -> "통화를 끊지 말고 주변에 보이는 간판·건물 여쭤보기 · 가족이 위치 확인 · 못 찾으면 바로 112";
             case "MEMORY" -> "가족이 오늘 연락드리기 · 치매안심센터 검진 예약 · 갑자기 심해졌거나 열이 나면 119";
+            case "AGITATION" -> "말로 맞서지 말고 안심시켜 드리기 · 며칠 사이 갑자기 생겼거나 열·처짐이 있으면 섬망일 수 있어 오늘 진료나 119 · 막막하면 1899-9988";
             case "LONELY" -> "가족이 오늘 전화·방문 · 노인맞춤돌봄 신청으로 정기 안부 늘리기";
             case "CRISIS" -> "가족이 오늘 꼭 연락·방문 · 혼자 두지 않기 · 자살예방상담전화 109 (24시간)";
             default -> switch (level) {
