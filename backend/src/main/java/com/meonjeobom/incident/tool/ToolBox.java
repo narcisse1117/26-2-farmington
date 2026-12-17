@@ -135,31 +135,46 @@ public class ToolBox {
 
     /** 가까운 응급실 3곳 + 실시간 병상 */
     Result nearestEr(Incident inc) {
-        List<Place> near = geo.nearest("er", inc.senior.lat(), inc.senior.lng(), 3);
+        // 외상골절은 수술이 관건 (계획서 사례 ③ "수술 가능한 곳을 찾는 것도 일"): 가까운 5곳을 보고 실시간 수술실이 빈 곳을 먼저
+        boolean surgeryFirst = inc.type() == IncidentType.FRACTURE || inc.type() == IncidentType.MISSING && inc.admitted();
+        List<Place> near = geo.nearest("er", inc.senior.lat(), inc.senior.lng(), surgeryFirst ? 5 : 3);
         Map<String, MapLive.Beds> beds = Map.of();
         boolean liveOk = false;
         if (!demoMode) {
             try { beds = live.now().er(); liveOk = !beds.isEmpty(); } catch (RuntimeException e) { /* 병상 없이 거리만 */ }
         }
         JsonNode demoEr = profiles.demo().path("er");
-        List<FirstItem> items = new ArrayList<>();
+        record Row(FirstItem item, Integer surgery, double km) {}
+        List<Row> rows = new ArrayList<>();
         int i = 0;
         for (Place p : near) {
-            Integer bed = liveOk && p.id() != null && beds.get(p.id()) != null ? beds.get(p.id()).er() : null;
-            if (!liveOk && demoMode && i < demoEr.size()) bed = demoEr.get(i).path("beds").asInt();
+            MapLive.Beds b = liveOk && p.id() != null ? beds.get(p.id()) : null;
+            Integer bed = b == null ? null : b.er(), surgery = b == null ? null : b.surgery(), ward = b == null ? null : b.ward();
+            if (!liveOk && demoMode && i < demoEr.size()) {
+                bed = demoEr.get(i).path("beds").asInt();
+                if (demoEr.get(i).has("ortho")) surgery = demoEr.get(i).path("ortho").asBoolean() ? 1 : 0;
+            }
             long minutes = Math.max(3, Math.round(p.km() * 4 + 1));
-            String detail = (bed == null ? "병상 확인 필요" : "응급실 병상 " + Math.max(bed, 0)) + " · " + p.km() + "km · 차로 " + minutes + "분";
-            Source src = liveOk ? Source.now("응급의료포털 실시간 병상")
+            String detail = (bed == null ? "병상 확인 필요" : "응급실 병상 " + Math.max(bed, 0))
+                    + (surgeryFirst && surgery != null ? " · 수술실 " + (surgery > 0 ? "빈 곳 있음" : "지금 없음") : "")
+                    + (surgeryFirst && ward != null ? " · 입원실 " + Math.max(ward, 0) : "")
+                    + " · " + p.km() + "km · 차로 " + minutes + "분";
+            Source src = liveOk ? Source.now("응급의료포털 실시간 병상" + (surgeryFirst ? "·수술실" : ""))
                     : demoMode ? Source.now("응급의료포털 실시간 병상 (시연 값)") : Source.of(geo.sourceOf("er"));
-            items.add(new FirstItem(com.meonjeobom.incident.Ko.shortName(p.name()), detail, p.lat(), p.lng(), p.tel(), src));
+            rows.add(new Row(new FirstItem(com.meonjeobom.incident.Ko.shortName(p.name()), detail, p.lat(), p.lng(), p.tel(), src), surgery, p.km()));
             i++;
         }
+        if (surgeryFirst) rows.sort(Comparator.comparingInt((Row r) -> r.surgery() == null ? 1 : r.surgery() > 0 ? 0 : 2).thenComparingDouble(Row::km));
+        List<FirstItem> items = rows.stream().limit(3).map(Row::item).toList();
         String chosen = inc.hospital();
         inc.first(new First(firstTitle(inc, "가까운 응급실"), List.copyOf(items), chosen));
         if (items.isEmpty()) return Result.of("가까운 응급실을 찾지 못했어요 · 119에 물어봐 주세요");
         FirstItem top = items.get(0);
-        return Result.of("가까운 응급실 " + items.size() + "곳을 찾았어요 · 가장 가까운 곳 " + top.name(),
-                new Finding(top.name() + " · " + top.detail(), top.source()));
+        List<Finding> f = new ArrayList<>(List.of(new Finding(top.name() + " · " + top.detail(), top.source())));
+        if (surgeryFirst)
+            f.add(new Finding("수술실이 지금 빈 곳을 먼저 놓았어요 · 정형외과 수술이 되는지는 구급대·병원에 꼭 확인 (실시간 값은 수술 가능을 보장하지 않아요)",
+                    Source.of("치료·회복 규칙 (외상은 수술실 가용 우선)")));
+        return new Result((surgeryFirst ? "수술실이 빈 응급실 먼저 " : "가까운 응급실 ") + items.size() + "곳을 찾았어요 · 첫째 " + top.name(), f);
     }
 
     private static final String[] BLOOD_THINNERS = {"아스피린", "와파린", "클로피도그렐", "플라빅스", "리바록사반", "자렐토", "아픽사반", "엘리퀴스", "에독사반", "릭시아나", "다비가트란", "프라닥사"};

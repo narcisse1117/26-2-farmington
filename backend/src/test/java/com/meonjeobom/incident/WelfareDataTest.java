@@ -52,4 +52,18 @@ class WelfareDataTest {
         assertThat(v.timeline()).anyMatch(t -> t.text().startsWith("간병 길 3가지를 정리했어요"));
         assertThat(incidents.forms(id)).extracting(AdminForms.FormView::formId).contains("INTEGRATED_NURSING", "EMERGENCY_CARE");
     }
+
+    @Test
+    void 사연3_골절은_수술실이_빈_응급실을_먼저_놓는다() {
+        long id = incidents.open(1, 101, IncidentType.FRACTURE, "넘어져서 무릎을 다치셨어요", null).incidentId();
+        incidents.await(id);
+        IncidentView v = incidents.view(id);
+        assertThat(v.first().items()).hasSize(3).allMatch(i -> i.detail().contains("수술실 빈 곳 있음"));
+        assertThat(v.timeline()).anyMatch(t -> t.text().startsWith("수술실이 빈 응급실 먼저 3곳을 찾았어요"));
+        // 급성통증은 그대로 가까운 순 (수술실 표시 없음)
+        incidents.reset();
+        long a = incidents.open(1, 101, IncidentType.ACUTE, "가슴이 아파요", null).incidentId();
+        incidents.await(a);
+        assertThat(incidents.view(a).first().items()).noneMatch(i -> i.detail().contains("수술실"));
+    }
 }
