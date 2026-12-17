@@ -1,0 +1,62 @@
+package com.meonjeobom.app.ui.v2
+
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+
+/**
+ * 한국어 어절 단위 줄바꿈.
+ * 안드로이드는 한글을 글자마다 끊을 수 있어서 "아스/피린", "있어/요"처럼 어절 중간에서 줄이 바뀐다.
+ * 어절 안 글자 사이에 보이지 않는 '붙임 문자'(U+2060 WORD JOINER)를 넣어 띄어쓰기에서만 줄이 바뀌게 한다.
+ * 버전(API)과 상관없이 같은 결과. 한 어절이 한 줄보다 길면 안드로이드가 알아서 그 어절을 끊는다.
+ */
+fun ko(text: String): String {
+    if (text.length < 2) return text
+    val sb = StringBuilder(text.length * 2)
+    for (i in text.indices) {
+        val c = text[i]
+        if (i > 0) {
+            val p = text[i - 1]
+            if (!p.isWhitespace() && !c.isWhitespace() && (isHangul(p) || isHangul(c)) && p != '/' && c != '/') sb.append('\u2060')
+        }
+        sb.append(c)
+    }
+    return sb.toString()
+}
+
+private fun isHangul(c: Char) = c in '\uAC00'..'\uD7A3' || c in '\u3131'..'\u318E'
+
+/** material3 Text 와 같은 모양. 글자만 ko() 를 거친다 (이 패키지의 모든 화면이 이 Text 를 쓴다) */
+@Composable
+fun Text(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontStyle: FontStyle? = null,
+    fontWeight: FontWeight? = null,
+    fontFamily: FontFamily? = null,
+    letterSpacing: TextUnit = TextUnit.Unspecified,
+    textDecoration: TextDecoration? = null,
+    textAlign: TextAlign? = null,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    overflow: TextOverflow = TextOverflow.Clip,
+    softWrap: Boolean = true,
+    maxLines: Int = Int.MAX_VALUE,
+    minLines: Int = 1,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+    style: TextStyle = LocalTextStyle.current,
+) = androidx.compose.material3.Text(
+    ko(text), modifier, color, fontSize, fontStyle, fontWeight, fontFamily, letterSpacing, textDecoration, textAlign,
+    lineHeight, overflow, softWrap, maxLines, minLines, onTextLayout, style,
+)

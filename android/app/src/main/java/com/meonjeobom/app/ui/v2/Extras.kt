@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -69,8 +68,9 @@ private fun SettingRow(title: String, value: String, onClick: (() -> Unit)? = nu
     if (onClick != null) m = m.press(onClick = onClick)
     Row(m.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, fontSize = 15.sp, color = C.Ink, modifier = Modifier.weight(1f))
-        // 누를 수 있는 줄에만 화살표
-        Text(if (onClick != null) "$value ›" else value, fontSize = 14.sp, color = C.Gray)
+        Gap(10.dp)
+        // 누를 수 있는 줄에만 화살표. 값은 남는 폭 안에서만 (제목을 누르지 않게)
+        Text(if (onClick != null) "$value ›" else value, fontSize = 14.sp, color = C.Gray, textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false))
     }
 }
 
@@ -298,8 +298,7 @@ private fun AlertRow(dot: Color, title: String, sub: String?, time: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
         Box(Modifier.padding(top = 6.dp).size(9.dp).clip(CircleShape).background(dot))
         Gap(12.dp)
-        Column(Modifier.weight(1f)) { H(title, 15); if (!sub.isNullOrBlank()) P(sub, 13) }
-        Text(time, fontSize = 13.sp, color = C.Gray)
+        Column(Modifier.weight(1f)) { H(title, 15); P(listOfNotNull(sub?.ifBlank { null }, time).joinToString(" · "), 13) }
     }
 }
 
@@ -444,11 +443,12 @@ fun CostTableScreen(onBack: () -> Unit) {
         }
         Card {
             H("항목별 비교")
-            TableRow("항목", "총액", "보험", "지원금", "본인", header = true)
-            f.items.forEach { c -> Divider(); TableRow(c.item, w(c.total), w(c.insurance), w(c.support), w(c.self)) }
+            // 지원금이 하나도 없으면 그 열은 빼고 (빈 '·' 열이 폭만 차지)
+            val sup = f.supportTotal > 0
+            TableRow("항목", "총액", "보험", if (sup) "지원" else null, "본인", header = true)
+            f.items.forEach { c -> Divider(); TableRow(c.item, w(c.total), w(c.insurance), if (sup) w(c.support) else null, w(c.self)) }
             Divider()
-            TableRow("합계", w(f.estimate), w(f.insuranceTotal), w(f.supportTotal), w(f.net), bold = true)
-            P("보험: " + f.insurance.joinToString(" + ") { it.coverage.take(14) } + "\n지원금: " + f.support.joinToString(", ") { it.name }, 12)
+            TableRow("합계", w(f.estimate), w(f.insuranceTotal), if (sup) w(f.supportTotal) else null, w(f.net), bold = true)
         }
         Card {
             H("제도별 비교")
@@ -476,12 +476,12 @@ private fun Tile(label: String, value: String, strong: Boolean, modifier: Modifi
 }
 
 @Composable
-private fun TableRow(a: String, b: String, c: String, d: String, e: String, header: Boolean = false, bold: Boolean = false) {
+private fun TableRow(a: String, b: String, c: String, d: String?, e: String, header: Boolean = false, bold: Boolean = false) {
     val color = if (header) C.Gray else C.Ink
     val weight = if (bold) FontWeight.Bold else FontWeight.Normal
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(a, fontSize = 14.sp, color = color, fontWeight = weight, modifier = Modifier.weight(2.2f))
-        listOf(b, c, d).forEach { Text(it, fontSize = 14.sp, color = color, fontWeight = weight, textAlign = TextAlign.End, modifier = Modifier.weight(1f)) }
+        listOfNotNull(b, c, d).forEach { Text(it, fontSize = 14.sp, maxLines = 1, color = color, fontWeight = weight, textAlign = TextAlign.End, modifier = Modifier.weight(1f)) }
         Text(e, fontSize = 14.sp, color = if (header) C.Gray else C.Blue, fontWeight = weight, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
@@ -571,10 +571,10 @@ fun RecoveryTab(inc: Incident?, open: (String) -> Unit) {
             H("일정")
             val list = inc?.deadlines.orEmpty().filter { !it.done }.take(3)
             if (list.isEmpty()) P("사고 대응 중 정한 마감이 여기에 보여요", 13)
-            list.forEach { d -> KeyValue(d.dueLabel ?: "", "${d.title.take(16)} · ${d.ownerName ?: ""}", C.Gray) }
+            list.forEach { d -> KeyValue(d.dueLabel ?: "", d.title + (d.ownerName?.let { " · $it" } ?: ""), C.Gray) }
             RowGap {
                 SmallBtn("회복과 예방", { open("prevent") }, Modifier.weight(1f))
-                SmallBtn("재활 기관 추천", { open("rehab") }, Modifier.weight(1f), primary = false)
+                SmallBtn("재활 기관", { open("rehab") }, Modifier.weight(1f), primary = false)
             }
         }
         GrayBtn("집 낙상 위험 점검하기", { open("homeCheck") })
@@ -740,19 +740,16 @@ fun FormsScreen(onBack: () -> Unit) {
         else if (list.isEmpty()) P("이 사고에 맞는 신청서가 아직 없어요. 퇴원 날짜가 정해지면 더 생겨요.")
         list.orEmpty().forEach { f ->
             Card {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    H(f.title, 16)
-                    Spacer(Modifier.weight(1f))
-                    when {
-                        f.sentBy != null -> Chip("${f.sentBy} 요청 · 대신 보냄(시연)", Tone.BLUE)
-                        f.submittedBy != null -> Chip("${f.submittedBy} 냄", Tone.GREEN)
-                        else -> Chip(f.deadline, Tone.ORANGE)
-                    }
+                H(f.title, 17)
+                when {
+                    f.sentBy != null -> Chip("${f.sentBy} 요청 · 대신 보냄", Tone.BLUE)
+                    f.submittedBy != null -> Chip("${f.submittedBy} 냄", Tone.GREEN)
+                    else -> Chip("마감 · " + f.deadline, Tone.ORANGE)
                 }
                 f.fields.forEach { fd ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                        Text(fd.label, fontSize = 13.sp, color = C.Gray, modifier = Modifier.width(110.dp))
-                        Text(if (fd.mine) "직접 적기" else fd.value ?: "-", fontSize = 13.sp, color = if (fd.mine) C.OrangeInk else C.Ink, modifier = Modifier.weight(1f))
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text(fd.label, fontSize = 13.sp, color = C.Gray)
+                        Text(if (fd.mine) "직접 적기" else fd.value ?: "-", fontSize = 15.sp, color = if (fd.mine) C.OrangeInk else C.Ink, fontWeight = FontWeight.Bold)
                     }
                 }
                 Divider()
@@ -775,7 +772,7 @@ fun FormsScreen(onBack: () -> Unit) {
                     }
                 }
                 if (f.sentBy != null) P("행정 에이전트가 ${f.office.substringBefore(" ")} 앞으로 대신 보냈어요 · 접수번호 ${f.receipt ?: "-"} (시연: 실제 기관에는 안 나가요)", 13, C.Blue)
-                if (f.sentBy == null && f.submittedBy == null) SmallBtn("행정 에이전트에게 대신 보내기 (시연)", {
+                if (f.sentBy == null && f.submittedBy == null) SmallBtn("대신 보내기", {
                     scope.launch {
                         runCatching { IncidentStore.api.formApprove(id!!, f.formId, body("guardianId" to me)) }
                             .onSuccess { forms = it; message = null }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }

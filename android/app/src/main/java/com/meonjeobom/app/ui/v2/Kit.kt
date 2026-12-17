@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -26,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -136,7 +136,7 @@ fun Chip(text: String, tone: Tone = Tone.GRAY) {
 @Composable
 fun SourceChip(label: String) {
     Text(
-        label, fontSize = 12.sp, color = C.ChipInk,
+        label, fontSize = 13.sp, color = C.ChipInk,
         modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(C.ChipBg).padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
@@ -155,11 +155,11 @@ fun Btn(
 ) {
     val shape = RoundedCornerShape(18.dp)
     Surface(
-        modifier = modifier.height(height).press(enabled = enabled, onClick = onClick).clip(shape),
+        modifier = modifier.heightIn(min = height).press(enabled = enabled, onClick = onClick).clip(shape),
         shape = shape, color = if (enabled) bg else C.ChipBg, border = border?.let { BorderStroke(1.5.dp, it) },
     ) {
         // 글자 폭에 맞는 작은 버튼도 양옆에 숨 쉴 틈을 둔다
-        Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.heightIn(min = height).padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Text(text, fontSize = fontSize.sp, fontWeight = FontWeight.Bold, color = if (enabled) fg else C.Dim, textAlign = TextAlign.Center)
         }
     }
@@ -199,16 +199,18 @@ fun H(text: String, size: Int = 16, color: Color = C.Ink) = Text(text, fontSize 
     lineHeight = (size * (if (size >= 22) 1.32 else 1.4)).sp, letterSpacing = if (size >= 20) (-0.02).em else if (size >= 17) (-0.01).em else 0.sp)
 
 @Composable
-fun P(text: String, size: Int = 14, color: Color = C.Gray) = Text(text, fontSize = size.sp, color = color, lineHeight = (size * 1.55).sp)
+fun P(text: String, size: Int = 14, color: Color = C.Gray) = Text(text, fontSize = maxOf(size, 13).sp, color = color, lineHeight = (size * 1.55).sp)
 
 /** 왼쪽 글 · 오른쪽 값 한 줄 */
 @Composable
 fun KeyValue(key: String, value: String, valueColor: Color = C.Ink, bold: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
-        // 왼쪽 이름은 자기 폭만큼(길면 150dp에서 줄바꿈), 값은 남은 폭에서 오른쪽 정렬로 줄바꿈.
-        // (예전엔 값이 길면 이름 칸이 0으로 눌려 글자가 겹쳤다: 복약표 '아침')
+    // 값이 짧으면 한 줄(이름 왼쪽 · 값 오른쪽), 길면 이름 아래에 값을 왼쪽 정렬로 (오른쪽 정렬 여러 줄은 들쭉날쭉)
+    if (value.length > 14 || key.length > 8) Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(key, fontSize = 14.sp, color = C.Sub, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
+        Text(value, fontSize = 16.sp, color = valueColor, fontWeight = FontWeight.Bold)
+    } else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
         Text(key, fontSize = 15.sp, color = C.Ink, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.widthIn(max = 150.dp).padding(end = 12.dp))
+            modifier = Modifier.padding(end = 12.dp))
         Text(value, fontSize = 15.sp, color = valueColor, fontWeight = FontWeight.Bold,
             textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
     }
@@ -254,7 +256,7 @@ fun Segmented(labels: List<String>, sel: Int, onSel: (Int) -> Unit, accent: (Int
             labels.forEachIndexed { n, label ->
                 Box(Modifier.weight(1f).height(height).press(scale = .96f) { onSel(n) }, contentAlignment = Alignment.Center) {
                     val c by androidx.compose.animation.animateColorAsState(if (sel == n) accent(n) else C.Gray, label = "segc")
-                    Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c)
+                    Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c, maxLines = 1)
                 }
             }
         }

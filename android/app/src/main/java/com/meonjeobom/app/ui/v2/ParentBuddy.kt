@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -144,7 +143,7 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            if (busy) item { Text("봄이가 생각하는 중…", fontSize = 16.sp, color = C.Dim) }
+            if (busy) item { Text("봄이가 생각하는 중…", fontSize = 17.sp, color = C.Sub) }
         }
 
         // 아래
@@ -158,8 +157,8 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Topic("옛날 노래") { send("옛날 노래 불러 줘") }
                 Topic("두뇌 퀴즈") { send("두뇌 퀴즈 내 줘") }
-                Topic("자녀에게 전할 말") { toChild = true; if (!typing) listen() }
             }
+            GrayBtn("자녀에게 전할 말 남기기", { toChild = true; if (!typing) listen() }, height = 56.dp)
             if (typing) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -184,7 +183,7 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
                     textDecoration = TextDecoration.Underline, modifier = Modifier.press { typing = !typing },
                 )
             }
-            Text("자녀에게는 '전해 줘'라고 하신 말만 가요", fontSize = 13.sp, color = C.Dim, textAlign = TextAlign.Center)
+            Text("자녀에게는 ‘전해 줘’라고 하신 말만 가요", fontSize = 15.sp, color = C.Sub, textAlign = TextAlign.Center)
         }
     }
 }

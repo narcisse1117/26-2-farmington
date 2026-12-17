@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -99,8 +98,10 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
         // 1. 상태 줄: 무슨 사고 · 언제 · 누가 알렸는지
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.RedBg).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text("${inc.typeLabel} · ${hhmm(inc.openedAt)} · ${inc.openedBy ?: "가족"} 알림", fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                color = C.RedInk, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text("${inc.typeLabel} · ${hhmm(inc.openedAt)}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.RedInk)
+                Text("${inc.openedBy ?: "가족"} 알림", fontSize = 13.sp, color = C.RedInk)
+            }
             Text("종류 바꾸기", fontSize = 14.sp, color = C.Sub, modifier = Modifier.press(onClick = nav.report).padding(start = 8.dp))
         }
         H(when {
@@ -328,7 +329,7 @@ fun IncidentDetailScreen(onBack: () -> Unit, open: (String) -> Unit, initialTab:
     Page("자세히", onBack) {
         val i = inc
         if (i == null) { Empty("진행 중인 사고가 없어요"); return@Page }
-        Segmented(listOf("진행·마감", "신청서", "에이전트 기록"), tab, { tab = it }, height = 40.dp)
+        Segmented(listOf("진행·마감", "신청서", "기록"), tab, { tab = it }, height = 40.dp)
         when (tab) {
             0 -> {
                 val (names, now) = stepsOf(i)
@@ -354,10 +355,10 @@ fun IncidentDetailScreen(onBack: () -> Unit, open: (String) -> Unit, initialTab:
                     if (i.deadlines.isEmpty()) P("아직 마감이 없어요")
                     i.deadlines.sortedBy { it.due ?: "9999" }.forEachIndexed { n, d ->
                         if (n > 0) Divider()
-                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                            Text(d.dueLabel ?: monthDay(d.due), fontSize = 14.sp, color = C.Gray, modifier = Modifier.width(96.dp))
+                        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                            Text(d.dueLabel ?: monthDay(d.due), fontSize = 13.sp, color = C.Gray)
                             Text(d.title + (d.ownerName?.let { " · $it" } ?: ""), fontSize = 15.sp, lineHeight = 21.sp,
-                                color = if (d.done) C.Gray else C.Ink, textDecoration = if (d.done) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f))
+                                color = if (d.done) C.Gray else C.Ink, textDecoration = if (d.done) TextDecoration.LineThrough else null)
                         }
                     }
                 }
@@ -461,6 +462,9 @@ private fun FirstChoices(inc: Incident) {
     }
 }
 
+/** 단계 줄 칸이 좁아서 짧은 이름으로 (아래 설명 줄에는 원래 이름) */
+private val STEP_SHORT = mapOf("병원 정함" to "병원", "입원·역할" to "입원", "퇴원 준비" to "퇴원", "검사 예약" to "검사", "진단·지원" to "지원", "돌봄 연결" to "돌봄", "찾는 중" to "찾기")
+
 /** 진행 단계 줄: 끝난 단계 ✓, 지금 단계 파란 테두리. 누르면 그 단계 내용을 아래에 보여 준다 */
 @Composable
 private fun StepBar(names: List<String>, now: Int, sel: Int, onPick: (Int) -> Unit) {
@@ -479,7 +483,7 @@ private fun StepBar(names: List<String>, now: Int, sel: Int, onPick: (Int) -> Un
                         Box(Modifier.weight(1f).height(2.dp).background(if (i == names.lastIndex) Color.Transparent else if (i < now) C.Blue else C.Line))
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(label, fontSize = 12.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Medium,
+                    Text(STEP_SHORT[label] ?: label, fontSize = 13.sp, maxLines = 1, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Medium,
                         color = if (on || cur) C.Blue else if (done) C.Ink else C.Gray, textAlign = TextAlign.Center, lineHeight = 16.sp)
                 }
             }
@@ -556,7 +560,7 @@ private fun FamilyCard(inc: Incident, me: Long, nav: IncidentNav) {
             val asked = inc.roles.filter { it.assignee == null && it.suggested == f.id && it.state != "DONE" }.map { it.title }
             val text = when {
                 doing.isNotEmpty() -> doing.joinToString(" · ")
-                asked.isNotEmpty() -> asked.first() + " 제안받음 · 답 기다리는 중"
+                asked.isNotEmpty() -> asked.first() + " · 답 기다림"
                 inc.roles.any { it.assignee == f.id } -> "맡은 일 끝"
                 else -> "아직 맡은 일 없음"
             } + if (f.id == me) " (나)" else ""
@@ -723,13 +727,11 @@ private fun LaneRow(lane: AgentLane) {
     var open by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().press { open = !open }.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(lane.label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink)
-            Gap(6.dp)
-            Text(lane.headline ?: "", fontSize = 14.sp, color = C.Gray, modifier = Modifier.weight(1f), lineHeight = 20.sp)
-            Gap(6.dp)
+            Text(lane.label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
             StateChip(lane.state)
         }
-        if (!open && lane.findings.isNotEmpty()) Text("▸ 근거 ${lane.findings.size}개", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+        if (!lane.headline.isNullOrBlank()) Text(lane.headline, fontSize = 15.sp, color = C.Sub, lineHeight = 21.sp)
+        if (!open && lane.findings.isNotEmpty()) Text("▸ 찾은 자료 ${lane.findings.size}개", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue)
         if (open) lane.findings.forEach { f ->
             Text("· ${f.text}", fontSize = 13.sp, color = C.Sub, lineHeight = 19.sp)
             if (f.source != null) SourceChip(f.source.label)
@@ -749,7 +751,7 @@ private fun LinkRow(title: String, value: String, onClick: () -> Unit) {
 private fun RoleChip(r: RoleCard) = when {
     r.state == "DONE" -> Chip("완료", Tone.GREEN)
     r.state == "ACCEPTED" -> Chip("수락함", Tone.GREEN)
-    !r.declined.isNullOrEmpty() -> Chip("거절", Tone.RED)
+    !r.declined.isNullOrEmpty() -> Chip("다른 분 찾는 중", Tone.ORANGE)
     else -> Chip("제안", Tone.ORANGE)
 }
 
@@ -784,7 +786,7 @@ fun RolesScreen(onBack: () -> Unit) {
             H("약 카드 · 의료진에게 꼭 알리기", 16, C.OrangeInk)
             P(i.medCard, 14, C.OrangeInk)
         }
-        SectionLabel("역할 · 중재 에이전트가 제안하고 가족이 정해요")
+        SectionLabel("앱이 이렇게 나눠 봤어요 · 정하는 건 가족")
         P("'맡을게요'를 누르면 가족 모두에게 알림이 가요.", 13)
         Message()
         i.roles.forEach { r ->
@@ -804,18 +806,18 @@ fun RolesScreen(onBack: () -> Unit) {
                 if (r.detail != null) P(r.detail, 13)
                 if (r.note != null && r.state == "OPEN") {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.BlueBg2).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        H("중재가 다시 제안했어요", 14, C.Blue)
+                        H("다시 나눠 봤어요", 14, C.Blue)
                         P(r.note, 14, C.Sub)
                     }
                 }
                 when {
                     r.state == "OPEN" -> RowGap {
                         SmallBtn("맡을게요", { role("accept", body("guardianId" to me)) }, Modifier.weight(1f))
-                        SmallBtn("다른 사람에게 부탁", { role("decline", body("guardianId" to me)) }, Modifier.weight(1f), primary = false)
+                        SmallBtn("어려워요", { role("decline", body("guardianId" to me)) }, Modifier.weight(1f), primary = false)
                     }
                     r.state == "ACCEPTED" && r.assignee == me -> RowGap {
                         SmallBtn("했어요", { role("done", body("guardianId" to me)) }, Modifier.weight(1f))
-                        SmallBtn("다른 사람에게 넘기기", { role("decline", body("guardianId" to me)) }, Modifier.weight(1f), primary = false)
+                        SmallBtn("넘기기", { role("decline", body("guardianId" to me)) }, Modifier.weight(1f), primary = false)
                     }
                 }
             }
@@ -834,7 +836,7 @@ fun DecisionScreen(onBack: () -> Unit) {
         if (i == null) { Empty("진행 중인 사고가 없어요"); return@Page }
         if (i.dischargeDate != null) Card(color = C.OrangeBg) {
             H("퇴원 통보 · ${monthDay(i.dischargeDate)} 퇴원 예정", 16, C.OrangeInk)
-            P(if (i.running) "총괄(대응 순서 규칙)이 에이전트 일을 다시 나누는 중이에요…" else "총괄(대응 순서 규칙)이 퇴원에 맞춰 에이전트 일을 다시 나눴어요", 14, C.OrangeInk)
+            P(if (i.running) "퇴원 날짜에 맞춰 할 일을 다시 정리하고 있어요…" else "퇴원 날짜에 맞춰 할 일을 다시 정리했어요", 15, C.OrangeInk)
         }
         val d = i.decisions.firstOrNull()
         if (d == null) {
@@ -872,7 +874,7 @@ fun DecisionScreen(onBack: () -> Unit) {
             }
             d.options.flatMap { it.sources }.map { it.label }.distinct().forEach { SourceChip(it) }
         }
-        P("숫자는 서버 코드가 계산하고, AI는 이유만 설명해요.")
+        P("금액은 정해진 계산식으로 냈어요. 예시 가구 값이에요.")
     }
 }
 
@@ -923,8 +925,8 @@ fun MoneyScreen(onBack: () -> Unit, onSplit: () -> Unit, open: (String) -> Unit 
                 }
             }
             RowGap {
-                SmallBtn("간병 하루 기록", { IncidentStore.act { api, me -> api.contribute(i.incidentId, body("guardianId" to me, "kind" to "CARE_DAY", "days" to 1)) } }, Modifier.weight(1f), primary = false)
-                SmallBtn("병원 동행 기록", { IncidentStore.act { api, me -> api.contribute(i.incidentId, body("guardianId" to me, "kind" to "VISIT")) } }, Modifier.weight(1f), primary = false)
+                SmallBtn("간병 1일 +", { IncidentStore.act { api, me -> api.contribute(i.incidentId, body("guardianId" to me, "kind" to "CARE_DAY", "days" to 1)) } }, Modifier.weight(1f), primary = false)
+                SmallBtn("동행 1회 +", { IncidentStore.act { api, me -> api.contribute(i.incidentId, body("guardianId" to me, "kind" to "VISIT")) } }, Modifier.weight(1f), primary = false)
             }
         }
         RowGap {
@@ -986,7 +988,7 @@ fun SplitScreen(onBack: () -> Unit) {
             }
             KeyValue("합계", man(s.plan.sumOf { it.amount }))
         }
-        Card(color = C.ChipBg) { P("모두 동의해야 확정돼요. AI는 금액을 정하지 않고, 계산 근거만 설명해요.", 14, C.Sub) }
+        Card(color = C.ChipBg) { P("모두 동의해야 확정돼요.", 15, C.Sub) }
     }
 }
 
@@ -1081,7 +1083,7 @@ private fun PreventCards(inc: Incident?) {
         }
     }
     if (inc != null) Card(color = C.BlueBg2) {
-        H("다음 입구로 이어져요", 16, C.Blue)
+        H("이런 변화가 보이면 바로 알려 주세요", 16, C.Blue)
         P("회복 중 같은 말을 반복하시는 등 변화가 보이면 '기억이나 행동이 이상해요'로 바로 넘어가요.", 14, C.Sub)
     }
 }
@@ -1089,10 +1091,9 @@ private fun PreventCards(inc: Incident?) {
 @Composable
 fun TimelineRows(inc: Incident, limit: Int = Int.MAX_VALUE) {
     inc.timeline.takeLast(limit).forEach { t ->
-        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
-            Text(hhmm(t.at), fontSize = 13.sp, color = C.Gray, modifier = Modifier.width(48.dp))
-            Text(agentName(t.who), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (t.who == agentName(t.who)) C.Ink else C.Blue, modifier = Modifier.width(72.dp))
-            Text(t.text, fontSize = 14.sp, color = C.Sub, modifier = Modifier.weight(1f), lineHeight = 20.sp)
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Text("${hhmm(t.at)}  ${agentName(t.who)}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (t.who == agentName(t.who)) C.Gray else C.Blue)
+            Text(t.text, fontSize = 15.sp, color = C.Ink, lineHeight = 21.sp)
         }
     }
 }

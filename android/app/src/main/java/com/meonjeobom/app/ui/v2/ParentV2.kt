@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,13 +56,14 @@ import java.util.Locale
 /** 06 이 폰은 누가 쓰나요 */
 @Composable
 fun RoleScreen(onGuardian: () -> Unit, onParent: () -> Unit) {
-    var guardian by remember { mutableStateOf(true) }
-    Page(bottom = { Btn("다음", { if (guardian) onGuardian() else onParent() }) }) {
+    // 처음엔 아무것도 고르지 않은 상태 (어르신이 '다음'만 눌러 자녀 화면으로 가는 일을 막음)
+    var guardian by remember { mutableStateOf<Boolean?>(null) }
+    Page(bottom = { Btn("다음", { if (guardian == true) onGuardian() else if (guardian == false) onParent() }, enabled = guardian != null) }) {
         Spacer(Modifier.height(40.dp))
         Text("이 폰은\n누가 쓰나요?", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 38.sp)
         P("고른 쪽에 맞춰 화면이 달라져요.", 15)
-        RoleChoice("자녀예요", "부모님을 챙기고 형제와 할 일을 나눠요", guardian) { guardian = true }
-        RoleChoice("부모님이에요", "글씨가 큰 화면으로 보여 드려요", !guardian) { guardian = false }
+        RoleChoice("자녀예요", "부모님을 챙기고 형제와 할 일을 나눠요", guardian == true) { guardian = true }
+        RoleChoice("부모님이에요", "글씨가 큰 화면으로 보여 드려요", guardian == false) { guardian = false }
     }
 }
 
@@ -157,16 +157,21 @@ private fun seniorIncident(): SeniorIncident? {
 
 /** 19 평소 홈 (부모님 아래 메뉴 '홈'): 스크롤 없이 한 화면에 다 들어간다. 말벗·사고 현황·오늘 할 일·설정은 아래 메뉴 */
 @Composable
-fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> Unit, onToday: () -> Unit = {}) {
+fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> Unit, onToday: () -> Unit = {}, onSettings: () -> Unit = {}) {
     val context = LocalContext.current
     val inc = seniorIncident()
     var okSaid by remember { mutableStateOf<Boolean?>(null) } // null: 아직 · true: 서버에 남김 · false: 실패
     val okScope = rememberCoroutineScope()
     val okHaptic = rememberHaptic()
     Column(Modifier.fillMaxSize().background(C.Bg).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column {
-            P(today(), 18)
-            Text("김순자 님, 안녕하세요", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 36.sp)
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                P(today(), 18)
+                Text("김순자 님, 안녕하세요", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 36.sp)
+            }
+            // 설정은 아래 메뉴에서 빼고 여기로 (어르신 메뉴는 3개만)
+            Text("설정", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.Sub,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(C.ChipBg).press(onClick = onSettings).padding(horizontal = 14.dp, vertical = 10.dp))
         }
         if (inc != null) {
             Card(color = C.BlueBg2, border = C.BlueLine, onClick = if (inc.recovering) onToday else onStatus) {
@@ -193,6 +198,7 @@ fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> U
         Btn(when (okSaid) { true -> "✓ 자녀에게 전했어요"; false -> "전하지 못했어요 · 다시 누르기"; null -> "✓ 괜찮아요" }, {
             okScope.launch { okSaid = runCatching { com.meonjeobom.app.data.Api.service.ok(Session.seniorId) }.isSuccess; okHaptic(okSaid == true) }
         }, bg = if (okSaid == false) C.Red else C.Green, height = 72.dp, fontSize = 24)
+        if (okSaid == null) Text("누르면 자녀들에게 ‘괜찮다’고 전해요", fontSize = 17.sp, color = C.Sub, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         RowGap {
             GrayBtn("내 의료 정보", onMedical, Modifier.weight(1f), height = 60.dp)
             GrayBtn("자녀에게 전화", { dial(context, "") }, Modifier.weight(1f), height = 60.dp)
@@ -260,7 +266,6 @@ fun ParentTodayTab(onSos: () -> Unit) {
                 P(if (now?.recovering == true) "회복 중 · " + today() else today(), 18)
                 Text("오늘 할 일", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink)
             }
-            Btn("도와주세요", { onSos() }, Modifier, bg = C.Red, height = 56.dp, fontSize = 19)
         }
         if (error != null) P(error!!, 18, C.RedInk)
 
@@ -327,7 +332,7 @@ fun ParentTodayTab(onSos: () -> Unit) {
         Card(color = C.Bg, border = C.Line) {
             Text("오늘 몸은 어떠세요?", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.Sub)
             RowGap {
-                listOf(Triple("좋아요", "좋아요", C.GreenBg to C.GreenInk), Triple("그저\n그래요", "보통", C.OrangeBg to C.OrangeInk),
+                listOf(Triple("좋아요", "좋아요", C.GreenBg to C.GreenInk), Triple("보통", "보통", C.OrangeBg to C.OrangeInk),
                     Triple("아파요", "아파요", C.RedBg to C.RedInk)).forEach { (label, value, colors) ->
                     val (bg, fg) = colors
                     val on = feel == value
@@ -415,11 +420,11 @@ fun ParentSosScreen(sent: Boolean, onBack: () -> Unit, onStatus: () -> Unit, onL
         }) {
             Spacer(Modifier.height(24.dp))
             Card(color = C.Red, pad = 28.dp) {
-                Text("$left", fontSize = 72.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                Text("초 뒤 자녀 셋에게 알려요", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text("${left}초 뒤", fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text("자녀 셋에게 알려요", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             Btn("지금 바로 알리기", { left = 0 }, bg = C.Red, height = 80.dp, fontSize = 24)
-            Text("잘못 누르셨으면 아래 '취소'를 눌러 주세요", fontSize = 20.sp, color = C.Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text("잘못 눌렀으면 아래 ‘취소’를 누르세요", fontSize = 20.sp, color = C.Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
         return
     }
@@ -476,8 +481,7 @@ fun ParentStatusScreen(onBack: (() -> Unit)?) {
     val inc = seniorIncident()
     Page(bottom = {
         Btn("자녀에게 전화", { dial(context, "") }, height = 64.dp, fontSize = 22)
-        Text("자녀끼리 나누는 금액과 투표는 이 화면에 나오지 않아요", fontSize = 14.sp, color = C.Gray, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        if (onBack != null) GrayBtn("돌아가기", onBack, height = 56.dp)
+        if (onBack != null) GrayBtn("처음으로", onBack, height = 60.dp)
     }) {
         Spacer(Modifier.height(16.dp))
         if (inc == null) {
@@ -486,7 +490,8 @@ fun ParentStatusScreen(onBack: (() -> Unit)?) {
         } else {
             P(inc.sub ?: inc.typeLabel, 15)
             Text(inc.headline, fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 39.sp)
-            inc.alert?.let { alert ->
+            // 입원·회복 중에는 '지금 119' 경고를 다시 띄우지 않는다 (겁만 줌)
+            if (!inc.recovering && inc.sub?.startsWith("입원") != true) inc.alert?.let { alert ->
                 Card(color = C.RedBg, border = C.Red) {
                     P(alert, 19, C.RedInk)
                     // 서버 문장에 맞는 번호만: 119(응급) · 109(마음이 힘드실 때). 길을 잃으셨을 땐 자녀가 전화한다
@@ -508,8 +513,7 @@ fun ParentStatusScreen(onBack: (() -> Unit)?) {
             inc.insurance.forEach { line ->
                 Card(color = C.BlueBg2, border = C.Blue) {
                     H(line.text, 22, C.Blue)
-                    P("어머님 보험이라 청구도 어머님 이름으로 해요.", 17, C.Sub)
-                    P("필요한 서류 · " + line.docs.joinToString(" · "), 17, C.Ink)
+                    P("서류는 자녀들이 챙기고 있어요.", 17, C.Sub)
                 }
             }
             if (inc.moneyLine != null) Card(color = C.ChipBg) {

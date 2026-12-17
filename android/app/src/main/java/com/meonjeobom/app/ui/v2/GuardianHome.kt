@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -144,25 +143,9 @@ private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit
             }
         }
         ParentLocationCard { open("location") }
-        Card {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("이번 주 위험 요약", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
-                Text("워치 연결 후 시작", fontSize = 13.sp, color = C.Gray)
-            }
-            Spacer(Modifier.height(4.dp))
-            RowGap {
-                listOf("정상", "관찰", "주의", "위험").forEach { level ->
-                    val on = false // 워치 기준선이 생기면 단계가 켜진다
-                    Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) C.OrangeBg else C.Bg).padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(level, fontSize = 14.sp, color = if (on) C.OrangeInk else C.Gray, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) }
-                }
-            }
-            P("워치를 연결하면 걸음·수면·심박을 어머니 평소(기준선)와 비교해 알려 드려요. 지금은 안부전화와 봄이 대화로 살펴요.")
-        }
+        // (워치 연결 전 빈 '위험 요약' 카드는 뺌: 회색 칩 4개뿐이라 고장 난 화면처럼 보였음)
         BuddyNotesCard()
-        Card {
+        if (inc == null) Card {
             H("어머니께 일이 생겼나요?")
             P("연락을 받았다면 알려 주세요. 다음 일을 함께 정해 드려요.")
             Spacer(Modifier.height(4.dp))
@@ -252,7 +235,6 @@ private fun Entry(icon: String, iconBg: Color, iconFg: Color, title: String, sub
                 P(sub)
                 Text(link, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue, lineHeight = 21.sp)
             }
-            if (admitted) Chip("입원형", Tone.RED)
         }
     }
 }
