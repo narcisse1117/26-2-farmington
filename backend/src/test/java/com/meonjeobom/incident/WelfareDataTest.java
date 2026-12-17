@@ -39,4 +39,17 @@ class WelfareDataTest {
         assertThat(admin.findings()).anyMatch(f -> f.text().startsWith("노인 무릎인공관절 수술 지원"));
         assertThat(admin.findings()).anyMatch(f -> f.text().startsWith("긴급복지 의료지원") && f.source().label().contains("WLF00003179"));
     }
+
+    @Test
+    void 사연3_간병_길_세_가지와_병원에_낼_신청서() {
+        long id = incidents.open(1, 101, IncidentType.FRACTURE, "넘어져서 무릎을 다치셨어요", null).incidentId();
+        incidents.await(id);
+        IncidentView v = incidents.view(id);
+        AgentLane admin = v.agents().stream().filter(a -> a.agent() == AgentKind.ADMIN).findFirst().orElseThrow();
+        assertThat(admin.findings()).anyMatch(f -> f.text().startsWith("① 간호·간병통합서비스 병동"))
+                .anyMatch(f -> f.text().startsWith("② 긴급돌봄 지원사업") && f.source().label().contains("WLF00005442"))
+                .anyMatch(f -> f.text().startsWith("③ 개인 간병인 요청 조건 초안"));
+        assertThat(v.timeline()).anyMatch(t -> t.text().startsWith("간병 길 3가지를 정리했어요"));
+        assertThat(incidents.forms(id)).extracting(AdminForms.FormView::formId).contains("INTEGRATED_NURSING", "EMERGENCY_CARE");
+    }
 }

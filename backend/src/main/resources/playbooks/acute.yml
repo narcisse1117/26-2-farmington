@@ -17,7 +17,7 @@ steps:
   - id: admin
     agent: ADMIN
     needs: [first]
-    tools: [supportPrograms, draftForms]       # 중증 산정특례, 긴급복지 의료지원 + 신청서 초안
+    tools: [supportPrograms, caregiverPlan, draftForms]       # 중증 산정특례, 긴급복지 의료지원 + 신청서 초안
   - id: cost
     agent: COST
     needs: [admin]

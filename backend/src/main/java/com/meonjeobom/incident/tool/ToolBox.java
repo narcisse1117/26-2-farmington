@@ -44,6 +44,7 @@ public class ToolBox {
         tools.put("nearestEr", this::nearestEr);
         tools.put("erMedNote", this::erMedNote);
         tools.put("cognitiveNow", this::cognitiveNow);
+        tools.put("caregiverPlan", this::caregiverPlan);
         tools.put("nearestPolice", this::nearestPolice);
         tools.put("safe182Count", this::safe182Count);
         tools.put("dementiaCenter", this::dementiaCenter);
@@ -381,6 +382,27 @@ public class ToolBox {
         if (inc.admitted() && inc.dischargeDate() == null)
             f.add(new Finding("입원 준비물 · 신분증, 드시는 약과 약 봉투, 보험증권 사진, 실내화·세면도구·속옷, 보호자 연락처 메모", Source.of("입원 준비물 체크리스트 (병원 공통 안내)")));
         return new Result(headline, f);
+    }
+
+    /**
+     * 간병 길 (계획서 사례 ③ "24시간 붙어 있을 간병인을 구하는 건 하늘의 별 따기"):
+     * 1) 입원한 병원에 간호·간병통합서비스 병동 요청 2) 돌봄 공백이면 긴급돌봄 지원사업 3) 그래도 필요하면 개인 간병인 (요청 조건은 초안으로, 이름·연락처 없이).
+     * 간병비 분담은 비용·중재 에이전트가 이어서 한다.
+     */
+    Result caregiverPlan(Incident inc) {
+        if (!inc.admitted()) return Result.none();
+        String hospital = inc.first() != null && inc.first().chosen() != null ? inc.first().chosen() : inc.hospital();
+        List<Finding> f = new ArrayList<>();
+        f.add(new Finding("① 간호·간병통합서비스 병동 · 보호자·개인 간병인 없이 간호 인력이 간병까지 · " + (hospital == null ? "입원한 병원" : hospital)
+                + "에 의사 의견서와 동의서로 요청 (신청서 초안 있음)", Source.of("국민건강보험공단 간호·간병통합서비스")));
+        var svc = welfare == null ? Optional.<com.meonjeobom.incident.data.Welfare.Service>empty() : welfare.find("WLF00005442");
+        f.add(new Finding("② 긴급돌봄 지원사업 · 갑작스러운 입원·부상으로 돌봄 공백이 생기면 · 소득 제한 없이 본인부담 차등 · 지역마다 시행 여부가 달라 행정복지센터에 먼저 문의",
+                svc.map(x -> Source.of("복지로 · 한국사회보장정보원 중앙부처복지서비스 · " + x.name() + " (" + x.id() + ")")).orElse(Source.of("보건복지부 긴급돌봄 지원사업"))));
+        String days = inc.type() == IncidentType.FRACTURE ? "수술 뒤 거동이 어려운 동안" : "입원 기간";
+        f.add(new Finding("③ 개인 간병인 요청 조건 초안 · " + days + " · 하루 24시간 또는 낮/밤 나눠서 · 낙상 주의·화장실 이동 도움 필요 · 이름·연락처는 가족이 직접 전달",
+                Source.of("행정 에이전트 간병 요청 초안")));
+        inc.memo("caregiverPlan", true);
+        return new Result("간병 길 3가지를 정리했어요 · 먼저 " + (hospital == null ? "병원" : hospital) + "에 간호·간병통합 병동을 요청해요", f);
     }
 
     /** 장기요양 등급 안내 + 가까운 A등급 기관 */

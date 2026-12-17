@@ -32,7 +32,7 @@ steps:
   - id: admin
     agent: ADMIN
     needs: [first]
-    tools: [supportPrograms, ltcGrade, draftForms]
+    tools: [supportPrograms, ltcGrade, caregiverPlan, draftForms]
   - id: care
     agent: CARE
     needs: [first]
