@@ -222,8 +222,9 @@ public class IncidentController {
     @PostMapping("/ops/demo/replay")
     public java.util.Map<String, Object> replay(@RequestParam(defaultValue = "fracture") String scenario,
                                                 @RequestParam(defaultValue = "5") double speed,
-                                                @RequestParam(required = false) Integer until) {
-        replay.start(scenario, speed, until);
+                                                @RequestParam(required = false) Integer until,
+                                                @RequestParam(required = false) Long manual) {
+        replay.start(scenario, speed, until, manual);
         return java.util.Map.of("started", scenario);
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,42 +74,63 @@ private fun SettingRow(title: String, value: String, onClick: (() -> Unit)? = nu
     }
 }
 
-/** 21 가족 피드 (탭 '가족'). 사고가 열려 있으면 남긴 말이 서버 진행 기록에 들어가 형제 폰에도 보인다 */
+/** 21 가족 피드 (탭 '가족'): 채팅처럼. 내 말은 오른쪽 파란 말풍선, 가족은 왼쪽, 에이전트 소식은 가운데 회색 알림.
+ *  사고가 열려 있으면 남긴 말이 서버 진행 기록에 들어가 형제 폰에도 보인다 */
 @Composable
 fun FeedTab(inc: Incident?, onCalls: () -> Unit) {
     val local = remember { mutableStateListOf<String>() }
     var text by remember { mutableStateOf("") }
     val me by Session.guardianId.collectAsState()
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { H("가족 피드", 20); P("가족 3명이 같은 내용을 봐요") }
-                demoFamily.forEach { (id, name, _) -> Avatar(id, name); Gap(4.dp) }
+    // 오래된 것부터 위 → 아래로 (채팅 순서)
+    val rows: List<ChatRow> = buildList {
+        if (inc != null) {
+            var day = ""
+            // 같은 사람이 같은 말을 연달아 남긴 건 하나만 (버튼 연타 등)
+            inc.timeline.filterIndexed { n, t -> n == 0 || inc.timeline[n - 1].let { it.who != t.who || it.text != t.text } }.forEach { t ->
+                val d = t.at.take(10)
+                if (d != day) { day = d; add(ChatRow.Day(monthDay(d))) }
+                val g = inc.family.firstOrNull { it.name == t.who }
+                add(if (g != null) ChatRow.Msg(g.id, g.name, hhmm(t.at), t.text, g.id == me) else ChatRow.Note(feedLabel(t.who), hhmm(t.at), t.text))
             }
-            Card(color = C.Blue) {
-                Text(if (inc != null) "지금 · ${inc.typeLabel} 사고 대응 중" else "오늘의 브리핑 · AI 정리", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(
-                    if (inc != null) inc.timeline.lastOrNull()?.text ?: "사고 대응을 시작했어요" else "진행 중인 사고가 없어요. 안부전화와 봄이 대화 기록은 아래에서 볼 수 있어요",
-                    fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 24.sp,
-                )
-            }
-            local.reversed().forEach { t -> FeedItem(me, demoFamily.first { it.first == me }.second, "방금", t) }
-            if (inc != null) {
-                inc.timeline.reversed().take(12).forEach { t ->
-                    val g = inc.family.firstOrNull { it.name == t.who }
-                    if (g != null) FeedItem(g.id, g.name, hhmm(t.at), t.text) else FeedItem(null, laneLabel(t.who), hhmm(t.at), t.text)
-                }
-            } else {
-                FeedItem(null, "AI 안부전화", "", "통화 결과와 요약은 'AI 통화 기록 보기'에서 볼 수 있어요")
-                FeedItem(null, "혜택 알림", "어제", "받을 수 있는 지원이 생기면 여기에서 알려 드려요.")
-            }
-            TextLink("AI 통화 기록 보기 ›", onCalls)
+        } else {
+            add(ChatRow.Note("혜택 알림", "", "받을 수 있는 지원이 생기면 여기에서 알려 드려요"))
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val myName = demoFamily.firstOrNull { it.first == me }?.second ?: "나"
+        local.forEach { add(ChatRow.Msg(me, myName, "방금", it, true)) }
+    }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(rows.size) { list.scrollToItem(rows.size) } // 맨 아래(끝 여백)까지
+
+    Column(Modifier.fillMaxSize().background(C.Bg)) {
+        // 머리: 제목 · 가족 · 지금 상황 한 줄
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    H("가족 피드", 20)
+                    Text("가족 ${demoFamily.size}명 · 에이전트 소식도 함께 와요", fontSize = 13.sp, color = C.Gray)
+                }
+                demoFamily.forEach { (id, name, _) -> Avatar(id, name, 28.dp); Gap(4.dp) }
+            }
+            CallNotice(onCalls)
+            if (inc != null) Text("지금 · ${inc.typeLabel} 사고 대응 중", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Red)
+        }
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(rows.size) { i ->
+                val prev = rows.getOrNull(i - 1)
+                when (val r = rows[i]) {
+                    is ChatRow.Day -> DayLine(r.label)
+                    is ChatRow.Note -> NoteLine(r)
+                    is ChatRow.Msg -> Bubble(r, showName = !(prev is ChatRow.Msg && prev.id == r.id))
+                }
+            }
+            item { Spacer(Modifier.height(16.dp)) }
+        }
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("가족에게 남기기", color = C.Dim) }, singleLine = true, shape = RoundedCornerShape(24.dp))
             Gap(10.dp)
-            Box(Modifier.size(48.dp).clip(CircleShape).background(C.Blue).clickable {
+            Box(Modifier.size(48.dp).clip(CircleShape).background(if (text.isBlank()) C.Line else C.Blue).clickable {
                 val t = text.trim()
                 if (t.isNotEmpty()) {
                     if (inc != null) IncidentStore.act { api, who -> api.message(inc.incidentId, body("guardianId" to who, "text" to t)) } else local.add(t)
@@ -119,19 +141,77 @@ fun FeedTab(inc: Incident?, onCalls: () -> Unit) {
     }
 }
 
-private fun laneLabel(who: String) = when (who) {
+/** 공지처럼 맨 위에 고정: 가장 최근 AI 안부전화 (매일 한 번 확인). 누르면 통화 기록 */
+@Composable
+private fun CallNotice(onCalls: () -> Unit) {
+    var last by remember { mutableStateOf<com.meonjeobom.app.data.CallRecord?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        runCatching { com.meonjeobom.app.data.Api.service.calls(1L) }.onSuccess { last = it.firstOrNull() }
+        loaded = true
+    }
+    val c = last
+    val today = c != null && c.startedAt.take(10) == java.time.LocalDate.now().toString()
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (c?.emergency == true) C.RedBg else C.BlueBg)
+        .clickable(onClick = onCalls).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+        Text("📌", fontSize = 15.sp)
+        Gap(8.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(when {
+                c == null -> "AI 안부전화"
+                else -> (if (today) "오늘" else monthDay(c.startedAt.take(10))) + " ${hhmm(java.time.OffsetDateTime.parse(c.startedAt).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDateTime().toString())} AI 안부전화 · ${c.statusLabel}"
+            }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (c?.emergency == true) C.RedInk else C.Blue)
+            Text(when {
+                !loaded -> "불러오는 중…"
+                c == null -> "아직 통화 기록이 없어요. 정한 시각에 AI가 부모님께 전화해요"
+                !c.summary.isNullOrBlank() -> c.summary
+                !c.done -> "통화 중이거나 요약을 만드는 중이에요"
+                else -> "부모님이 통화 요약 공유를 끄셨거나 요약이 없어요"
+            }, fontSize = 14.sp, color = C.Ink, lineHeight = 20.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        Text("›", fontSize = 16.sp, color = C.Gray, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+private sealed interface ChatRow {
+    data class Day(val label: String) : ChatRow
+    data class Note(val who: String, val time: String, val text: String) : ChatRow
+    data class Msg(val id: Long, val name: String, val time: String, val text: String, val mine: Boolean) : ChatRow
+}
+
+private fun feedLabel(who: String) = when (who) {
     "CARE" -> "치료·회복 에이전트"; "COST" -> "비용 에이전트"; "ADMIN" -> "행정 에이전트"; "MEDIATOR" -> "중재 에이전트"; "PREVENT" -> "예방 에이전트"; else -> who
 }
 
 @Composable
-private fun FeedItem(id: Long?, who: String, time: String, text: String) {
-    Card(pad = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (id != null) { Avatar(id, who); Gap(10.dp) } else { Chip("정리"); Gap(10.dp) }
-            Text(who, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
-            Text(time, fontSize = 13.sp, color = C.Gray)
+private fun DayLine(label: String) = Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+    Text(label, fontSize = 12.sp, color = C.Gray, modifier = Modifier.clip(RoundedCornerShape(50)).background(C.ChipBg).padding(horizontal = 12.dp, vertical = 4.dp))
+}
+
+/** 에이전트·시스템 소식: 가운데 작은 회색 카드 */
+@Composable
+private fun NoteLine(r: ChatRow.Note) = Box(Modifier.fillMaxWidth().padding(vertical = 2.dp), contentAlignment = Alignment.Center) {
+    Column(Modifier.fillMaxWidth(0.88f).clip(RoundedCornerShape(14.dp)).background(C.BlueBg2).padding(horizontal = 14.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(r.who + if (r.time.isNotBlank()) " · ${r.time}" else "", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+        Text(r.text, fontSize = 14.sp, color = C.Sub, lineHeight = 20.sp, textAlign = TextAlign.Center)
+    }
+}
+
+/** 가족 말: 내 말은 오른쪽 파란 말풍선, 다른 가족은 왼쪽(얼굴·이름) */
+@Composable
+private fun Bubble(r: ChatRow.Msg, showName: Boolean) {
+    val shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = if (r.mine) 18.dp else 4.dp, bottomEnd = if (r.mine) 4.dp else 18.dp)
+    Row(Modifier.fillMaxWidth().padding(top = if (showName) 6.dp else 0.dp), horizontalArrangement = if (r.mine) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Bottom) {
+        if (r.mine) { Text(r.time, fontSize = 11.sp, color = C.Gray, modifier = Modifier.padding(end = 6.dp, bottom = 2.dp)) }
+        else { if (showName) Avatar(r.id, r.name, 32.dp) else Spacer(Modifier.width(32.dp)); Gap(8.dp) }
+        Column(Modifier.widthIn(max = 260.dp), horizontalAlignment = if (r.mine) Alignment.End else Alignment.Start) {
+            if (!r.mine && showName) Text(r.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Sub, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
+            Text(r.text, fontSize = 15.sp, lineHeight = 21.sp, color = if (r.mine) Color.White else C.Ink,
+                modifier = Modifier.clip(shape).background(if (r.mine) C.Blue else C.ChipBg).padding(horizontal = 14.dp, vertical = 9.dp))
         }
-        P(text, 15, C.Sub)
+        if (!r.mine) Text(r.time, fontSize = 11.sp, color = C.Gray, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
     }
 }
 

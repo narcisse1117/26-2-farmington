@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /** 시연 경로 그대로: 사고 열기 → 에이전트 → 역할 → 퇴원 통보 → 결정 → 분담 → 마감. 숫자는 demo/fracture.json 의 기준값 */
-@SpringBootTest(properties = {"care.auto-call=false", "demo.mode=true"})
+@SpringBootTest(properties = {"care.auto-call=false", "demo.mode=true", "incident.one-vote=false"})
 @AutoConfigureMockMvc
 @DirtiesContext
 class IncidentFlowTest {

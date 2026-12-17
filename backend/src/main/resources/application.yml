@@ -91,3 +91,5 @@ incident:
   ladder-minutes: ${INCIDENT_LADDER_MINUTES:10}
   # 시연용: 에이전트 단계마다 '진행 중'으로 머무는 시간(ms). 평소 0. 대시보드 시연 재생은 저절로 켜짐
   step-delay-ms: ${INCIDENT_STEP_DELAY_MS:0}
+  # 시연용: 가족 결정(재활 장소 등)을 한 명만 투표해도 정한다. false 면 모두 같은 안이어야 정해짐
+  one-vote: ${INCIDENT_ONE_VOTE:true}

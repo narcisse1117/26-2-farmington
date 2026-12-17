@@ -27,6 +27,8 @@ public class DemoReplay {
     private final ObjectMapper json;
     private CallWatchAgent watch;
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.atomic.AtomicLong gen = new java.util.concurrent.atomic.AtomicLong();
+    private static final long WAIT_MS = 15 * 60_000; // 직접 누르는 사람을 기다리는 최대 시간
 
     public DemoReplay(IncidentService incidents, Profiles profiles, ObjectMapper json) {
         this.incidents = incidents;
@@ -38,13 +40,18 @@ public class DemoReplay {
     void setWatch(CallWatchAgent watch) { this.watch = watch; }
 
     /** speed: 대본의 1초를 몇 배 빠르게 (0 이면 기다리지 않고 끝까지). until: 이 초까지만 재생 (null 이면 끝까지) */
-    public void start(String scenario, double speed, Integer until) {
+    public void start(String scenario, double speed, Integer until) { start(scenario, speed, until, null); }
+
+    /** manual: 이 가족(시연폰 주인, 예: 민지 101)의 행동은 건너뛰고 앱에서 직접 누르게 한다.
+     *  다른 가족의 행동은 그 앞 단계(병원 선택·퇴원 통보 등)가 될 때까지 기다렸다가 한다. 투표는 직접 하는 사람 몫 */
+    public void start(String scenario, double speed, Integer until, Long manual) {
         JsonNode script = load(scenario).path("script");
+        long my = gen.incrementAndGet(); // 새 재생이 시작되면 앞 재생(기다리는 중이어도)은 멈춘다
         incidents.reset();
         // 화면에서 에이전트가 차례로 켜지는 게 보이게: 대본을 실제 속도에 가깝게 틀 때만 단계마다 잠깐 머문다
         if (speed > 0) incidents.stepDelay(Math.round(Math.min(1200, 4000 / Math.max(1, speed))));
         pool.submit(() -> {
-            try { play(script, speed, until); } catch (RuntimeException e) { log.warn("시연 재생 중단: {}", e.toString()); }
+            try { play(script, speed, until, manual, my); } catch (RuntimeException e) { log.warn("시연 재생 중단: {}", e.toString()); }
             finally { incidents.stepDelayReset(); }
         });
     }
@@ -52,7 +59,7 @@ public class DemoReplay {
     /** 테스트용: 같은 대본을 기다림 없이 끝까지 */
     public IncidentView runNow(String scenario) {
         incidents.reset();
-        play(load(scenario).path("script"), 0, null);
+        play(load(scenario).path("script"), 0, null, null, gen.get());
         return incidents.openView(profiles.demoSeniorId()).orElseThrow();
     }
 
@@ -64,46 +71,73 @@ public class DemoReplay {
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }
     }
 
-    private void play(JsonNode script, double speed, Integer until) {
+    private void play(JsonNode script, double speed, Integer until, Long manual, long my) {
         long sid = profiles.demoSeniorId();
         int last = 0;
         for (JsonNode s : script) {
+            if (gen.get() != my) return;
             int at = s.path("at").asInt();
             if (until != null && at > until) break;
             if (speed > 0) sleep((long) ((at - last) * 1000 / speed));
             last = at;
             long by = s.path("by").asLong();
-            Long id = incidents.openOf(sid).map(i -> i.id).orElse(null);
-            if (id != null) incidents.await(id);
-            switch (s.path("do").asText()) {
-                case "SOS" -> incidents.openFromSos(sid);
-                case "CALL" -> { if (watch != null) watch.hear(sid, s.path("text").asText()); }
-                case "OPEN_INCIDENT" -> {
-                    IncidentType type = IncidentType.valueOf(s.path("type").asText());
-                    if (id == null) incidents.open(sid, by, type, s.path("note").asText(""), null);
-                    else incidents.changeType(id, by, type);
+            String what = s.path("do").asText();
+            if (manual != null && (by == manual || "VOTE".equals(what))) continue; // 직접 누를 몫
+            if (manual == null) { act(s, sid, by); continue; }
+            // 앞 단계를 사람이 아직 안 눌렀으면 될 때까지 기다렸다가 한다
+            long until2 = System.currentTimeMillis() + WAIT_MS;
+            while (gen.get() == my) {
+                try { ready(what, sid); act(s, sid, by); break; }
+                catch (RuntimeException e) {
+                    if (System.currentTimeMillis() > until2) { log.info("시연: 기다리다 건너뜀 {} ({})", what, e.getMessage()); break; }
+                    sleep(2000);
                 }
-                case "PICK_HOSPITAL" -> {
-                    var first = incidents.view(id).first();
-                    if (first != null && !first.items().isEmpty()) incidents.chooseFirst(id, by, first.items().get(0).name());
-                }
-                case "ROLE_ACCEPT" -> incidents.acceptRole(id, roleId(id, s), by);
-                case "MESSAGE" -> incidents.say(id, by, s.path("text").asText());
-                case "ROLE_DECLINE" -> {
-                    incidents.declineRole(id, roleId(id, s), by, s.path("reason").asText(null));
-                    incidents.awaitMediator(id); // 중재 AI 판단이 화면에 바뀌는 걸 보여 주고 다음으로
-                }
-                case "ROLE_DONE" -> incidents.doneRole(id, roleId(id, s), by);
-                case "DISCHARGE" -> incidents.discharge(id, by, LocalDate.now().plusDays(Long.parseLong(s.path("date").asText("+4d").replaceAll("[^0-9]", ""))));
-                case "VOTE" -> incidents.vote(id, incidents.view(id).decisions().get(0).decisionId(), by, s.path("option").asText());
-                case "CONTRIBUTION" -> incidents.contribute(id, by, s.path("kind").asText(), s.has("days") ? s.get("days").asInt() : null,
-                        s.has("amount") ? s.get("amount").asLong() : null);
-                case "SPLIT_REQUEST" -> incidents.requestSplit(id, by, s.path("method").asText(null));
-                case "SPLIT_AGREE" -> incidents.agreeSplit(id, by);
-                default -> log.warn("모르는 대본 동작: {}", s.path("do").asText());
             }
         }
         incidents.openOf(sid).ifPresent(i -> incidents.await(i.id));
+    }
+
+    /** 직접 누르는 시연에서 순서를 지키려고: 간병 기여는 가족 결정이 난 뒤에 */
+    private void ready(String what, long sid) {
+        if (!"CONTRIBUTION".equals(what)) return;
+        var v = incidents.openView(sid).orElseThrow(() -> new CareException("사고 없음"));
+        if (v.decisions().stream().noneMatch(d -> "DECIDED".equals(d.state()))) throw new CareException("아직 결정 전");
+    }
+
+    private void act(JsonNode s, long sid, long by) {
+        Long id = incidents.openOf(sid).map(i -> i.id).orElse(null);
+        if (id != null) incidents.await(id);
+        switch (s.path("do").asText()) {
+            case "SOS" -> incidents.openFromSos(sid);
+            case "CALL" -> { if (watch != null) watch.hear(sid, s.path("text").asText()); }
+            case "OPEN_INCIDENT" -> {
+                IncidentType type = IncidentType.valueOf(s.path("type").asText());
+                if (id == null) incidents.open(sid, by, type, s.path("note").asText(""), null);
+                else incidents.changeType(id, by, type);
+            }
+            case "PICK_HOSPITAL" -> {
+                var first = incidents.view(id).first();
+                if (first != null && !first.items().isEmpty()) incidents.chooseFirst(id, by, first.items().get(0).name());
+            }
+            case "ROLE_ACCEPT" -> incidents.acceptRole(id, roleId(id, s), by);
+            case "MESSAGE" -> incidents.say(id, by, s.path("text").asText());
+            case "ROLE_DECLINE" -> {
+                incidents.declineRole(id, roleId(id, s), by, s.path("reason").asText(null));
+                incidents.awaitMediator(id); // 중재 AI 판단이 화면에 바뀌는 걸 보여 주고 다음으로
+            }
+            case "ROLE_DONE" -> incidents.doneRole(id, roleId(id, s), by);
+            case "DISCHARGE" -> incidents.discharge(id, by, LocalDate.now().plusDays(Long.parseLong(s.path("date").asText("+4d").replaceAll("[^0-9]", ""))));
+            case "VOTE" -> {
+                // 한 명만 투표해도 정해지는 시연 설정이면 뒤 사람 투표는 건너뛴다
+                var d = incidents.view(id).decisions().get(0);
+                if (!"DECIDED".equals(d.state())) incidents.vote(id, d.decisionId(), by, s.path("option").asText());
+            }
+            case "CONTRIBUTION" -> incidents.contribute(id, by, s.path("kind").asText(), s.has("days") ? s.get("days").asInt() : null,
+                    s.has("amount") ? s.get("amount").asLong() : null);
+            case "SPLIT_REQUEST" -> incidents.requestSplit(id, by, s.path("method").asText(null));
+            case "SPLIT_AGREE" -> incidents.agreeSplit(id, by);
+            default -> log.warn("모르는 대본 동작: {}", s.path("do").asText());
+        }
     }
 
     /** 대본의 role 은 역할 카드 순서 (1부터) */

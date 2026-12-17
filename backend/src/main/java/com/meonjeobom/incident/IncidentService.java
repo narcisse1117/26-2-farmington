@@ -36,6 +36,9 @@ public class IncidentService {
     @org.springframework.beans.factory.annotation.Autowired private com.meonjeobom.state.StateStore store;
     @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.push.Notifier notifier;
 
+    /** 시연용: 가족 한 명만 투표해도 정한다. 끄면(INCIDENT_ONE_VOTE=false) 모두 같은 안을 골라야 정해진다 */
+    @org.springframework.beans.factory.annotation.Value("${incident.one-vote:true}") private boolean oneVote = true;
+
     public IncidentService(Profiles profiles, SseHub sse, ToolBox tools, Explainer explainer, TypeClassifier classifier,
                            com.meonjeobom.incident.llm.MediatorAI mediatorAI) {
         this.mediatorAI = mediatorAI;
@@ -494,13 +497,15 @@ public class IncidentService {
                     .orElseThrow(() -> new CareException("없는 결정 카드: " + decisionId));
             if ("DECIDED".equals(d.state())) throw new CareException("이미 정해졌어요: " + d.decided() + "안");
             Option picked = d.options().stream().filter(o -> o.key().equals(option)).findFirst().orElseThrow(() -> new CareException("없는 선택지: " + option));
+            // 같은 안을 또 누르면(버튼 연타) 기록·알림을 다시 남기지 않는다
+            if (option.equals(d.votes().get(guardianId))) return view(inc);
             Map<Long, String> votes = new LinkedHashMap<>(d.votes());
             votes.put(guardianId, option);
-            boolean all = votes.values().stream().allMatch(option::equals);
+            boolean all = oneVote || votes.values().stream().allMatch(option::equals);
             inc.decision(new DecisionCard(d.decisionId(), d.question(), d.why(), d.options(), votes, all ? "DECIDED" : "OPEN", all ? option : null));
             inc.say(g.name(), option + "안에 투표 (" + picked.title() + ")");
             if (all) {
-                inc.say(AgentKind.MEDIATOR.name(), "모두 " + option + "안 · " + Ko.ro(picked.title()) + " 정해졌어요");
+                inc.say(AgentKind.MEDIATOR.name(), (oneVote ? g.name() + "님 투표로 " : "모두 ") + option + "안 · " + Ko.ro(picked.title()) + " 정해졌어요");
                 inc.memo("decidedLocation", picked.title());
                 inc.stage(Stage.DISCHARGE);
                 // 장소가 정해지면 치료·회복 에이전트가 그에 맞춰 재활 일정을 다시 짠다

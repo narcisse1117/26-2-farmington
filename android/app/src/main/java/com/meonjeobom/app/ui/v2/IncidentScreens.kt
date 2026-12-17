@@ -666,11 +666,14 @@ fun DecisionScreen(onBack: () -> Unit) {
                 }
             }
             if (d.state == "DECIDED") {
-                Card(color = C.GreenBg) { H("모두 ${d.decided}안을 골라 확정됐어요", 16, C.GreenInk) }
+                Card(color = C.GreenBg) { H("${d.decided}안으로 정해졌어요", 16, C.GreenInk) }
             } else {
-                P("투표 ${d.votes.size}/${i.family.size} · 모두 같은 안을 골라야 확정돼요")
+                val voted = d.votes.values.count { it != null }
+                P("투표 ${voted}/${i.family.size}")
                 Message()
-                Btn("${sel ?: ""}안에 투표하기", {
+                val mine = d.votes[me.toString()]
+                if (mine != null && mine == sel) Btn("${sel}안에 투표했어요", {}, bg = C.ChipBg, fg = C.Gray)
+                else Btn("${sel ?: ""}안에 투표하기", {
                     if (sel != null) IncidentStore.act { api, who -> api.vote(i.incidentId, d.decisionId, body("guardianId" to who, "option" to sel)) }
                 })
             }
