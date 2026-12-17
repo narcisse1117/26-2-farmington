@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.meonjeobom.app.ui.v2
 
 import androidx.compose.foundation.background
@@ -107,7 +109,8 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
             inc.admitted && inc.dischargeDate != null && !dischargePast -> "어머니는 ${monthDay(inc.dischargeDate)}에\n퇴원하실 예정이에요"
             inc.admitted && inc.hospital != null -> "어머니는 ${inc.hospital}에\n입원해 계세요"
             chosen != null -> "${chosen}(으)로 정했어요"
-            else -> inc.first?.title ?: "어머니 사고 대응"
+            now <= 1 -> "어머니께 ${inc.typeLabel} 사고가 생겼어요"
+            else -> "어머니 ${inc.typeLabel} 대응 중이에요"
         }, 23)
         Message()
         if (now <= 1) inc.warning?.let { WarningCard(it, inc.type) }
@@ -130,7 +133,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
                 }
                 PoliceCard(inc)
                 RowGap {
-                    Btn("찾았어요 · 무사하세요", { IncidentStore.act { api, m -> api.found(inc.incidentId, body("guardianId" to m, "hurt" to false)) } },
+                    Btn("무사히 찾았어요", { IncidentStore.act { api, m -> api.found(inc.incidentId, body("guardianId" to m, "hurt" to false)) } },
                         Modifier.weight(1f), bg = C.Green, fontSize = 15)
                     Btn("찾았는데 다치셨어요", { IncidentStore.act { api, m -> api.found(inc.incidentId, body("guardianId" to m, "hurt" to true)) } },
                         Modifier.weight(1f), bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE), fontSize = 15)
@@ -202,8 +205,8 @@ private fun AgentStrip(inc: Incident, onOpen: () -> Unit) {
         ?: inc.timeline.lastOrNull { agentName(it.who) != it.who }?.let { "${agentName(it.who)} · ${it.text}" }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, C.Line, RoundedCornerShape(14.dp)).clickable(onClick = onOpen)
         .padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
             inc.agents.forEach { a ->
                 val (mark, tone) = when (a.state) {
                     "DONE" -> "✓" to Tone.GREEN
@@ -388,7 +391,7 @@ fun IncidentDetailScreen(onBack: () -> Unit, open: (String) -> Unit, initialTab:
                 GrayBtn("완료 보고서 보기", { open("report") })
             }
             else -> {
-                P("줄을 누르면 그 에이전트가 찾은 근거와 출처가 펼쳐져요. 숫자는 코드가 계산하고, AI(Gemini)는 문장만 다듬어요.", 13)
+                P("줄을 누르면 그 에이전트가 찾은 근거와 출처가 펼쳐져요. 숫자와 판정은 코드가 하고, AI(Gemini)는 말·캡처에서 정보를 뽑고 문장을 다듬어요.", 13)
                 Card {
                     i.agents.forEachIndexed { n, lane ->
                         if (n > 0) Divider()
