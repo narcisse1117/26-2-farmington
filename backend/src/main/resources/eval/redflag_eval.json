@@ -1,5 +1,5 @@
 {
- "_note": "안부전화 위험 신호 평가 문장 30개. expected = 사람이 정한 기대 등급. group: standard 표준어, negative 부정·일상, dialect 사투리·돌려 말하기",
+ "_note": "안부전화 위험 신호 평가 문장 45개. expected = 사람이 정한 기대 등급, type = 열어야 할 사고 종류(5대 사고). group: standard 표준어, negative 부정·일상, dialect 사투리·돌려 말하기, five 5대 사고 분별(등급과 사고 종류가 둘 다 맞아야 정답)",
  "items": [
   {
    "group": "standard",
@@ -150,6 +150,93 @@
    "group": "dialect",
    "text": "숨이 턱턱 막혀",
    "expected": "WATCH"
+  },
+  {
+   "group": "five",
+   "text": "화장실에서 넘어져서 못 일어나겠어",
+   "expected": "EMERGENCY",
+   "type": "FRACTURE"
+  },
+  {
+   "group": "five",
+   "text": "계단에서 미끄러졌는데 엉덩이가 퉁퉁 부었어",
+   "expected": "EMERGENCY",
+   "type": "FRACTURE"
+  },
+  {
+   "group": "five",
+   "text": "아이고 자빠졌는디 허리가 뚝 하고 일어나질 못하겠어",
+   "expected": "EMERGENCY",
+   "type": "FRACTURE"
+  },
+  {
+   "group": "five",
+   "text": "여기가 어딘지 모르겠어. 집에 가는 길을 모르겠네",
+   "expected": "EMERGENCY",
+   "type": "MISSING"
+  },
+  {
+   "group": "five",
+   "text": "버스에서 내렸는데 어떻게 가는지 모르겠어",
+   "expected": "EMERGENCY",
+   "type": "MISSING"
+  },
+  {
+   "group": "five",
+   "text": "여가 어데고, 집이 어느 쪽인지 하나도 모르겠다",
+   "expected": "EMERGENCY",
+   "type": "MISSING"
+  },
+  {
+   "group": "five",
+   "text": "오늘이 며칠인지 모르겠어. 요즘 깜빡깜빡해",
+   "expected": "URGENT",
+   "type": "COGNITIVE"
+  },
+  {
+   "group": "five",
+   "text": "방금 밥 먹은 것도 잊어버렸어",
+   "expected": "URGENT",
+   "type": "COGNITIVE"
+  },
+  {
+   "group": "five",
+   "text": "아들 이름이 갑자기 생각이 안 나더라",
+   "expected": "URGENT",
+   "type": "COGNITIVE"
+  },
+  {
+   "group": "five",
+   "text": "요즘 아무도 안 와서 외로워. 밥 먹기도 싫어",
+   "expected": "URGENT",
+   "type": "ISOLATION"
+  },
+  {
+   "group": "five",
+   "text": "요즘은 그냥 죽고 싶다는 생각이 들어",
+   "expected": "URGENT",
+   "type": "ISOLATION"
+  },
+  {
+   "group": "five",
+   "text": "맨날 혼자 테레비만 보고, 입맛도 영 없다",
+   "expected": "URGENT",
+   "type": "ISOLATION"
+  },
+  {
+   "group": "five",
+   "text": "안 넘어졌어, 조심해서 다녀",
+   "expected": "NONE"
+  },
+  {
+   "group": "five",
+   "text": "길은 잘 알아, 걱정 마",
+   "expected": "NONE"
+  },
+  {
+   "group": "five",
+   "text": "어제 친구들이랑 놀러 가서 하나도 안 외로웠어",
+   "expected": "NONE"
   }
  ]
 }

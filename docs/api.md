@@ -216,7 +216,7 @@
 - 이미 열린 사고가 있으면 409 `{"error":"진행 중인 사고가 있습니다","incidentId":7}`.
 - 심리고립의 첫 칸은 연락 사다리: `first.items[].state` = `DONE` 완료 · `NOW` 지금 · `NEXT` 대기 · `SKIPPED` 필요 없음. 2단계는 어머님 집에서 가장 가까운 주민센터(한파쉼터 목록에서 찾음).
 - 심리고립은 사람이 열지 않는다: AI 안부전화를 받지 않으면 서버가 `ISOLATION`으로 연다 (`openedBy: "AI 안부전화"`). 이미 열린 사고가 있으면 그대로 둔다.
-- **안부전화 에이전트**: 안부전화를 받으시면 부모님이 하신 말만 읽어 위험 신호를 본다. 응급이면 사람이 누르기 전에 `ACUTE`로 연다 (`openedBy: "안부전화 에이전트"`, 가족이 종류를 바꿀 수 있음). 이미 열린 사고가 있으면 새로 열지 않고 `warning`만 붙인다. 말벗 봄이 대화(`POST /api/senior/{id}/buddy`)에서 부모님이 쓴 말도 같은 판정을 거친다 (`warning.via: "말벗 봄이 대화"`, 응급이면 봄이 답이 "지금 바로 119"이고 `emergency: true`).
+- **안부전화 에이전트**: 안부전화를 받으시면 부모님이 하신 말만 읽어 위험 신호와 필요한 사고 대응(계획서 5대 사고)을 분별한다. 응급(급성통증 `ACUTE`·낙상 `FRACTURE`·길 잃음 `MISSING`)이면 사람이 누르기 전에 그 종류로 열고, 기억 혼동(`COGNITIVE`)·외로움·위기(`ISOLATION`)는 진료 권함 단계(URGENT)에서 연다 (`openedBy: "안부전화 에이전트"`, 가족이 종류를 바꿀 수 있음). 판정은 코드 규칙(`RedFlagRules`), Gemini는 목록에 있는 단서와 근거 구절만. 이미 열린 사고가 있으면 새로 열지 않고 `warning`만 붙인다. 말벗 봄이 대화(`POST /api/senior/{id}/buddy`)에서 부모님이 쓴 말도 같은 판정을 거친다 (`warning.via: "말벗 봄이 대화"`, 응급이면 봄이 답이 "지금 바로 119"이고 `emergency: true`).
   - 판정은 코드 규칙(`RedFlagRules`)만 한다. 뇌출혈 전조(두통·어지럼 / 구토·메스꺼움 / 뒷목 세 묶음이 다 있으면 응급, 둘이면 진료 권함) · 뇌졸중(말 어눌·한쪽 힘 빠짐·얼굴 처짐 중 하나면 응급) · 심장(가슴 통증 + 식은땀이나 숨참이면 응급, 가슴 통증만이면 진료 권함). 아니라고 한 말("어지럽진 않아", "안 토했어")은 세지 않는다.
   - Gemini는 사투리·돌려 말한 증상을 **근거 구절과 함께** 보탤 수만 있다 (`callSummary` 동의 시, 숫자는 가려서 보냄). 근거가 실제 말에 없거나 목록에 없는 증상이면 버린다. 키가 없으면 낱말 규칙만으로 같은 판정.
   - 진료 권함·살펴봄은 사고를 열지 않고 가족 기록(확인 건 타임라인)에 '살펴볼 점'으로 남긴다. 119 신고는 사람이 한다.
@@ -426,11 +426,11 @@ Gemini: `GEMINI_BUDDY_MODEL`(기본 gemini-3.5-flash-lite, REST). 키가 없거�
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | /api/ops/incidents | 사고 목록 (Incident 모양에서 `money`·`decisions`·`medCard`·`note`를 빼고, 비용 레인 내용과 금액·보험·약·알레르기가 든 문장은 "내용은 가족에게만 보여요"로 바꾼 것). `warning`은 `title: "AI 안부전화 응급 신호"`로 바꾸고 `signs`·`quotes`·`source`를 비움, 안부전화 에이전트 기록 줄도 증상 없이. 대시보드 '사고 대응' 화면이 쓴다 |
+| GET | /api/ops/incidents | 사고 목록 (Incident 모양에서 `money`·`decisions`·`medCard`·`note`를 빼고, 비용 레인 내용과 금액·보험·약·알레르기가 든 문장은 "내용은 가족에게만 보여요"로 바꾼 것). `warning`은 `title: "AI 안부전화 응급 신호"`(진료 권함 단계면 "AI 안부전화 위험 신호")로 바꾸고 `signs`·`quotes`·`source`를 비움, 안부전화 에이전트 기록 줄도 증상 없이. 대시보드 '사고 대응' 화면이 쓴다 |
 | GET | /api/ops/incidents/{incidentId}/agents | 에이전트 레인 + 단계별 기록 `steps: [{stepId, agent, result, start, end}]` (시연 화면용) |
 | POST | /api/ops/demo/replay?scenario=fracture&speed=5&until=40 | 시연 재생: 사고 건을 지우고 `demo/{scenario}.json` 대본을 실제 API와 같은 호출로 차례대로 실행. `scenario` acute(발표 시연: AI 안부전화에서 '어지럽고 토했고 뒷목이 뻐근' → 안부전화 에이전트가 급성통증으로 엶) · fracture · missing, `speed` 대본 1초를 몇 배 빠르게(기본 5), `until` 그 초까지만(없으면 끝까지) |
 | POST | /api/ops/demo/call | 시연: 실제 전화 없이 통화가 끝난 것처럼 부모님 말을 넣는다 `{"text":"머리가 어지럽고, 아침엔 토했어. 뒷목이 너무 뻐근하네."}` → `{seniorId, level, title, signs:[{code,label,quote}], aiHelped, incidentId}` (시연 가구) |
-| GET | /api/ops/eval/redflag | 안부전화 위험 신호 평가: `resources/eval/redflag_eval.json` 문장 30개(표준어 15·부정 5·사투리 10)를 규칙만 / 규칙+Gemini(키가 있을 때. 지어낸 문장이라 부모님 동의와 무관)로 돌린 결과 `{aiUsed, groups:[{group,total,rulesOk,withAiOk}], rows:[…]}`. 사고는 열지 않음 |
+| GET | /api/ops/eval/redflag | 안부전화 위험 신호 평가: `resources/eval/redflag_eval.json` 문장을 규칙만 / 규칙+Gemini(키가 있을 때. 지어낸 문장이라 부모님 동의와 무관). 45문장 = 표준어 15·부정 5·사투리 10·5대 사고 분별 15(`group: "five"`, 등급과 사고 종류가 둘 다 맞아야 정답, `expected: "EMERGENCY·FRACTURE"` 모양)로 돌린 결과 `{aiUsed, groups:[{group,total,rulesOk,withAiOk}], rows:[…]}`. 사고는 열지 않음 |
 | GET | /api/ops/status | 개발자용: `{"gemini":true,"demoMode":false,"call":true,"demoPhoneSet":true,"push":true,"pushDevices":2,"parentDevices":0}` 키가 채워졌는지만 (값은 내보내지 않음), 푸시 받을 기기 수 |
 | POST | /api/ops/incidents/{incidentId}/ladder/next | 시연: 심리고립 연락 사다리를 다음 단계로 (원래는 `INCIDENT_LADDER_MINUTES`(기본 10분)마다 저절로) |
 | POST | /api/ops/incidents/reset | 사고 건을 모두 지우고 시연 가구 동의·보험을 처음 값으로 |

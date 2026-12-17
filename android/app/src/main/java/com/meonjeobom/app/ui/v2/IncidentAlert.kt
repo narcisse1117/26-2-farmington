@@ -45,7 +45,12 @@ fun AskNotificationPermission() {
 /** 왜 알리는지 한 문장 */
 private fun reason(i: Incident): String = when {
     i.openedBy == "부모님 앱" -> "${i.seniorName}님이 '도와주세요'를 누르셨어요."
-    i.openedBy == "안부전화 에이전트" -> "${if (i.warning?.via == "말벗 봄이 대화") "봄이와 대화하다" else "AI 안부전화에서"} 위험 신호를 들었어요. ${i.seniorName}님께 119를 먼저 안내했어요."
+    i.openedBy == "안부전화 에이전트" -> "${if (i.warning?.via == "말벗 봄이 대화") "봄이와 대화하다" else "AI 안부전화에서"} 위험 신호를 들었어요. " + when (i.type) {
+        "MISSING" -> "길을 잃으셨을 수 있어요. 지금 전화해 계신 곳을 확인해 주세요."
+        "COGNITIVE" -> "기억·판단 변화가 보여요. 오늘 연락드려 주세요."
+        "ISOLATION" -> "마음이 힘드신 것 같아요. 오늘 꼭 연락드려 주세요."
+        else -> "${i.seniorName}님께 119를 먼저 안내했어요."
+    }
     i.openedBy == "AI 안부전화" -> "${i.seniorName}님이 안부전화를 계속 받지 않으세요."
     else -> "${i.openedBy ?: "가족"}님이 사고 대응을 시작했어요 · ${i.typeLabel}"
 }

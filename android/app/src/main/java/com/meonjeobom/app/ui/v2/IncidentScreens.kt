@@ -103,7 +103,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
             else -> inc.first?.title ?: "어머니 사고 대응"
         }, 23)
         Message()
-        if (now <= 1) inc.warning?.let { WarningCard(it) }
+        if (now <= 1) inc.warning?.let { WarningCard(it, inc.type) }
         StepBar(names, now, sel) { sel = it }
 
         if (sel == now) {
@@ -432,7 +432,7 @@ private fun FamilyCard(inc: Incident, me: Long, nav: IncidentNav) {
 @Composable
 private fun StepPanel(inc: Incident, names: List<String>, now: Int, sel: Int, nav: IncidentNav) {
     if (sel == 0) {
-        inc.warning?.let { WarningCard(it) }
+        inc.warning?.let { WarningCard(it, inc.type) }
         Card {
             Text("이 단계에서 한 일", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.GreenInk)
             Done("${hhmm(inc.openedAt)} ${inc.openedBy ?: ""} 신고 · ${inc.typeLabel}")
@@ -945,7 +945,7 @@ private fun RehabCard(r: com.meonjeobom.app.data.Rehab) {
 }
 
 @Composable
-private fun WarningCard(w: com.meonjeobom.app.data.IncidentWarning) {
+private fun WarningCard(w: com.meonjeobom.app.data.IncidentWarning, type: String = "ACUTE") {
     val context = LocalContext.current
     Card(color = C.RedBg, border = C.Red) {
         Text("${w.via ?: "AI 안부전화"} · 안부전화 에이전트", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = C.RedInk)
@@ -956,7 +956,12 @@ private fun WarningCard(w: com.meonjeobom.app.data.IncidentWarning) {
         if (quotes.isNotEmpty()) P(quotes.joinToString("  ") { "“$it”" }, 14)
         if (w.action != null) P(w.action, 15, C.Ink)
         Spacer(Modifier.height(4.dp))
-        RowGap { SmallBtn("119 전화", { dial(context, "119") }, Modifier.weight(1f)) }
+        // 사고 종류에 맞는 번호: 급성통증·외상골절 119, 길 잃음 112. 기억·고립은 전화 대신 가족 연락
+        when (type) {
+            "MISSING" -> RowGap { SmallBtn("112 전화", { dial(context, "112") }, Modifier.weight(1f)) }
+            "ACUTE", "FRACTURE" -> RowGap { SmallBtn("119 전화", { dial(context, "119") }, Modifier.weight(1f)) }
+            else -> if (w.action?.contains("109") == true) RowGap { SmallBtn("109 상담 전화", { dial(context, "109") }, Modifier.weight(1f)) }
+        }
         if (w.note != null) P(w.note, 13)
         if (w.source != null) SourceChip("기준: ${w.source}")
     }

@@ -111,14 +111,18 @@ public class IncidentService {
      * 안부전화 에이전트가 응급 신호를 들으면 사람이 누르기 전에 급성통증으로 연다 (가족이 종류를 바꿀 수 있다).
      * 이미 열린 사고가 있으면 새로 열지 않고 경고만 붙인다. 돌려주는 값: 사고 번호
      */
-    public long openFromCall(long seniorId, Warning w, String said) {
+    public long openFromCall(long seniorId, Warning w, String said) { return openFromCall(seniorId, IncidentType.ACUTE, w, said); }
+
+    /** 안부전화 에이전트가 분별한 사고 종류로 연다 (계획서 5대 사고) */
+    public long openFromCall(long seniorId, IncidentType type, Warning w, String said) {
         Optional<Incident> open = openOf(seniorId);
         String via = w.via() == null ? "AI 안부전화" : w.via();
-        Incident inc = open.orElseGet(() -> openInternal(seniorId, Incident.CALL_AGENT, IncidentType.ACUTE, via + ": " + String.join(", ", w.signs()), null,
-                via + " → 응급 위험 신호 → 급성통증으로 먼저 시작 (가족이 종류를 바꿀 수 있어요)"));
+        String sig = "EMERGENCY".equals(w.level()) ? "응급 위험 신호" : "위험 신호";
+        Incident inc = open.orElseGet(() -> openInternal(seniorId, Incident.CALL_AGENT, type, via + ": " + String.join(", ", w.signs()), null,
+                via + " → " + sig + " → " + Ko.ro(type.label) + " 먼저 시작 (가족이 종류를 바꿀 수 있어요)"));
         inc.memo("warning", w);
         inc.say(CALL_WATCH, said);
-        if (open.isPresent()) Orchestrator.event(inc, via + "에서 응급 위험 신호 → 경고를 붙임");
+        if (open.isPresent()) Orchestrator.event(inc, via + "에서 " + sig + " → 경고를 붙임");
         changed(inc);
         return inc.id;
     }
@@ -291,8 +295,8 @@ public class IncidentService {
         if (familyPrivate(t.text())) return new TimelineItem(t.at(), t.who(), FAMILY_ONLY);
         int reason = t.text().indexOf("못 해요 (");
         if (reason >= 0) return new TimelineItem(t.at(), t.who(), t.text().substring(0, reason + 4));
-        if (t.who().equals(CALL_WATCH) && t.text().startsWith("통화에서")) return new TimelineItem(t.at(), t.who(), "AI 안부전화에서 응급 위험 신호 · 가족에게 알렸어요");
-        if (t.who().equals(CALL_WATCH) && t.text().startsWith("대화에서")) return new TimelineItem(t.at(), t.who(), "말벗 대화에서 응급 위험 신호 · 가족에게 알렸어요");
+        if (t.who().equals(CALL_WATCH) && t.text().startsWith("통화에서")) return new TimelineItem(t.at(), t.who(), "AI 안부전화에서 " + (t.text().contains("119") ? "응급 " : "") + "위험 신호 · 가족에게 알렸어요");
+        if (t.who().equals(CALL_WATCH) && t.text().startsWith("대화에서")) return new TimelineItem(t.at(), t.who(), "말벗 대화에서 " + (t.text().contains("119") ? "응급 " : "") + "위험 신호 · 가족에게 알렸어요");
         return t.who().equals(AgentKind.COST.name()) || privateText(t.text(), null) ? new TimelineItem(t.at(), t.who(), FAMILY_ONLY) : t;
     }
 

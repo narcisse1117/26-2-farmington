@@ -62,8 +62,14 @@ public final class IncidentViews {
         Split s = inc.split();
         String moneyLine = f == null ? null : s != null && "AGREED".equals(s.state()) ? "병원비는 자녀들이 정리했어요" : "병원비는 자녀들이 챙기고 있어요";
         Warning w = warning(inc);
-        String alert = w == null ? null : "지금 바로 119에 전화하세요. "
-                + (CallWatchAgent.CHAT_VIA.equals(w.via()) ? "봄이와 이야기하다 걱정되는 말씀을 듣고" : "AI 안부전화에서 걱정되는 말씀을 듣고") + " 자녀들에게도 알렸어요";
+        String heard = w != null && CallWatchAgent.CHAT_VIA.equals(w.via()) ? "봄이와 이야기하다 걱정되는 말씀을 듣고" : "AI 안부전화에서 걱정되는 말씀을 듣고";
+        String alert = w == null ? null : switch (inc.type()) {
+            case MISSING -> "그 자리에 계세요. " + heard + " 자녀들에게 알렸어요. 곧 전화드려요";
+            case COGNITIVE -> null; // 기억 이야기는 어머님께 놀랄 알림을 띄우지 않는다 (자녀가 검진을 챙김)
+            case ISOLATION -> heard + " 자녀들에게 오늘 연락드리라고 전했어요"
+                    + ("CRISIS".equals(w.title()) || w.title().contains("힘드신") ? ". 힘드시면 언제든 109에 전화하시면 이야기를 들어 드려요" : "");
+            default -> "지금 바로 119에 전화하세요. " + heard + " 자녀들에게도 알렸어요";
+        };
         return new SeniorIncidentView(inc.id, inc.type().label, headline, sub, List.copyOf(who), List.copyOf(ins), moneyLine, inc.dischargeDate() != null, alert);
     }
 
@@ -72,6 +78,7 @@ public final class IncidentViews {
     /** 관제(구청)용: 응급 신호가 있었다는 것만. 증상·말은 가족에게만 */
     public static Warning opsWarning(Warning w) {
         if (w == null) return null;
-        return new Warning(w.level(), "AI 안부전화 응급 신호", List.of(), List.of(), w.action(), w.note(), null, w.via(), w.at(), List.of());
+        // 관제에는 증상·말 대신 신호의 세기만 (어떤 사고인지는 사고 종류로 보인다)
+        return new Warning(w.level(), "EMERGENCY".equals(w.level()) ? "AI 안부전화 응급 신호" : "AI 안부전화 위험 신호", List.of(), List.of(), w.action(), w.note(), null, w.via(), w.at(), List.of());
     }
 }

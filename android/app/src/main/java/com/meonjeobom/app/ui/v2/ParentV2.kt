@@ -454,7 +454,9 @@ fun ParentStatusScreen(onBack: (() -> Unit)?) {
             inc.alert?.let { alert ->
                 Card(color = C.RedBg, border = C.Red) {
                     P(alert, 19, C.RedInk)
-                    Btn("119에 전화하기", { dial(context, "119") }, bg = C.Red, height = 60.dp, fontSize = 21)
+                    // 서버 문장에 맞는 번호만: 119(응급) · 109(마음이 힘드실 때). 길을 잃으셨을 땐 자녀가 전화한다
+                    if (alert.contains("119")) Btn("119에 전화하기", { dial(context, "119") }, bg = C.Red, height = 60.dp, fontSize = 21)
+                    else if (alert.contains("109")) Btn("109에 전화하기", { dial(context, "109") }, bg = C.Red, height = 60.dp, fontSize = 21)
                 }
             }
             if (inc.who.isNotEmpty()) {

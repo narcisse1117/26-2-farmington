@@ -5,7 +5,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 안부전화에서 들은 부모님 말 → 위험 신호. 판정은 이 코드 규칙만 한다.
+ * 안부전화·봄이 대화에서 들은 부모님 말 → 위험 신호와 필요한 사고 대응(계획서 5대 사고). 판정은 이 코드 규칙만 한다.
+ * 급성통증(뇌졸중·뇌출혈·심장) · 외상골절(넘어져 못 일어남) · 안전실종(길 잃음) · 인지장애(날짜·기억 혼동) · 심리고립(외로움·의욕 저하·위기)
  * AI(Gemini)는 사투리·돌려 말한 증상을 '근거 문장과 함께' 보탤 수만 있고, 그 근거가 실제 말에 없으면 버린다.
  * 진단이 아니라 "지금 병원으로 가야 하는지"를 가족에게 빨리 알리는 경고다.
  */
@@ -15,9 +16,15 @@ public final class RedFlagRules {
     /** code: 증상 코드, label: 화면 이름, quote: 부모님 말에서 걸린 부분 */
     public record Sign(String code, String label, String quote) {}
 
+    /** type: 열어야 할 사고 종류 (IncidentType 이름, 신호가 없으면 null) */
     public record Result(Level level, String pattern, String title, List<Sign> signs, String action, String note,
-                         Set<String> aiSigns, String source) {
+                         Set<String> aiSigns, String source, String type) {
         public boolean emergency() { return level == Level.EMERGENCY; }
+
+        /** 사고 대응을 바로 연다: 응급은 모두, 인지장애·심리고립은 '오늘 챙길 일'이라 진료 권함 단계에서 연다 */
+        public boolean opens() {
+            return level == Level.EMERGENCY || level == Level.URGENT && ("COGNITIVE".equals(type) || "ISOLATION".equals(type));
+        }
     }
 
     private record Word(String code, String label, Pattern p) {}
@@ -36,7 +43,19 @@ public final class RedFlagRules {
             w("FACE", "얼굴 처짐", "입이.{0,8}?돌아|얼굴.{0,6}?(비뚤|처져|돌아)"),
             w("CHEST", "가슴 통증", "가슴이?.{0,6}?(아프|아파|답답|조이|쥐어짜|찢어)|흉통"),
             w("SWEAT", "식은땀", "식은땀"),
-            w("BREATH", "숨참", "숨이.{0,3}?(차|막|가빠)|숨쉬기.{0,3}?힘들"));
+            w("BREATH", "숨참", "숨이.{0,3}?(차|막|가빠)|숨쉬기.{0,3}?힘들"),
+            // 외상골절
+            w("FALL", "넘어짐", "넘어(졌|져|짐)|자빠(졌|져)|미끄러(졌|져)|쓰러(졌|져)|낙상"),
+            w("CANT_GET_UP", "못 일어남", "(못|안) ?일어나|일어날 수가 없|일어나지를? ?못|꼼짝을? ?못|못 움직|움직일 수가 없"),
+            w("BONE", "뼈·관절 다침", "(허리|고관절|엉덩이|골반|다리|팔|손목|발목|무릎).{0,6}?(부러|금이|퉁퉁|부었|못 쓰|뚝)|뼈가.{0,4}?(부러|나간)"),
+            // 안전실종
+            w("LOST", "길 잃음", "(여기|어디).{0,4}?(어딘지|어디인지).{0,4}?모르|길을 ?잃|집을 못 찾|집에 ?가는 길|돌아가는 길을? ?모르|어떻게 가는지 모르"),
+            // 인지장애
+            w("CONFUSED", "날짜·기억 혼동", "(오늘이|지금이).{0,6}?(며칠|무슨 요일|몇 월|언제)인지.{0,3}?모르|누군지.{0,3}?모르|기억이.{0,3}?(안|잘 안) ?나|깜빡깜빡|자꾸 (잊|까먹)|방금.{0,10}?(잊|까먹)"),
+            // 심리고립
+            w("LONELY", "외로움", "외로|쓸쓸|아무도.{0,4}?(안 와|안 찾|연락이? ?없|없어)|말할 사람이? ?없|사람 구경"),
+            w("LOW_MOOD", "의욕 저하", "의욕이? ?없|아무것도 하기 싫|(밥|식사).{0,3}?(먹기|하기).{0,3}?싫|입맛이? ?(없|뚝)|기운이 ?하나도 ?없"),
+            w("HOPELESS", "위기 신호", "죽고 ?싶|살기 싫|그만 살|사는 게.{0,4}?(의미|재미)가? ?없|없어지고 싶"));
 
     static final Map<String, String> LABELS = new LinkedHashMap<>();
     static { WORDS.forEach(x -> LABELS.put(x.code, x.label)); }
@@ -44,6 +63,11 @@ public final class RedFlagRules {
     private static final String SRC_BLEED = "위험 신호 규칙 · 지주막하 출혈 증상 (서울대학교병원 의학정보·MSD 매뉴얼)";
     private static final String SRC_STROKE = "위험 신호 규칙 · 뇌졸중 경고 증상 (말 어눌·한쪽 마비·얼굴 처짐)";
     private static final String SRC_HEART = "위험 신호 규칙 · 심장 응급 경고 증상";
+    private static final String SRC_FALL = "위험 신호 규칙 · 낙상 뒤 못 일어남 (고관절 골절 의심 · 억지로 일으키지 않기)";
+    private static final String SRC_LOST = "위험 신호 규칙 · 길 잃음 (치매 노인 실종 초기 대응)";
+    private static final String SRC_MEMORY = "위험 신호 규칙 · 날짜·기억 혼동 (치매안심센터 선별검사 권고)";
+    private static final String SRC_MOOD = "위험 신호 규칙 · 외로움·의욕 저하 (노인 우울·고립 선별)";
+    private static final String SRC_CRISIS = "위험 신호 규칙 · 위기 신호 (자살예방상담전화 109)";
     public static final String NOTE = "진단이 아니라 경고예요";
 
     private RedFlagRules() {}
@@ -83,26 +107,45 @@ public final class RedFlagRules {
 
         // 1) 뇌졸중: 하나만 있어도 응급 (FAST)
         if (c.contains("SLURRED") || c.contains("WEAK_SIDE") || c.contains("FACE"))
-            return result(Level.EMERGENCY, "STROKE", "뇌졸중이 의심되는 신호", signs, fromAi, SRC_STROKE);
+            return result(Level.EMERGENCY, "STROKE", "뇌졸중이 의심되는 신호", signs, fromAi, SRC_STROKE, "ACUTE");
         // 2) 뇌졸중·뇌출혈 의심 (지주막하 출혈 증상: 두통·어지럼 / 구토 / 목 경직): 머리(두통·어지럼) · 속(구토·메스꺼움) · 뒷목, 세 묶음
         int groups = (c.contains("HEADACHE") || c.contains("DIZZY") ? 1 : 0) + (c.contains("VOMIT") || c.contains("NAUSEA") ? 1 : 0) + (c.contains("NECK") ? 1 : 0);
-        if (groups == 3) return result(Level.EMERGENCY, "BRAIN_BLEED", "뇌졸중·뇌출혈 의심 신호", signs, fromAi, SRC_BLEED);
+        if (groups == 3) return result(Level.EMERGENCY, "BRAIN_BLEED", "뇌졸중·뇌출혈 의심 신호", signs, fromAi, SRC_BLEED, "ACUTE");
         // 3) 심장: 가슴 통증 + 식은땀이나 숨참
         if (c.contains("CHEST") && (c.contains("SWEAT") || c.contains("BREATH")))
-            return result(Level.EMERGENCY, "HEART", "심장 응급일 수 있는 신호", signs, fromAi, SRC_HEART);
-        if (groups == 2) return result(Level.URGENT, "BRAIN_BLEED", "뇌졸중·뇌출혈 의심 신호", signs, fromAi, SRC_BLEED);
-        if (c.contains("CHEST")) return result(Level.URGENT, "HEART", "가슴 통증 신호", signs, fromAi, SRC_HEART);
-        if (!signs.isEmpty()) return result(Level.WATCH, "WATCH", "살펴볼 신호", signs, fromAi, "위험 신호 규칙");
-        return new Result(Level.NONE, "NONE", null, List.of(), null, null, Set.of(), null);
+            return result(Level.EMERGENCY, "HEART", "심장 응급일 수 있는 신호", signs, fromAi, SRC_HEART, "ACUTE");
+        // 4) 외상골절: 넘어졌고 못 일어나거나 뼈·관절을 다침
+        if (c.contains("FALL") && (c.contains("CANT_GET_UP") || c.contains("BONE")) || c.contains("BONE") && c.contains("CANT_GET_UP"))
+            return result(Level.EMERGENCY, "FALL", "낙상·골절 의심 신호", signs, fromAi, SRC_FALL, "FRACTURE");
+        // 5) 안전실종: 지금 길을 잃으심
+        if (c.contains("LOST")) return result(Level.EMERGENCY, "LOST", "길을 잃으셨을 수 있는 신호", signs, fromAi, SRC_LOST, "MISSING");
+        if (groups == 2) return result(Level.URGENT, "BRAIN_BLEED", "뇌졸중·뇌출혈 의심 신호", signs, fromAi, SRC_BLEED, "ACUTE");
+        if (c.contains("CHEST")) return result(Level.URGENT, "HEART", "가슴 통증 신호", signs, fromAi, SRC_HEART, "ACUTE");
+        // 6) 심리고립: 위기 신호는 하나만 있어도, 외로움 + 의욕 저하는 함께
+        if (c.contains("HOPELESS")) return result(Level.URGENT, "CRISIS", "마음이 많이 힘드신 신호", signs, fromAi, SRC_CRISIS, "ISOLATION");
+        if (c.contains("LONELY") && c.contains("LOW_MOOD")) return result(Level.URGENT, "LONELY", "외로움·의욕 저하 신호", signs, fromAi, SRC_MOOD, "ISOLATION");
+        // 7) 인지장애: 날짜·기억 혼동
+        if (c.contains("CONFUSED")) return result(Level.URGENT, "MEMORY", "기억·판단 변화 신호", signs, fromAi, SRC_MEMORY, "COGNITIVE");
+        if (c.contains("FALL") || c.contains("CANT_GET_UP") || c.contains("BONE"))
+            return result(Level.URGENT, "FALL", "넘어짐 신호", signs, fromAi, SRC_FALL, "FRACTURE");
+        if (!signs.isEmpty()) return result(Level.WATCH, "WATCH", "살펴볼 신호", signs, fromAi, "위험 신호 규칙", null);
+        return new Result(Level.NONE, "NONE", null, List.of(), null, null, Set.of(), null, null);
     }
 
-    private static Result result(Level level, String pattern, String title, List<Sign> signs, Set<String> ai, String src) {
-        String action = switch (level) {
-            case EMERGENCY -> "지금 바로 119 · 혼자 운전해서 가지 않기 · 가족에게 함께 알림";
-            case URGENT -> "오늘 안에 진료 · 갑자기 심해지면 바로 119";
-            default -> "가족이 한 번 더 여쭤보기";
+    private static Result result(Level level, String pattern, String title, List<Sign> signs, Set<String> ai, String src, String type) {
+        String action = switch (pattern) {
+            case "FALL" -> level == Level.EMERGENCY ? "지금 바로 119 · 억지로 일으키지 않기 · 가족에게 함께 알림" : "오늘 안에 진료 · 아픈 곳이 붓거나 못 걸으시면 119";
+            case "LOST" -> "통화를 끊지 말고 주변에 보이는 간판·건물 여쭤보기 · 가족이 위치 확인 · 못 찾으면 바로 112";
+            case "MEMORY" -> "가족이 오늘 연락드리기 · 치매안심센터 검진 예약 · 갑자기 심해졌거나 열이 나면 119";
+            case "LONELY" -> "가족이 오늘 전화·방문 · 노인맞춤돌봄 신청으로 정기 안부 늘리기";
+            case "CRISIS" -> "가족이 오늘 꼭 연락·방문 · 혼자 두지 않기 · 자살예방상담전화 109 (24시간)";
+            default -> switch (level) {
+                case EMERGENCY -> "지금 바로 119 · 혼자 운전해서 가지 않기 · 가족에게 함께 알림";
+                case URGENT -> "오늘 안에 진료 · 갑자기 심해지면 바로 119";
+                default -> "가족이 한 번 더 여쭤보기";
+            };
         };
-        return new Result(level, pattern, title, List.copyOf(signs), action, NOTE, Set.copyOf(ai), src);
+        return new Result(level, pattern, title, List.copyOf(signs), action, NOTE, Set.copyOf(ai), src, type);
     }
 
     /** "어지럽진 않아", "안 토했어", "토하지도 않았고" 처럼 아니라고 한 말 */

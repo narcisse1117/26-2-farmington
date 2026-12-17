@@ -125,10 +125,19 @@ public class BuddyService {
         // 2. 뇌졸중·심장 위험 신호: 안부전화 에이전트와 같은 판정 (계획서: 전화와 챗봇은 같은 대화 분석 엔진)
         if (watch != null) {
             var heard = watch.hearChat(seniorId, said);
-            if (heard.level() == com.meonjeobom.incident.calc.RedFlagRules.Level.EMERGENCY) {
-                addRelay(seniorId, "긴급", "봄이와 대화 중 \"" + said + "\"라고 하셨어요.");
-                push(seniorId, "BUDDY", "걱정되는 말씀이에요. 지금 바로 119에 전화하세요. 혼자 운전해서 가지 마시고요. 자녀분들께도 알렸어요.");
-                return view(seniorId, List.of(), true);
+            if (heard.incidentId() != null) {
+                boolean urgent = heard.level() == com.meonjeobom.incident.calc.RedFlagRules.Level.EMERGENCY;
+                addRelay(seniorId, urgent ? "긴급" : "관찰", "봄이와 대화 중 \"" + said + "\"라고 하셨어요.");
+                String reply = switch (heard.type() == null ? "" : heard.type()) {
+                    case "MISSING" -> "괜찮아요, 자녀분들께 바로 알렸어요. 그 자리에 계시고, 주변에 보이는 간판이나 건물을 알려 주시겠어요?";
+                    case "COGNITIVE" -> "그럴 때가 있지요. 자녀분들께 말씀드려서 함께 가까운 치매안심센터 검진을 알아볼게요.";
+                    case "ISOLATION" -> "많이 힘드셨겠어요. 자녀분들께 오늘 꼭 연락드리라고 전했어요."
+                            + (heard.title() != null && heard.title().contains("힘드신") ? " 힘드시면 언제든 109에 전화하시면 이야기를 들어 드려요." : "");
+                    case "FRACTURE" -> "많이 놀라셨죠. 억지로 일어나지 마시고 지금 바로 119에 전화하세요. 자녀분들께도 알렸어요.";
+                    default -> "걱정되는 말씀이에요. 지금 바로 119에 전화하세요. 혼자 운전해서 가지 마시고요. 자녀분들께도 알렸어요.";
+                };
+                push(seniorId, "BUDDY", reply);
+                return view(seniorId, List.of(), urgent);
             }
         }
 

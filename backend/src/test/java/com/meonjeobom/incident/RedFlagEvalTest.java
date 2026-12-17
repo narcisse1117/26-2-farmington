@@ -27,6 +27,10 @@ class RedFlagEvalTest {
         assertThat(neg.rulesOk()).isEqualTo(5);
         assertThat(dia.total()).isEqualTo(10);
         assertThat(dia.rulesOk()).isEqualTo(1);       // 사투리는 낱말 규칙이 거의 못 잡음 → Gemini 가 근거와 함께 보탤 자리
+        // 5대 사고 분별 15문장: 규칙만으로 표준어 12개, 사투리 3개는 Gemini 몫
+        var five = e.groups().stream().filter(g -> g.group().equals("five")).findFirst().orElseThrow();
+        assertThat(five.total()).isEqualTo(15);
+        assertThat(five.rulesOk()).isEqualTo(12);
         assertThat(incidents.openOf(1)).isEmpty();    // 평가는 사고를 열지 않는다
     }
 }

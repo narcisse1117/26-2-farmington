@@ -83,9 +83,14 @@ public class Notifier {
         List<Long> others = author == null ? everyone : everyone.stream().filter(id -> id != author.id()).toList();
         if (index == 0 && item.text().endsWith("사고 대응을 열었어요") && com.meonjeobom.incident.IncidentService.CALL_WATCH.equals(item.who()))
             // 안부전화 에이전트가 연 사고: 119가 먼저. 들은 증상은 잠금 화면에 띄우지 않는다
-            return new Plan(everyone, new PushSender.Push(senior + " · 응급 신호",
+            return new Plan(everyone, new PushSender.Push(senior + (inc.type().admitted || inc.type() == com.meonjeobom.incident.Model.IncidentType.MISSING ? " · 응급 신호" : " · 살펴볼 신호"),
                     (inc.memo("warning") instanceof com.meonjeobom.incident.Model.Warning w && com.meonjeobom.incident.CallWatchAgent.CHAT_VIA.equals(w.via())
-                            ? "말벗 봄이와 대화하다 위험 신호를 들었어요" : "AI 안부전화에서 위험 신호를 들었어요") + ". 부모님께 119를 먼저 안내했어요 · 바로 연락해 보세요", tag, data));
+                            ? "말벗 봄이와 대화하다 위험 신호를 들었어요" : "AI 안부전화에서 위험 신호를 들었어요") + ". " + switch (inc.type()) {
+                        case MISSING -> "길을 잃으셨을 수 있어요 · 지금 전화해 계신 곳을 확인해 주세요";
+                        case COGNITIVE -> "기억·판단 변화가 보여요 · 오늘 연락드리고 검진을 함께 정해요";
+                        case ISOLATION -> "마음이 힘드신 것 같아요 · 오늘 꼭 연락드려 주세요";
+                        default -> "부모님께 119를 먼저 안내했어요 · 바로 연락해 보세요";
+                    }, tag, data));
         if (index == 0 && item.text().endsWith("사고 대응을 열었어요")) {
             String body = (author != null ? author.name() + "님이 " : item.who() + "에서 ") + inc.type().label + " 사고 대응을 열었어요. 할 일을 확인해 주세요";
             return new Plan(others, new PushSender.Push(senior + " · " + inc.type().label, body, tag, data));
