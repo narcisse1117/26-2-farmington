@@ -163,7 +163,13 @@ fun stepsOf(inc: Incident): Pair<List<String>, Int> {
     val now = when {
         inc.stage == "CLOSED" -> names.lastIndex
         missing -> if (inc.lane("PREVENT")?.state == "WAITING") 1 else 2
-        names.size == 5 -> when { chosen == null -> 1; inc.dischargeDate == null -> 2; dischargePast(inc) -> 4; else -> 3 }
+        // 퇴원 준비가 끝나면(가족이 퇴원 뒤 회복 장소를 정함) 회복으로. 퇴원 날이 지나도 회복
+        names.size == 5 -> when {
+            chosen == null -> 1
+            inc.dischargeDate == null -> 2
+            dischargePast(inc) || inc.decisions.any { it.state == "DECIDED" } || inc.rehab?.chosen != null -> 4
+            else -> 3
+        }
         else -> if (chosen == null) 1 else 2
     }
     return names to now
