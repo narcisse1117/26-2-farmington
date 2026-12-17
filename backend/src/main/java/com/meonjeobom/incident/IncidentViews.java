@@ -51,8 +51,11 @@ public final class IncidentViews {
         List<InsuranceLine> ins = new ArrayList<>();
         if (f != null && f.insuranceTotal() > 0)
             ins.add(new InsuranceLine("보험에서 약 " + man(f.insuranceTotal()) + "이 나와요", List.of("진료비 영수증", "진료비 세부내역서")));
+        // 실종을 찾은 뒤: 그날 일을 다시 떠올리게 하지 않는 말로 (수색 역할·'그 자리에 계세요'도 내린다)
+        boolean found = inc.type() == IncidentType.MISSING && inc.memo("foundBy") != null;
+        if (found) who.clear();
         String headline = switch (inc.type()) {
-            case MISSING -> "자녀들이 찾고 있어요";
+            case MISSING -> found ? "자녀들이 곁에서 챙기고 있어요" : "자녀들이 찾고 있어요";
             case COGNITIVE -> "자녀들이 검진을 알아보고 있어요";
             case ISOLATION -> "자녀들이 안부를 챙기고 있어요";
             default -> inc.dischargeDate() != null ? "자녀들이 퇴원 뒤를 준비하고 있어요" : "자녀들이 병원과 간병을 정리하고 있어요";
@@ -63,7 +66,7 @@ public final class IncidentViews {
         String moneyLine = f == null ? null : s != null && "AGREED".equals(s.state()) ? "병원비는 자녀들이 정리했어요" : "병원비는 자녀들이 챙기고 있어요";
         Warning w = warning(inc);
         String heard = w != null && CallWatchAgent.CHAT_VIA.equals(w.via()) ? "봄이와 이야기하다 걱정되는 말씀을 듣고" : "AI 안부전화에서 걱정되는 말씀을 듣고";
-        String alert = w == null ? null : switch (inc.type()) {
+        String alert = w == null || found ? null : switch (inc.type()) {
             case MISSING -> "그 자리에 계세요. " + heard + " 자녀들에게 알렸어요. 곧 전화드려요";
             case COGNITIVE -> null; // 기억 이야기는 어머님께 놀랄 알림을 띄우지 않는다 (자녀가 검진을 챙김)
             case ISOLATION -> heard + " 자녀들에게 오늘 연락드리라고 전했어요"

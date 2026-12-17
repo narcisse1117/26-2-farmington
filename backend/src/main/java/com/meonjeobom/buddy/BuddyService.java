@@ -41,6 +41,8 @@ public class BuddyService {
     /** 앱이 그리는 대화창 */
     public record BuddyView(List<Msg> messages, List<String> quick, String pendingRelay, boolean emergency) {}
 
+    private static final java.util.Set<String> MOOD_BUTTONS = java.util.Set.of(
+            "잘 잤어요", "그저 그래요", "잘 못 잤어요", "잘 먹었어요", "입맛이 없어요", "좋아요", "마음이 힘들어요");
     static final List<String> TREND = List.of("CONFUSION", "AGITATION", "ISOLATION");
     private static final Map<String, String> TREND_LABEL = Map.of(
             "CONFUSION", "헷갈리거나 없는 일을 말씀하심", "AGITATION", "초조하고 불안해하심", "ISOLATION", "외롭다·아무도 없다고 하심");
@@ -78,6 +80,21 @@ public class BuddyService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setWatch(com.meonjeobom.incident.CallWatchAgent watch) { this.watch = watch; }
 
+    /** 실종 뒤 마음 체크 (찾은 뒤 2주, 하루 한 번 평소 안부 질문) */
+    private com.meonjeobom.incident.MoodCheck mood;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setMood(com.meonjeobom.incident.MoodCheck mood) { this.mood = mood; }
+
+    /** 심리고립 노인맞춤돌봄: 생활지원사 첫 방문 날짜를 어머님께 미리 알린다 */
+    private com.meonjeobom.incident.CustomCare customCare;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCustomCare(com.meonjeobom.incident.CustomCare customCare) { this.customCare = customCare; }
+
+    /** 심리고립 복지관 맞춤 연결: 봄이가 좋아하시는 걸 여쭤보고 가까운 곳을 권한다 */
+    private com.meonjeobom.incident.SocialMatch social;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSocial(com.meonjeobom.incident.SocialMatch social) { this.social = social; }
+
     private com.meonjeobom.incident.LifeSignals signals;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setSignals(com.meonjeobom.incident.LifeSignals signals) { this.signals = signals; }
@@ -98,6 +115,28 @@ public class BuddyService {
     /** 대화창 열기. 처음이면 봄이가 최근 이야기로 먼저 말을 건다 */
     public BuddyView open(long seniorId) {
         Deque<Msg> chat = chat(seniorId);
+        String notice = customCare == null ? null : customCare.parentNotice(seniorId);
+        if (notice != null) {
+            if (chat.isEmpty()) push(seniorId, "BUDDY", "안녕하세요, 봄이예요.");
+            push(seniorId, "BUDDY", notice);
+        }
+        String found = social == null ? null : social.parentNotice(seniorId);
+        if (found != null) {
+            if (chat.isEmpty()) push(seniorId, "BUDDY", "안녕하세요, 봄이예요.");
+            push(seniorId, "BUDDY", found);
+        }
+        var sq = social == null ? null : social.ask(seniorId);
+        if (sq != null) {
+            if (chat.isEmpty()) push(seniorId, "BUDDY", "안녕하세요, 봄이예요.");
+            if (sq.text() != null) push(seniorId, "BUDDY", sq.text());
+            return view(seniorId, sq.quick(), false);
+        }
+        var q = mood == null ? null : mood.today(seniorId);
+        if (q != null) {
+            if (chat.isEmpty()) push(seniorId, "BUDDY", "안녕하세요, 봄이예요.");
+            push(seniorId, "BUDDY", q.text());
+            return view(seniorId, q.quick(), false);
+        }
         if (chat.isEmpty()) {
             List<String> f = memory.followUps(seniorId);
             String hello = f.isEmpty()
@@ -115,6 +154,19 @@ public class BuddyService {
         if (signals != null) signals.saw(seniorId, "말벗 봄이 대화");
         push(seniorId, "PARENT", said);
         pending.remove(seniorId);
+
+        // 복지관 연결 질문의 버튼을 누르셨으면 바로 받는다
+        if (social != null && social.isButton(said) && social.waiting(seniorId)) {
+            var r = social.answer(seniorId, said);
+            push(seniorId, "BUDDY", r.text());
+            return view(seniorId, r.quick(), false);
+        }
+
+        // 마음 체크 버튼을 누르셨으면 바로 받는다 (평소 안부 질문의 답)
+        if (mood != null && mood.waiting(seniorId) && MOOD_BUTTONS.contains(said)) {
+            push(seniorId, "BUDDY", mood.answer(seniorId, said));
+            return view(seniorId, List.of(), false);
+        }
 
         // 1. 긴급: 규칙이 먼저 (AI 판단을 기다리지 않음)
         var hit = AccidentRule.match(said);
@@ -144,6 +196,19 @@ public class BuddyService {
                 push(seniorId, "BUDDY", reply);
                 return view(seniorId, List.of(), urgent);
             }
+        }
+
+        // 복지관 연결 질문에 말로 답하셨으면 (긴급·위험 신호가 아니면) 그 답으로 받는다
+        if (social != null && social.waiting(seniorId)) {
+            var r = social.answer(seniorId, said);
+            push(seniorId, "BUDDY", r.text());
+            return view(seniorId, r.quick(), false);
+        }
+
+        // 마음 체크 질문에 말로 답하셨으면 (긴급·위험 신호가 아니면) 그 답으로 받는다
+        if (mood != null && mood.waiting(seniorId)) {
+            push(seniorId, "BUDDY", mood.answer(seniorId, said));
+            return view(seniorId, List.of(), false);
         }
 
         Answer a = ask(seniorId, said);

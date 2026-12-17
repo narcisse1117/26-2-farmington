@@ -133,14 +133,20 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
             }
             if (v != null && !v.quick.isNullOrEmpty()) {
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        v.quick.forEach { q ->
-                            val yes = q.startsWith("응")
-                            QuickReply(q, primary = yes) {
-                                if (yes) run { api.buddyRelay(Session.seniorId, body()) } else run { api.buddyDecline(Session.seniorId) }
+                    // '응, 전해 줘 / 괜찮아' 는 전할지 묻는 버튼, 그 밖(마음 체크 '잘 잤어요' 등)은 그 말로 답한다
+                    val relayAsk = v.quick.any { it.startsWith("응") }
+                    val buttons: @Composable (String) -> Unit = { q ->
+                        val yes = q.startsWith("응")
+                        QuickReply(q, primary = yes) {
+                            when {
+                                yes -> run { api.buddyRelay(Session.seniorId, body()) }
+                                relayAsk -> run { api.buddyDecline(Session.seniorId) }
+                                else -> send(q)
                             }
                         }
                     }
+                    if (v.quick.size <= 2) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { v.quick.forEach { buttons(it) } }
+                    else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { v.quick.forEach { buttons(it) } }
                 }
             }
             if (busy) item { Text("봄이가 생각하는 중…", fontSize = 17.sp, color = C.Sub) }

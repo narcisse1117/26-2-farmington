@@ -42,7 +42,8 @@ class PlanCellsTest {
         IncidentView v = incidents.view(id);
         AgentLane cost = lane(v, AgentKind.COST);
         assertThat(cost.state()).isEqualTo(RunState.DONE);
-        assertThat(cost.findings()).hasSize(4).allMatch(f -> f.source().label().contains("한국사회보장정보원"));
+        // 정부 지원 4가지는 복지로 출처 · 그 밖에 같은 구 동네 안부 서비스 (통합돌봄 자원)
+        assertThat(cost.findings()).filteredOn(f -> !f.text().startsWith("동네 안부 서비스")).hasSize(4).allMatch(f -> f.source().label().contains("한국사회보장정보원"));
         assertThat(v.timeline()).anyMatch(t -> t.who().equals("CARE") && (t.text().contains("고립·안부·마음건강 프로그램") || t.text().contains("주민센터에서 함께")));
         assertThat(v.timeline()).anyMatch(t -> t.who().equals("MEDIATOR") && t.text().startsWith("효도 알림을 켰어요"));
         assertThat(incidents.hyodoNow()).isEqualTo(1);
@@ -56,7 +57,7 @@ class PlanCellsTest {
         incidents.found(id, 101, false);
         incidents.await(id);
         IncidentView v = incidents.view(id);
-        assertThat(lane(v, AgentKind.CARE).findings()).anyMatch(f -> f.text().startsWith("가까운 정신건강 기관"));
+        assertThat(lane(v, AgentKind.CARE).findings()).anyMatch(f -> f.text().startsWith("지역사회 상담 · ") && f.text().contains("정신건강복지센터"));
         assertThat(v.timeline()).anyMatch(t -> t.text().startsWith("많이 놀라셨을 수 있어요"));
     }
 }

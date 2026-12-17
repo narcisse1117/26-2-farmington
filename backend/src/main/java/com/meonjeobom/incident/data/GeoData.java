@@ -30,6 +30,17 @@ public class GeoData {
 
     public String sourceOf(String name) { return file(name).path("source").asText(name); }
 
+    /** 주민센터·행정복지센터 이름: "개포1동주민센터(1층민원실)"처럼 괄호가 붙은 것도 받는다 */
+    static final java.util.regex.Pattern OFFICE = java.util.regex.Pattern.compile(".*(주민센터|행정복지센터)\\s*(\\(.*\\))?$");
+
+    /** 가장 가까운 주민센터·행정복지센터 (한파쉼터 목록에서). 이름 뒤 괄호(민원실 위치·임시청사)는 뗀다 */
+    public Place nearestOffice(Double lat, Double lng) {
+        if (lat == null || lng == null) return null;
+        return nearest("shelter", lat, lng, 1, n -> OFFICE.matcher(n.path("name").asText()).matches()).stream().findFirst()
+                .map(p -> new Place(p.id(), p.name().replaceAll("\\s*\\(.*\\)$", ""), p.gu(), p.addr(), p.tel(), p.lat(), p.lng(), p.km(), p.raw()))
+                .orElse(null);
+    }
+
     public List<Place> nearest(String name, Double lat, Double lng, int n) { return nearest(name, lat, lng, n, p -> true); }
 
     public List<Place> nearest(String name, Double lat, Double lng, int n, Predicate<JsonNode> filter) {

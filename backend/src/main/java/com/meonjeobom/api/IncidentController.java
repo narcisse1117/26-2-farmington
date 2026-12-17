@@ -24,6 +24,9 @@ public class IncidentController {
     private final SseHub sse;
     private final com.meonjeobom.incident.DemoReplay replay;
     private final com.meonjeobom.incident.CallWatchAgent watch;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.MissingKit missingKit;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.MissingSearch missingSearch;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.MoodCheck moodCheck;
 
     // ---------- 1. 동의 ----------
     public record ConsentBody(Boolean health, Boolean insurance, Boolean callSummary) {}
@@ -276,6 +279,9 @@ public class IncidentController {
     @PostMapping("/ops/incidents/reset")
     public java.util.Map<String, Object> reset() {
         incidents.reset();
+        if (missingKit != null) missingKit.reset(); // 실종 신고 정보·경보 확인도 처음 값으로
+        if (missingSearch != null) missingSearch.reset(); // 수색 위치·찾아본 곳
+        if (moodCheck != null) moodCheck.reset(); // 실종 뒤 마음 체크
         return java.util.Map.of("reset", true);
     }
 }

@@ -154,6 +154,39 @@ data class Policy(val insurer: String?, val product: String, val version: String
 /** who: BUDDY(봄이) · PARENT(부모님) */
 data class BuddyMsg(val who: String, val text: String, val at: String)
 data class BuddyView(val messages: List<BuddyMsg>, val quick: List<String>?, val pendingRelay: String?, val emergency: Boolean)
+/** 실종 신고 정보 한 장. key 가 있는 줄만 가족이 고친다 (clothes·height·features·places) */
+data class SearchMember(val id: Long, val name: String, val relation: String?, val sharing: Boolean, val lat: Double?, val lng: Double?,
+                        val at: String?, val kmToSenior: Double?, val role: String?, val me: Boolean)
+data class SearchPlace(val name: String, val lat: Double?, val lng: Double?, val checked: Boolean, val by: String?, val at: String?,
+                       val onSite: Boolean, val suggest: String?, val example: Boolean)
+data class SearchSenior(val lat: Double?, val lng: Double?, val at: String?, val visible: Boolean, val message: String?)
+data class SearchBoard(val incidentId: Long, val active: Boolean, val senior: SearchSenior, val members: List<SearchMember>,
+                       val places: List<SearchPlace>, val brief: String?, val briefAt: String?, val briefs: Int, val note: String)
+/** 심리고립 행정: 노인맞춤돌봄 신청 단계. stage 가 null 이면 아직 준비 전 */
+/** 중재 역할 카드 '주민센터·복지관 담당' (맡았으면 accepted) */
+data class CareOwner(val id: Long, val name: String, val accepted: Boolean)
+data class CareStep(val title: String, val detail: String?, val state: String)
+data class CustomCare(
+    val incidentId: Long, val stage: String?, val using: Boolean, val eligibility: List<String>, val office: String?, val officeKm: Double?,
+    val officeTel: String?, val provider: String?, val providerTel: String?, val assignee: Long?, val assigneeName: String?,
+    val applyDate: String?, val visitDate: String?, val steps: List<CareStep>, val askAlso: List<String> = emptyList(), val note: String,
+    val owner: CareOwner? = null,
+)
+/** 심리고립 비용: 받을 수 있는 정부 지원 (verdict CAN · CHECK · NO) · 동네 안부 서비스 */
+data class SupportProgram(val id: String, val name: String, val what: String, val verdict: String, val verdictText: String, val amount: String?, val where: String, val source: String)
+data class SupportLocal(val name: String, val org: String, val tel: String?, val source: String)
+data class SupportGuide(val incidentId: Long, val income: String?, val question: String, val options: List<String>, val programs: List<SupportProgram>,
+                        val local: List<SupportLocal>, val askAtOffice: List<String>, val note: String)
+data class SocialPlace(val name: String, val kind: String, val addr: String?, val tel: String?, val km: Double,
+                       val kinds: List<String> = emptyList(), val programs: List<String> = emptyList())
+data class SocialMatch(val incidentId: Long, val stage: String?, val like: String?, val label: String?, val place: SocialPlace?,
+                       val nearby: List<SocialPlace> = emptyList(), val assignee: Long?, val assigneeName: String?, val program: String?,
+                       val callScript: String?, val steps: List<CareStep>, val note: String, val owner: CareOwner? = null)
+data class MissingLine(val label: String, val value: String?, val blank: Boolean, val key: String?)
+data class MissingAmber(val issued: Boolean, val text: String, val at: String?, val demo: Boolean)
+data class MissingSheet(val incidentId: Long, val lines: List<MissingLine>, val blanks: Int, val sms: String, val fingerprint: Boolean,
+                        val fingerprintNote: String, val amber: MissingAmber, val example: Boolean, val note: String)
+
 /** kind: 전할 말 · 관찰 · 긴급 */
 data class BuddyRelay(val id: Long, val at: String, val kind: String, val text: String)
 
@@ -292,6 +325,49 @@ interface IncidentService {
     suspend fun incidentReport(@Path("id") id: Long, @Query("guardianId") guardianId: Long): IncidentReport
 
     /** 실종: 경찰에게 들은 진행 상황 → 가족 모두에게 */
+    /** 실종: 112 신고 정보 한 장 · 실종경보 확인 · 지문 사전등록 (가족만) */
+    @GET("api/guardian/incidents/{id}/missing-sheet")
+    suspend fun missingSheet(@Path("id") id: Long, @Query("guardianId") guardianId: Long): MissingSheet
+
+    @GET("api/guardian/incidents/{id}/search")
+    suspend fun searchBoard(@Path("id") id: Long, @Query("guardianId") guardianId: Long): SearchBoard
+
+    @POST("api/guardian/incidents/{id}/search/me")
+    suspend fun searchMe(@Path("id") id: Long, @Body body: Json): SearchBoard
+
+    @POST("api/guardian/incidents/{id}/search/check")
+    suspend fun searchCheck(@Path("id") id: Long, @Body body: Json): SearchBoard
+
+    @GET("api/guardian/incidents/{id}/support")
+    suspend fun support(@Path("id") id: Long): SupportGuide
+
+    @GET("api/guardian/incidents/{id}/social")
+    suspend fun social(@Path("id") id: Long): SocialMatch
+
+    @POST("api/guardian/incidents/{id}/social/take")
+    suspend fun socialTake(@Path("id") id: Long, @Body body: Json): SocialMatch
+
+    @POST("api/guardian/incidents/{id}/social/found")
+    suspend fun socialFound(@Path("id") id: Long, @Body body: Json): SocialMatch
+
+    @POST("api/guardian/incidents/{id}/social/joined")
+    suspend fun socialJoined(@Path("id") id: Long, @Body body: Json): SocialMatch
+
+    @POST("api/guardian/incidents/{id}/support/answer")
+    suspend fun supportAnswer(@Path("id") id: Long, @Body body: Json): SupportGuide
+
+    @GET("api/guardian/incidents/{id}/custom-care")
+    suspend fun customCare(@Path("id") id: Long): CustomCare
+
+    @POST("api/guardian/incidents/{id}/custom-care/apply")
+    suspend fun customCareApply(@Path("id") id: Long, @Body body: Json): CustomCare
+
+    @POST("api/guardian/incidents/{id}/custom-care/applied")
+    suspend fun customCareApplied(@Path("id") id: Long, @Body body: Json): CustomCare
+
+    @POST("api/guardian/incidents/{id}/missing-sheet")
+    suspend fun saveMissingSheet(@Path("id") id: Long, @Body body: Json): MissingSheet
+
     @POST("api/guardian/incidents/{id}/police")
     suspend fun police(@Path("id") id: Long, @Body body: Json): Incident
 
