@@ -84,7 +84,8 @@ public class Notifier {
         if (index == 0 && item.text().endsWith("사고 대응을 열었어요") && com.meonjeobom.incident.IncidentService.CALL_WATCH.equals(item.who()))
             // 안부전화 에이전트가 연 사고: 119가 먼저. 들은 증상은 잠금 화면에 띄우지 않는다
             return new Plan(everyone, new PushSender.Push(senior + " · 응급 신호",
-                    "AI 안부전화에서 위험 신호를 들었어요. 부모님께 119를 먼저 안내했어요 · 바로 연락해 보세요", tag, data));
+                    (inc.memo("warning") instanceof com.meonjeobom.incident.Model.Warning w && com.meonjeobom.incident.CallWatchAgent.CHAT_VIA.equals(w.via())
+                            ? "말벗 봄이와 대화하다 위험 신호를 들었어요" : "AI 안부전화에서 위험 신호를 들었어요") + ". 부모님께 119를 먼저 안내했어요 · 바로 연락해 보세요", tag, data));
         if (index == 0 && item.text().endsWith("사고 대응을 열었어요")) {
             String body = (author != null ? author.name() + "님이 " : item.who() + "에서 ") + inc.type().label + " 사고 대응을 열었어요. 할 일을 확인해 주세요";
             return new Plan(others, new PushSender.Push(senior + " · " + inc.type().label, body, tag, data));

@@ -31,6 +31,8 @@ import java.util.stream.Collectors;
 public class CallWatchAgent {
     private static final Logger log = LoggerFactory.getLogger(CallWatchAgent.class);
     public static final String VIA = "AI 안부전화";
+    /** 계획서: 전화와 챗봇은 같은 대화 분석 엔진. 말벗 봄이 대화도 같은 판정을 거친다 */
+    public static final String CHAT_VIA = "말벗 봄이 대화";
 
     public record Heard(long seniorId, Level level, String title, List<Sign> signs, boolean aiHelped, Long incidentId) {}
 
@@ -55,16 +57,21 @@ public class CallWatchAgent {
     }
 
     /** 부모님이 하신 말만 넣는다 (AI 질문이 섞이면 "토하신 적 있으세요?" 같은 말에 걸린다) */
-    public Heard hear(long seniorId, String parentSaid) {
+    public Heard hear(long seniorId, String parentSaid) { return hear(seniorId, parentSaid, VIA); }
+
+    /** 말벗 봄이 대화에서 부모님이 쓴 말 */
+    public Heard hearChat(long seniorId, String parentSaid) { return hear(seniorId, parentSaid, CHAT_VIA); }
+
+    Heard hear(long seniorId, String parentSaid, String via) {
         String said = parentSaid == null ? "" : parentSaid.trim();
         List<Sign> ai = canAsk(seniorId) ? extract(said) : List.of();
         RedFlagRules.Result r = RedFlagRules.judge(said, ai);
         Long incidentId = null;
         if (r.level() == Level.EMERGENCY) {
             Warning w = new Warning(r.level().name(), r.title(), r.signs().stream().map(Sign::label).toList(),
-                    r.signs().stream().map(Sign::quote).toList(), r.action(), r.note(), r.source(), VIA, LocalDateTime.now(),
+                    r.signs().stream().map(Sign::quote).toList(), r.action(), r.note(), r.source(), via, LocalDateTime.now(),
                     List.copyOf(r.aiSigns()));
-            incidentId = incidents.openFromCall(seniorId, w, sentence(r));
+            incidentId = incidents.openFromCall(seniorId, w, sentence(r, via));
         } else if (r.level() != Level.NONE) {
             try { care.note(seniorId, "안부전화 에이전트", "살펴볼 점 · " + labels(r) + " → " + r.action()); }
             catch (RuntimeException ignored) { /* 등록 안 된 가구 */ }
@@ -106,8 +113,10 @@ public class CallWatchAgent {
     }
 
     /** 가족에게 보이는 한 줄. 숫자가 없는 템플릿이라 키가 없어도 같다 */
-    static String sentence(RedFlagRules.Result r) {
-        return "통화에서 들은 말: " + labels(r) + ". " + r.title() + "라서 119를 먼저 안내하고 가족에게 알렸어요. 응급실 정보는 가족이 이어서 확인해요. " + r.note() + ".";
+    static String sentence(RedFlagRules.Result r) { return sentence(r, VIA); }
+
+    static String sentence(RedFlagRules.Result r, String via) {
+        return (CHAT_VIA.equals(via) ? "대화에서" : "통화에서") + " 들은 말: " + labels(r) + ". " + r.title() + "라서 119를 먼저 안내하고 가족에게 알렸어요. 응급실 정보는 가족이 이어서 확인해요. " + r.note() + ".";
     }
 
     private static String labels(RedFlagRules.Result r) { return r.signs().stream().map(Sign::label).collect(Collectors.joining("·")); }

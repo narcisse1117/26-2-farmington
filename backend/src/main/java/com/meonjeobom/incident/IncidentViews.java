@@ -61,7 +61,9 @@ public final class IncidentViews {
         String sub = inc.admitted() ? "입원 " + days + "일째" : days + "일째";
         Split s = inc.split();
         String moneyLine = f == null ? null : s != null && "AGREED".equals(s.state()) ? "병원비는 자녀들이 정리했어요" : "병원비는 자녀들이 챙기고 있어요";
-        String alert = warning(inc) == null ? null : "지금 바로 119에 전화하세요. AI 안부전화에서 걱정되는 말씀을 듣고 자녀들에게도 알렸어요";
+        Warning w = warning(inc);
+        String alert = w == null ? null : "지금 바로 119에 전화하세요. "
+                + (CallWatchAgent.CHAT_VIA.equals(w.via()) ? "봄이와 이야기하다 걱정되는 말씀을 듣고" : "AI 안부전화에서 걱정되는 말씀을 듣고") + " 자녀들에게도 알렸어요";
         return new SeniorIncidentView(inc.id, inc.type().label, headline, sub, List.copyOf(who), List.copyOf(ins), moneyLine, inc.dischargeDate() != null, alert);
     }
 

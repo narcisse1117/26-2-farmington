@@ -133,6 +133,9 @@ public class ToolBox {
         List<Finding> f = new ArrayList<>();
         if (!items.isEmpty()) f.add(new Finding("만 60세 이상 선별검사 무료 (15~20분) · " + items.get(0).name() + " " + nullToEmpty(near.get(0).tel()), src));
         f.add(new Finding("검진 날 챙길 것: 신분증, 드시는 약(약 봉투), 평소와 달라진 점 메모, 보호자 동행", src));
+        // 계획서 인지장애 대처: 상담 연결 + 갑작스러운 변화는 응급
+        f.add(new Finding("어떻게 대해야 할지 막막하면 치매상담콜센터 1899-9988 (24시간)", Source.of("중앙치매센터 치매상담콜센터")));
+        f.add(new Finding("며칠 사이 갑자기 혼란이 심해지거나 열이 나면 섬망일 수 있어요 · 검진을 기다리지 말고 응급실이나 119", Source.of("응급 안내 규칙 (갑작스러운 변화·발열)")));
         for (JsonNode s : geo.file("dementia_stats").path("items"))
             if (s.path("gu").asText().equals(inc.senior.gu()))
                 f.add(new Finding(inc.senior.gu() + " 65세 이상 치매 추정 " + s.path("rate").asDouble() + "% · 경도인지장애 " + s.path("mciRate").asDouble() + "%",
@@ -267,7 +270,11 @@ public class ToolBox {
             if (r.id().equals("SEVERE_SPECIAL")) inc.memo("severeSpecial", true);
         }
         inc.memo("support", List.copyOf(list));
-        return new Result(f.isEmpty() ? "해당하는 지원 제도를 찾지 못했어요" : "받을 수 있는 지원 제도 " + f.size() + "개를 찾았어요 · 신청은 가족이 해요", f);
+        String headline = f.isEmpty() ? "해당하는 지원 제도를 찾지 못했어요" : "받을 수 있는 지원 제도 " + f.size() + "개를 찾았어요 · 신청은 가족이 해요";
+        // 계획서 할 일 7: 입원 준비물 (지원 제도 개수에는 세지 않음)
+        if (inc.admitted() && inc.dischargeDate() == null)
+            f.add(new Finding("입원 준비물 · 신분증, 드시는 약과 약 봉투, 보험증권 사진, 실내화·세면도구·속옷, 보호자 연락처 메모", Source.of("입원 준비물 체크리스트 (병원 공통 안내)")));
+        return new Result(headline, f);
     }
 
     /** 장기요양 등급 안내 + 가까운 A등급 기관 */
@@ -444,6 +451,10 @@ public class ToolBox {
         for (R r : plan)
             roles.add(new RoleCard(inc.nextId(), r.title(), r.detail(), r.due(), r.who().id(), r.who().name(), null, null, "OPEN", List.of(), null));
         inc.roles(roles);
+        // 계획서 할 일 8: 회사 업무 공백 (입원하는 사고만)
+        if (inc.type().admitted)
+            return Result.of("역할 " + roles.size() + "개 나눔", new Finding("직장에 다니는 자녀 · 가족돌봄휴가 연 10일(무급, 하루 단위) · 길어지면 가족돌봄휴직 연 90일(휴가 포함, 시작 30일 전 신청)",
+                    Source.of("남녀고용평등과 일·가정 양립 지원에 관한 법률 제22조의2")));
         return Result.of("역할 " + roles.size() + "개 나눔");
     }
 
@@ -492,7 +503,8 @@ public class ToolBox {
         if (out != null) {
             list.add(deadline(inc, "장기요양 등급 신청 (퇴원 전)", out.minusDays(1), null, care, wasDone, Source.of("국민건강보험공단 노인장기요양보험")));
             list.add(deadline(inc, "퇴원 · 집 간병인 시작", out, null, care, wasDone, Source.of("퇴원 통보")));
-            list.add(deadline(inc, "퇴원환자 단기 돌봄 신청 (구청)", out.plusDays(14), "퇴원 후 14일 이내", care, wasDone, Source.of("통합돌봄 서비스 자원")));
+            list.add(deadline(inc, "퇴원환자 단기집중서비스 신청 (주민센터)", out.plusDays(14), "퇴원 후 14일 이내", care, wasDone,
+                    Source.of("보건복지부 노인맞춤돌봄 퇴원환자 단기집중서비스 (영양·가사·동행 1개월, 기초생활·차상위·기초연금 독거·고령부부)")));
         }
         list.add(deadline(inc, "실손 보험금 청구", opened.plusYears(3), null, papers, wasDone, Source.of("상법 · 보험금 청구 3년")));
         inc.deadlines(list);

@@ -110,11 +110,12 @@ public class IncidentService {
      */
     public long openFromCall(long seniorId, Warning w, String said) {
         Optional<Incident> open = openOf(seniorId);
-        Incident inc = open.orElseGet(() -> openInternal(seniorId, Incident.CALL_AGENT, IncidentType.ACUTE, "AI 안부전화: " + String.join(", ", w.signs()), null,
-                "AI 안부전화 → 응급 위험 신호 → 급성통증으로 먼저 시작 (가족이 종류를 바꿀 수 있어요)"));
+        String via = w.via() == null ? "AI 안부전화" : w.via();
+        Incident inc = open.orElseGet(() -> openInternal(seniorId, Incident.CALL_AGENT, IncidentType.ACUTE, via + ": " + String.join(", ", w.signs()), null,
+                via + " → 응급 위험 신호 → 급성통증으로 먼저 시작 (가족이 종류를 바꿀 수 있어요)"));
         inc.memo("warning", w);
         inc.say(CALL_WATCH, said);
-        if (open.isPresent()) Orchestrator.event(inc, "AI 안부전화에서 응급 위험 신호 → 경고를 붙임");
+        if (open.isPresent()) Orchestrator.event(inc, via + "에서 응급 위험 신호 → 경고를 붙임");
         changed(inc);
         return inc.id;
     }
@@ -288,6 +289,7 @@ public class IncidentService {
         int reason = t.text().indexOf("못 해요 (");
         if (reason >= 0) return new TimelineItem(t.at(), t.who(), t.text().substring(0, reason + 4));
         if (t.who().equals(CALL_WATCH) && t.text().startsWith("통화에서")) return new TimelineItem(t.at(), t.who(), "AI 안부전화에서 응급 위험 신호 · 가족에게 알렸어요");
+        if (t.who().equals(CALL_WATCH) && t.text().startsWith("대화에서")) return new TimelineItem(t.at(), t.who(), "말벗 대화에서 응급 위험 신호 · 가족에게 알렸어요");
         return t.who().equals(AgentKind.COST.name()) || privateText(t.text(), null) ? new TimelineItem(t.at(), t.who(), FAMILY_ONLY) : t;
     }
 

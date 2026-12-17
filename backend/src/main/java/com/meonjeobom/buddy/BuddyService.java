@@ -73,6 +73,10 @@ public class BuddyService {
     /** 같은 추세 관찰을 일주일에 한 번만 보낸다: seniorId:kind → 보낸 시각 */
     private final Map<String, LocalDateTime> trendSent = new ConcurrentHashMap<>();
     private final AtomicLong ids = new AtomicLong();
+    private com.meonjeobom.incident.CallWatchAgent watch; // 위험 신호 판정 (없으면 낱말 사고 규칙만)
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setWatch(com.meonjeobom.incident.CallWatchAgent watch) { this.watch = watch; }
 
     public BuddyService(ParentMemory memory, CareService care, IncidentService incidents, Profiles profiles, CallSummarizer llm, ObjectMapper json,
                         @Value("${demo.mode:false}") boolean demoMode,
@@ -116,6 +120,16 @@ public class BuddyService {
             addRelay(seniorId, "긴급", "봄이와 대화 중 \"" + said + "\"라고 하셨어요.");
             push(seniorId, "BUDDY", "많이 놀라셨죠. 자녀분들께 바로 알렸어요. 움직이지 마시고, 많이 아프시면 아래 119 버튼을 누르세요.");
             return view(seniorId, List.of(), true);
+        }
+
+        // 2. 뇌졸중·심장 위험 신호: 안부전화 에이전트와 같은 판정 (계획서: 전화와 챗봇은 같은 대화 분석 엔진)
+        if (watch != null) {
+            var heard = watch.hearChat(seniorId, said);
+            if (heard.level() == com.meonjeobom.incident.calc.RedFlagRules.Level.EMERGENCY) {
+                addRelay(seniorId, "긴급", "봄이와 대화 중 \"" + said + "\"라고 하셨어요.");
+                push(seniorId, "BUDDY", "걱정되는 말씀이에요. 지금 바로 119에 전화하세요. 혼자 운전해서 가지 마시고요. 자녀분들께도 알렸어요.");
+                return view(seniorId, List.of(), true);
+            }
         }
 
         Answer a = ask(seniorId, said);

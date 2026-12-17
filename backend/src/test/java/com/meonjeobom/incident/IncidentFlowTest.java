@@ -116,7 +116,7 @@ class IncidentFlowTest {
         // 마감: 담당은 역할을 맡은 사람
         v = incidents.view(id);
         assertThat(v.deadlines()).extracting(Deadline::title).contains("입원 수속", "장기요양 등급 신청 (퇴원 전)",
-                "퇴원 · 집 간병인 시작", "퇴원환자 단기 돌봄 신청 (구청)", "실손 보험금 청구");
+                "퇴원 · 집 간병인 시작", "퇴원환자 단기집중서비스 신청 (주민센터)", "실손 보험금 청구");
         assertThat(v.deadlines()).filteredOn(x -> x.title().equals("실손 보험금 청구")).allMatch(x -> x.owner() == 103L && x.source().label().contains("상법"));
         assertThat(v.deadlines()).filteredOn(x -> x.title().equals("퇴원 · 집 간병인 시작")).allMatch(x -> x.owner() == 102L);
 

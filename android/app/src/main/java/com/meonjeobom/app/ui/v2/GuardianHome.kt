@@ -133,7 +133,7 @@ private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit
                 Text("평소와 같아요", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Spacer(Modifier.height(4.dp))
                 RowGap {
-                    Stat("어제 걸음", "4,820보", Modifier.weight(1f))
+                    Stat("걸음 수", "워치 연결 후", Modifier.weight(1f))
                     Stat("위치", "집", Modifier.weight(1f))
                     Stat("안부 응답", "아침 받음", Modifier.weight(1f))
                 }
@@ -143,19 +143,19 @@ private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("이번 주 위험 요약", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
-                Text("기준선 학습 완료", fontSize = 13.sp, color = C.Gray)
+                Text("워치 연결 후 시작", fontSize = 13.sp, color = C.Gray)
             }
             Spacer(Modifier.height(4.dp))
             RowGap {
                 listOf("정상", "관찰", "주의", "위험").forEach { level ->
-                    val on = level == "관찰"
+                    val on = false // 워치 기준선이 생기면 단계가 켜진다
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) C.OrangeBg else C.Bg).padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text(level, fontSize = 14.sp, color = if (on) C.OrangeInk else C.Gray, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal) }
                 }
             }
-            P("걸음 수가 평소보다 3일째 20% 적어요. 수면과 식사는 평소와 같아요. (예시 값)")
+            P("워치를 연결하면 걸음·수면·심박을 어머니 평소(기준선)와 비교해 알려 드려요. 지금은 안부전화와 봄이 대화로 살펴요.")
         }
         BuddyNotesCard()
         Card {
@@ -278,7 +278,7 @@ fun ReportDetailScreen(type: String, onBack: () -> Unit, onOpened: () -> Unit) {
         }
         Checklist("오늘", listOf("어느 병원인지 확인하기 · 응급실 병상 정보 보내 드려요", "누가 병원에 갈지 정하기 · 가족 3명에게 같은 소식", "입원하면 간병 정하기 · 간호간병통합 병동인지 확인"))
         Checklist("이번 주", listOf("긴급복지 의료지원 신청 · 신청서 초안 만들어 둬요", "보험 확인 → 내가 낼 돈 계산", "가족 분담 정하기"))
-        Checklist("퇴원 후", listOf("재활·방문간호 일정 잡기", "퇴원환자 단기 돌봄 신청 (14일 이내)"))
+        Checklist("퇴원 후", listOf("재활·방문간호 일정 잡기 · 가까운 재활의료기관 연결", "퇴원환자 단기집중서비스 신청 (주민센터, 14일 이내)"))
         if (message != null) P(message!!, 14, C.RedInk)
         Btn(if (busy) "보내는 중…" else "지금 상황 보내기", { IncidentStore.report(type, note, hospital.ifBlank { null }, onOpened) }, enabled = !busy)
         P("AI는 이 메모로 사고 종류만 골라요. 할 일 목록은 정해진 대응 순서에서 나와요.", 13)

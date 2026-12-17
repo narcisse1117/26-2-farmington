@@ -89,7 +89,7 @@ fun FeedTab(inc: Incident?, onCalls: () -> Unit) {
             Card(color = C.Blue) {
                 Text(if (inc != null) "지금 · ${inc.typeLabel} 사고 대응 중" else "오늘의 브리핑 · AI 정리", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(
-                    if (inc != null) inc.timeline.lastOrNull()?.text ?: "사고 대응을 시작했어요" else "어머니는 평소와 같아요. 아침 안부전화를 받으셨고, 오늘 저녁 9시에 다시 전화드려요. (예시)",
+                    if (inc != null) inc.timeline.lastOrNull()?.text ?: "사고 대응을 시작했어요" else "진행 중인 사고가 없어요. 안부전화와 봄이 대화 기록은 아래에서 볼 수 있어요",
                     fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 24.sp,
                 )
             }
@@ -100,7 +100,7 @@ fun FeedTab(inc: Incident?, onCalls: () -> Unit) {
                     if (g != null) FeedItem(g.id, g.name, hhmm(t.at), t.text) else FeedItem(null, laneLabel(t.who), hhmm(t.at), t.text)
                 }
             } else {
-                FeedItem(null, "AI 안부전화", "07:04", "아침 안부전화를 받으셨어요. 평소와 같아요. (예시)")
+                FeedItem(null, "AI 안부전화", "", "통화 결과와 요약은 'AI 통화 기록 보기'에서 볼 수 있어요")
                 FeedItem(null, "혜택 알림", "어제", "받을 수 있는 지원이 생기면 여기에서 알려 드려요.")
             }
             TextLink("AI 통화 기록 보기 ›", onCalls)
@@ -538,7 +538,7 @@ fun HomeCheckScreen(onBack: () -> Unit) {
             }
         }
         Card {
-            H("찾은 곳 4개 (예시)")
+            H("사진 분석 예시 · 로드맵")
             listOf("욕실 · 미끄럼 방지 매트·손잡이 없음" to ("위험" to Tone.RED), "현관 · 문턱 높이 약 3cm" to ("주의" to Tone.ORANGE),
                 "거실 · 바닥에 전선이 지나감" to ("주의" to Tone.ORANGE), "침실 → 화장실 · 밤에 켜지는 등 있음" to ("괜찮음" to Tone.GREEN)).forEach { (t, c) ->
                 Divider()
