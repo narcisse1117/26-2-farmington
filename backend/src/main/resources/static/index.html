@@ -366,6 +366,11 @@ function devPanel() {
       <button data-m="POST" data-p="/api/ops/demo/hyodo"><span>효도 알림 지금 보내기 (원래 매일 19시)</span></button>
       <button data-m="POST" data-p="/api/ops/demo/wander?night=false"><span>평소 범위 밖으로 걷기 · 낮 (가족 알림)</span></button>
       <button data-m="POST" data-p="/api/ops/demo/wander?night=true"><span>평소 범위 밖으로 걷기 · 밤 (실종 대응)</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/amber"><span>경찰 실종경보 발령 흉내 (찾는 중인 실종 사고 · 가족 알림)</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/search-move"><span>형제 수색 움직이기 (처음: 위치 공유 시작 · 다음부터 한 곳씩 찾아봄 · 수색 현황 브리핑)</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/mood-next-day"><span>마음 체크 하루 넘기기 (찾은 뒤 말벗 봄이가 다음 날 안부 질문)</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/custom-care-next"><span>노인맞춤돌봄 다음 단계 (심리고립 · 신청 → 방문 조사 → 선정 → 생활지원사 첫 방문)</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/social-ask"><span>봄이 복지관 질문 다시 (심리고립 · 어머님 앱에서 봄이를 열면 "요즘 뭐 하실 때 제일 즐거우세요?")</span></button>
       <button data-m="POST" data-p="/api/senior/1/sos"><span>부모님 '도와주세요'</span></button>
 </div>
     <h3 style="margin:14px 0 4px;font-size:15px">최근 통화</h3>${rows}

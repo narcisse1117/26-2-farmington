@@ -368,6 +368,18 @@
 
 - 실종 첫 칸 `first.items[0]`이 `마지막 위치 · 20분 전` (위치 공유에 동의하셨을 때만, `lat`·`lng` 있음, 출처 `위치 공유 (가족만)`). 관제(`/api/ops/incidents`)에는 이 칸을 빼고 보낸다
 - 경찰 진행 남기기: `POST /api/guardian/incidents/{id}/police` `{"guardianId":101,"text":"중부경찰서에서 CCTV 확인 중이래요"}` → 진행 기록 "경찰 진행: …" + 다른 가족에게 푸시 "… · 실종 수색 소식". 관제 기록에는 가린다. 실종 사고만
+- 112 신고 정보 한 장 (계획서 표 8 ④ 행정, 가족만): `GET /api/guardian/incidents/{id}/missing-sheet?guardianId=101` → `{lines:[{label, value, blank, key}], blanks, sms, fingerprint, fingerprintNote, amber:{issued, text, at, demo}, example, note}`. 이름·치매 여부·드시는 약(건강 동의 때만)·마지막 위치(위치 공유 때만)는 코드가 채우고, `key`가 있는 칸(clothes 오늘 옷차림 · height 키·체격 · features 생김새 특징 · places 자주 가시던 곳)만 가족이 채운다. `sms`는 112 문자에 붙일 문장(앱은 복사만, 보내지 않음). 실종 사고만
+- 칸 채우기: `POST /api/guardian/incidents/{id}/missing-sheet` `{"guardianId":101,"clothes":"회색 패딩, 검은 바지","fingerprint":true}` → 보낸 칸만 바뀜. 키·특징·자주 가던 곳·지문 사전등록은 부모님마다 저장(다음 사고에도), 옷차림은 이번 사고만. 진행 기록 "실종 신고 정보에 ...을 적었어요"
+- 실종경보 발령 확인: 행정 에이전트(`missingSheet` 도구)가 사고를 열 때 안전Dream 서울 치매 어르신 경보 건수를 기준으로 두고, 3분마다 늘었는지 본다(건수만, 다른 실종자 정보는 읽지 않음). 늘면 진행 기록 "실종경보 확인 · ..." + 가족 모두 푸시 "... · 실종경보 확인". DEMO_MODE 에서는 보지 않는다
+- 시연: `POST /api/ops/demo/amber` → 찾는 중인 실종 사고에 "(시연) 실종경보" 한 번 → `{sent: 건수}`
+- 실종 수색 현황판 (중재, 가족만): `GET /api/guardian/incidents/{id}/search?guardianId=` → 어머님 마지막 위치(보기 허락한 자녀만), 가족 위치·역할, 찾아볼 곳(집 주변 + 자주 가시던 곳), 최근 브리핑
+- `POST .../search/me` `{guardianId, sharing, lat, lng}` 내 위치 공유하며 찾기 (찾거나 닫히면 서버가 지움) · `POST .../search/check` `{guardianId, place}` 여기 찾아봤어요 (300m 안이면 현장 확인) → 중재 에이전트가 수색 현황 브리핑을 가족 모두에게. 관제에는 "수색 브리핑 N번째 · 수색 중 N명 · 찾아본 곳 a/b"만
+- 시연: `POST /api/ops/demo/search-move` → 처음엔 형제 모두 위치 공유 시작, 누를 때마다 한 명이 한 곳에 가서 찾아봄
+- 실종 뒤 마음 체크 (치료·회복): 찾으면 2주 동안 말벗 봄이가 하루 한 번 평소 안부 질문(잠·식사·기분, 그날 일은 묻지 않음) → 말벗 응답의 `quick` 에 답 버튼 3개. 최근 답 중 힘든 날 2일이면 (안부 요약 동의 시) 가족 푸시 + 사고 기록 "마음 체크 · …상담 연결을 권해요" (관제에는 안 감). 동의가 없으면 봄이가 어르신께 직접 권함
+- `GET /api/guardian/incidents/{id}/custom-care` → `{stage(PREP·APPLYING·SENT·SURVEY·SELECTED·VISIT·USING), eligibility[], office, officeKm, provider, providerTel, assignee, assigneeName, applyDate, visitDate, steps[{title, detail, state}], note}` · 심리고립 행정 (노인맞춤돌봄)
+- `POST /api/guardian/incidents/{id}/custom-care/apply` body `{guardianId, assignee?}` → 누가 주민센터에 갈지 (다음 평일, 마감에 올라감) · `POST .../custom-care/applied` body `{guardianId}` → 신청했어요 · 시연: `POST /api/ops/demo/custom-care-next` (단계 넘기기, 선정되면 봄이가 어머님께 첫 방문 날짜를 알림)
+- `GET /api/guardian/incidents/{id}/support` → `{income(BASIC·PENSION·NONE·UNKNOWN·null), question, options[], programs[{id, name, what, verdict(CAN·CHECK·NO), verdictText, amount, where, source}], local[{name, org, tel, source}], askAtOffice[], note}` · 심리고립 비용 (화면에 '고독사·고립'은 쓰지 않음, 원래 사업 이름은 source에만) · `POST .../support/answer` body `{guardianId, answer}` (기초생활수급 · 기초연금만 · 둘 다 아니에요 · 잘 몰라요) → 비용 칸도 다시 씀. custom-care 응답의 `askAlso[]`는 주민센터에서 같이 물어볼 지원
+- `GET /api/guardian/incidents/{id}/social` → `{stage(ASKED·OFFERED·LATER·WANTS·ASKING·FOUND·JOINED·null), like, label, place{name, kind, addr, tel, km, kinds[], programs[]}, nearby[], assignee, assigneeName, program, callScript, steps[{title, detail, state}], note}` · 심리고립 치료·회복 (복지관 맞춤 연결). 봄이가 어머님께 "요즘 뭐 하실 때 제일 즐거우세요?"를 여쭤보고 가까운 복지관을 권한다. `like`·`place`는 어머님이 "좋아요"를 누른 뒤에만, 그 전엔 `nearby`(복지관 2 + 경로당 1) · `POST .../social/take` body `{guardianId}` → 제가 물어볼게요 · `POST .../social/found` body `{guardianId, program}` → 첫 방문 같이 가기 마감 + 봄이가 어머님께 알림 · `POST .../social/joined` body `{guardianId}` · 시연: `POST /api/ops/demo/social-ask` (오늘 다시 여쭤보게)
 
 ### 5-0-4. 계획서 표 8 빈칸 채움
 

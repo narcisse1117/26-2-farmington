@@ -302,6 +302,15 @@ public class IncidentService {
                 .max(Comparator.comparingLong(i -> i.id));
     }
 
+    /** 사고 밖 서비스(노인맞춤돌봄 등)가 사고를 읽고 고친다. 끝나면 화면·저장·알림에 알린다 */
+    public <T> T update(long incidentId, java.util.function.Function<Incident, T> fn) {
+        Incident inc = inc(incidentId);
+        T out;
+        synchronized (inc) { out = fn.apply(inc); }
+        changed(inc);
+        return out;
+    }
+
     public Optional<IncidentView> openView(long seniorId) { return openOf(seniorId).map(this::view); }
     public Optional<SeniorIncidentView> seniorView(long seniorId) { return openOf(seniorId).map(IncidentViews::senior); }
     public IncidentView view(long incidentId) { return view(inc(incidentId)); }
@@ -452,7 +461,7 @@ public class IncidentService {
 
     /** 가족끼리 나누는 투표·분담·간병 기록과 몸 상태 이야기는 관제에 보내지 않는다 */
     static boolean familyPrivate(String text) {
-        return text.startsWith("경찰 진행") || text.contains("투표") || text.contains("분담") || text.contains("간병") && text.contains("기록")
+        return text.startsWith("경찰 진행") || text.startsWith("수색 현황") || text.startsWith("마음 체크 · 최근") || text.startsWith("맞춤돌봄 · ") || text.startsWith("복지관 · ") || text.contains("찾아봤어요") || text.contains("투표") || text.contains("분담") || text.contains("간병") && text.contains("기록")
                 || text.contains("어눌") || text.contains("가슴이") || text.contains("목소리");
     }
 

@@ -28,11 +28,13 @@ import static com.meonjeobom.incident.calc.CostCalculator.won;
 @Component
 public class ToolBox {
     private final GeoData geo;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.MoodCheck moodCheck;
     private final MapLive live;
     private final Profiles profiles;
     private final boolean demoMode;
     @org.springframework.beans.factory.annotation.Autowired private com.meonjeobom.medication.Medications medications;
     @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.data.Welfare welfare;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.MissingKit missingKit;
     private final Map<String, Tool> tools = new LinkedHashMap<>();
 
     public ToolBox(GeoData geo, MapLive live, Profiles profiles, @Value("${demo.mode:false}") boolean demoMode) {
@@ -47,6 +49,7 @@ public class ToolBox {
         tools.put("caregiverPlan", this::caregiverPlan);
         tools.put("painRecheck", this::painRecheck);
         tools.put("lastLocation", this::lastLocation);
+        tools.put("missingSheet", inc -> missingKit == null ? Result.none() : missingKit.sheetTool(inc)); // 실종 신고 정보 한 장 (MissingKit)
         tools.put("dementiaCost", this::dementiaCost);
         tools.put("brainPlan", this::brainPlan);
         tools.put("voucherGuide", this::voucherGuide);
@@ -75,10 +78,14 @@ public class ToolBox {
         tools.put("accidentSpots", this::accidentSpots);
         tools.put("nextEntrance", this::nextEntrance);
         tools.put("missingPrevent", this::missingPrevent);
+        tools.put("wanderCost", this::wanderCost);
+        tools.put("cctvCenter", this::cctvCenter);
         tools.put("nearestFire", this::nearestFire);
         tools.put("coldShelter", this::coldShelter);
         tools.put("recoveryWatch", this::recoveryWatch);
         tools.put("draftForms", this::draftForms);
+        tools.put("customCare", inc -> customCare == null ? Result.none() : customCare.prepare(inc));
+        tools.put("socialMatch", inc -> socialMatch == null ? Result.none() : socialMatch.prepare(inc));
     }
 
     public Map<String, Tool> all() { return Collections.unmodifiableMap(tools); }
@@ -95,7 +102,7 @@ public class ToolBox {
         Object w0 = inc.memo("warning");
         String next = switch (inc.type()) {
             case ISOLATION -> "중재 에이전트가 연락 사다리를 시작해요";
-            case MISSING -> "치료·회복 에이전트가 112·지구대를 찾아요";
+            case MISSING -> "행정 에이전트가 112·지구대를 찾고 신고 정보를 모아요";
             case COGNITIVE -> "치료·회복 에이전트가 지금 할 일을 정리해요";
             default -> "치료·회복 에이전트가 응급실을 찾아요";
         };
@@ -325,8 +332,7 @@ public class ToolBox {
 
     public List<FirstItem> ladder(Incident inc, int step, String resolvedBy) {
         Source src = Source.of("연락 사다리 규칙");
-        Place office = geo.nearest("shelter", inc.senior.lat(), inc.senior.lng(), 1,
-                n -> n.path("name").asText().matches(".*(주민센터|행정복지센터)$")).stream().findFirst().orElse(null);
+        Place office = geo.nearestOffice(inc.senior.lat(), inc.senior.lng());
         String[] state = new String[3];
         for (int i = 0; i < 3; i++) {
             int s = i + 1;
@@ -465,6 +471,9 @@ public class ToolBox {
     }
 
     /** 장기요양 등급 안내 + 가까운 A등급 기관 */
+    /** 심리고립 행정: 노인맞춤돌봄 신청 준비와 단계 (incident/CustomCare) */
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.CustomCare customCare;
+
     /** 행정: 신청이 필요한 제도마다 신청서 초안 (칸은 코드가, 주민번호·계좌는 가족이 직접) */
     Result draftForms(Incident inc) {
         var forms = com.meonjeobom.incident.AdminForms.applicable(inc);
@@ -632,7 +641,7 @@ public class ToolBox {
             case ISOLATION -> List.of(
                     new R("이번 주 찾아뵙기", "집 안 상태도 같이 살펴보기", now.plusDays(3), nearest),
                     new R("매일 안부 전화 당번", "요일을 나눠 맡아요", now.plusDays(1), farthest),
-                    new R("복지관 프로그램 알아보기", "노인맞춤돌봄 신청 포함", now.plusDays(7), middle));
+                    new R(com.meonjeobom.incident.CustomCare.OFFICE_ROLE, "노인맞춤돌봄 신청 · 어머님이 원하시면 복지관 연결 (아래 카드에서 진행)", now.plusDays(7), middle));
         };
         List<RoleCard> roles = new ArrayList<>();
         for (R r : plan)
@@ -713,8 +722,12 @@ public class ToolBox {
         return new Result("두뇌 체조(하루 3문제)를 켰어요" + (r.days().isEmpty() ? "" : " · " + r.trend()), f);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.IsolationSupport isolationSupport;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.SocialMatch socialMatch;
+
     /** 비용 (심리고립): 고독사 예방·사회활동에 쓸 수 있는 정부 지원을 복지로 서비스로 (계획서 표 8 ⑤). 금액이 없는 서비스라 이름·대상만 */
     Result voucherGuide(Incident inc) {
+        if (isolationSupport != null && inc.type() == IncidentType.ISOLATION) return isolationSupport.guide(inc);
         record V(String id, String name, String what) {}
         List<V> list = List.of(
                 new V("WLF00003191", "노인맞춤돌봄서비스", "안부 확인·생활 지원·사회 참여 프로그램"),
@@ -748,12 +761,29 @@ public class ToolBox {
     /** 치료·회복 (실종 뒤): 놀란 마음 돌보기. 진단하지 않고 상담 연결만 (가까운 정신건강 기관·치매안심센터) */
     Result afterFoundCare(Incident inc) {
         List<Finding> f = new ArrayList<>();
-        for (Place p : geo.nearest("mental", inc.senior.lat(), inc.senior.lng(), 1))
-            f.add(new Finding("가까운 정신건강 기관 · " + p.name() + " " + p.km() + "km" + (p.tel() == null ? "" : " ☎ " + p.tel()), Source.of(geo.sourceOf("mental"))));
+        Source mental = Source.of(geo.sourceOf("mental"));
+        // 1순위: 어머님 구의 기초정신건강복지센터 (무료 지역사회 상담). 구에 없으면 가장 가까운 곳
+        String gu = inc.senior.gu();
+        Place center = geo.nearest("mental", inc.senior.lat(), inc.senior.lng(), 1,
+                it -> "기초정신건강복지센터".equals(it.path("kind").asText()) && (gu == null || gu.equals(it.path("gu").asText()))).stream().findFirst()
+                .or(() -> geo.nearest("mental", inc.senior.lat(), inc.senior.lng(), 1, it -> "기초정신건강복지센터".equals(it.path("kind").asText())).stream().findFirst())
+                .orElse(null);
+        String centerName = center == null ? null : (center.gu() == null ? "" : center.gu() + " ") + "정신건강복지센터";
+        if (center != null) {
+            String web = center.raw().path("web").asText("");
+            f.add(new Finding("지역사회 상담 · " + centerName + " (" + center.name() + " 운영) " + center.km() + "km · 무료 상담·방문 상담" + (web.isBlank() ? "" : " · " + web), mental));
+        }
+        boolean dementia = inc.health != null && inc.health.conditions().stream().anyMatch(c -> c.contains("치매") || c.contains("알츠하이머") || c.contains("인지"));
         for (Place p : geo.nearest("dementia", inc.senior.lat(), inc.senior.lng(), 1))
-            f.add(new Finding("치매안심센터 · " + p.name() + " · 길을 잃으신 일이 처음이면 검진도 함께", Source.of("중앙치매센터 치매안심센터 현황")));
-        f.add(new Finding("며칠 동안 잠을 못 주무시거나 밖에 나가기 무서워하시면 상담을 받아 보세요 · 가족도 같이 상담할 수 있어요", Source.of("치료·회복 규칙 (실종 뒤 마음 돌보기)")));
-        return new Result("많이 놀라셨을 수 있어요 · 가까운 상담 기관을 이어 뒀어요", f);
+            f.add(new Finding("치매안심센터 · " + p.name() + (dementia ? " · 가족 상담·헤아림 가족교실도 함께" : " · 길을 잃으신 일이 처음이면 검진도 함께"), Source.of("중앙치매센터 치매안심센터 현황")));
+        f.add(new Finding("상담이 길어지면 정신건강 심리상담 바우처사업 · 문의 129", Source.of("중앙부처 복지서비스 WLF00005567")));
+        boolean checking = moodCheck != null;
+        if (checking) {
+            moodCheck.start(inc.senior.id(), inc.id, centerName);
+            f.add(new Finding("마음 체크 · 2주 동안 말벗 봄이가 하루 한 번 평소 안부처럼 여쭤요 (잠·식사·기분 · 그날 일은 묻지 않아요) · 힘든 날이 이어지면 상담 연결을 권해요 · 진단 아님",
+                    Source.of("치료·회복 규칙 (실종 뒤 마음 돌보기)")));
+        }
+        return new Result("많이 놀라셨을 수 있어요 · " + (centerName == null ? "가까운 상담 기관" : centerName) + "을 이어 뒀어요" + (checking ? " · 2주 마음 체크" : ""), f);
     }
 
     /** 돌발 행동 대처 카드 (상황, 할 일). 일반 대처 요령이고 의학 판단이 아니다 */
@@ -815,6 +845,7 @@ public class ToolBox {
     Result makeDeadlines(Incident inc) {
         if (inc.type() == IncidentType.COGNITIVE) return cognitiveDeadlines(inc);
         if (inc.type() == IncidentType.MISSING) return missingDeadlines(inc);
+        if (inc.type() == IncidentType.ISOLATION) return isolationDeadlines(inc);
         if (!inc.type().admitted) return Result.none();
         Map<String, Boolean> wasDone = new HashMap<>();
         inc.deadlines().forEach(d -> wasDone.put(d.title(), d.done()));
@@ -923,6 +954,79 @@ public class ToolBox {
         f.add(new Finding("치매인식표·치매체크 앱" + (center == null ? "" : " · " + center.name() + " " + center.km() + "km"),
                 Source.of("중앙치매센터 치매안심센터 현황")));
         return new Result("다시 길을 잃지 않게 할 일을 정리했어요", f);
+    }
+
+    /**
+     * 실종 비용 (계획서 표 8 ④ 비용: 실종 방지 기기 보급·통신비 지원 연계).
+     * 배회감지기 대여금액은 복지용구 품목별 제품안내(공단) 그대로, 본인부담은 코드가 계산한다 (일반 15% · 감경 9%·6% · 기초수급 0%).
+     * 등급이 없으면 등급 신청과 치매안심센터 보급 문의로 보낸다. 금액은 가족에게만 (관제는 COST 줄을 지운다).
+     */
+    Result wanderCost(Incident inc) {
+        JsonNode data = geo.file("missing");
+        List<Integer> rents = new ArrayList<>();
+        for (JsonNode d : data.path("items")) if ("대여".equals(d.path("how").asText()) && d.path("rent").asInt() > 0) rents.add(d.path("rent").asInt());
+        if (rents.isEmpty()) return Result.none();
+        int lo = java.util.Collections.min(rents), hi = java.util.Collections.max(rents);
+        Source price = Source.of(data.path("devicesSource").asText("국민건강보험공단 복지용구 품목별 제품안내"));
+        String grade = inc.health == null ? null : inc.health.careGrade();
+        boolean graded = com.meonjeobom.incident.AdminForms.graded(inc.health);
+        List<Finding> f = new ArrayList<>();
+        f.add(new Finding("배회감지기(GPS) 복지용구 대여 " + rents.size() + "개 제품 · 월 " + won(lo) + "~" + won(hi) + " (공단 고시 대여금액)", price));
+        String share = "본인부담 일반 15% 월 " + won(pct(lo, 15)) + "~" + won(pct(hi, 15)) + " · 감경 9% " + won(pct(lo, 9)) + "~ · 6% " + won(pct(lo, 6)) + "~ · 기초생활수급 0원";
+        String headline;
+        if (graded) {
+            f.add(new Finding("장기요양 " + grade + " · " + share, Source.of("국민건강보험공단 노인장기요양보험 복지용구")));
+            f.add(new Finding("복지용구 사업소에 '배회감지기 대여'라고 말하면 돼요 · 장기요양 인정서만 있으면 바로", Source.of("국민건강보험공단 노인장기요양보험 복지용구")));
+            headline = "배회감지기 월 " + won(pct(lo, 15)) + "부터 (본인부담 15%)";
+        } else {
+            f.add(new Finding(("신청 중".equals(grade) ? "장기요양 등급 결정이 나면 " : "장기요양 등급을 받으면 ") + share, Source.of("국민건강보험공단 노인장기요양보험 복지용구")));
+            f.add(new Finding("등급 전에는 전액(월 " + won(lo) + "~) · 구 치매안심센터 무상 보급이 있는지 먼저 물어보세요 (구마다 달라요)", Source.of("보건복지부 치매정책 사업안내")));
+            headline = "등급을 받으면 배회감지기 월 " + won(pct(lo, 15)) + "부터";
+        }
+        Place center = geo.nearest("dementia", inc.senior.lat(), inc.senior.lng(), 1).stream().findFirst().orElse(null);
+        if (center != null) f.add(new Finding("보급 문의 · " + center.name() + " " + center.km() + "km", Source.of("중앙치매센터 치매안심센터 현황")));
+        f.add(new Finding("휴대폰 위치 공유를 늘 켜 두는 통신비 · 기초연금을 받으시면 이동통신요금감면 대상인지 주민센터·복지로에서 확인 (감면액은 복지로 기준)",
+                Source.of("과학기술정보통신부 이동통신요금감면 (복지서비스 WLF00003257)")));
+        return new Result(headline, f);
+    }
+
+    private static int pct(int won, int p) { return (int) Math.round(won * p / 100.0 / 10) * 10; }
+
+    /** 실종 행정: 어머님 구의 통합관제센터 연계 CCTV 수 (행안부). 영상 확인은 경찰이 관제센터에 요청한다 */
+    Result cctvCenter(Incident inc) {
+        String gu = inc.senior.gu() != null ? inc.senior.gu() : geo.guOf(inc.senior.lat(), inc.senior.lng());
+        JsonNode data = geo.file("missing");
+        int n = gu == null ? 0 : data.path("cctv").path(gu).asInt(0);
+        if (n == 0) return Result.none();
+        return new Result(null, List.of(new Finding(gu + " 통합관제센터 CCTV " + String.format("%,d", n) + "대 · 112 신고 때 \"관제센터 CCTV 확인해 주세요\"라고 요청하세요 (영상은 경찰만 봐요)",
+                Source.of(data.path("cctvSource").asText("행정안전부 통합관제센터 CCTV 운영현황")))));
+    }
+
+    /** 심리고립: 가족이 노인맞춤돌봄 신청을 맡으면 '주민센터 신청', 선정되면 '생활지원사 첫 방문' */
+    Result isolationDeadlines(Incident inc) {
+        List<Deadline> list = new ArrayList<>();
+        String st = inc.memoText("cc:stage");
+        var s = st == null ? null : com.meonjeobom.incident.CustomCare.Stage.valueOf(st);
+        if (s != null && s != com.meonjeobom.incident.CustomCare.Stage.PREP && s != com.meonjeobom.incident.CustomCare.Stage.USING) {
+            Long by = inc.memoText("cc:by") == null ? null : Long.valueOf(inc.memoText("cc:by"));
+            String office = inc.memoText("cc:office");
+            Source src = Source.of("보건복지부 노인맞춤돌봄서비스 (읍면동 신청 → 30일 안 결정)");
+            String t1 = "노인맞춤돌봄 신청 · " + (office == null ? "주민센터" : office) + " 방문";
+            list.add(deadline(inc, t1, LocalDate.parse(inc.memoText("cc:applyDate")), null, by,
+                    Map.of(t1, s.ordinal() >= com.meonjeobom.incident.CustomCare.Stage.SENT.ordinal()), src));
+            if (inc.memoText("cc:visitDate") != null) {
+                String t2 = "생활지원사 첫 방문 (가능하면 함께)";
+                list.add(deadline(inc, t2, LocalDate.parse(inc.memoText("cc:visitDate")), null, by,
+                        Map.of(t2, s == com.meonjeobom.incident.CustomCare.Stage.VISIT), src));
+            }
+        }
+        // 치료·회복: 복지관 연결 (봄이가 여쭤보고 어머님이 좋다고 하신 뒤)
+        Source social = Source.of("말벗 봄이 · " + geo.sourceOf("social"));
+        for (String[] r : com.meonjeobom.incident.SocialMatch.deadlineRows(inc))
+            list.add(deadline(inc, r[0], LocalDate.parse(r[1]), r[2], r[3] == null ? null : Long.valueOf(r[3]), Map.of(r[0], Boolean.parseBoolean(r[4])), social));
+        if (list.isEmpty()) return Result.none();
+        inc.deadlines(list);
+        return Result.of("마감 " + list.size() + "개를 정리했어요");
     }
 
     /** 실종: 찾은 뒤에만 마감이 생긴다 (지문 사전등록 · 배회감지기 · 검진) */

@@ -103,6 +103,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
         }
         H(when {
             searching -> "어머니를 찾고 있어요"
+            missing && !inc.admitted -> "어머니를 찾았어요\n다시 길을 잃지 않게 준비해요"
             !missing && names.size == 5 && now == 4 && dischargePast -> "어머니는 퇴원하고\n회복 중이세요"
             inc.admitted && inc.dischargeDate != null && !dischargePast -> "어머니는 ${monthDay(inc.dischargeDate)}에\n퇴원하실 예정이에요"
             inc.admitted && inc.hospital != null -> "어머니는 ${inc.hospital}에\n입원해 계세요"
@@ -136,7 +137,13 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
                         Modifier.weight(1f), bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE), fontSize = 15)
                 }
             }
-            val roleStage = missing || names.size != 5 || now <= 2
+            if (searching) MissingSheetCard(inc)
+            if (searching) SearchBoardCard(inc)
+            // 실종: 수색 역할(집 주변 찾기 등)은 찾는 동안만 · 찾은 뒤 다치셨으면(입원) 그대로
+            val roleStage = if (missing) searching || inc.admitted else names.size != 5 || now <= 2
+            if (inc.type == "ISOLATION") CustomCareCard(inc) { nav.open("forms") }
+            if (inc.type == "ISOLATION") SupportCard(inc)
+            if (inc.type == "ISOLATION") SocialCard(inc)
             MyTaskCard(inc, me, offer = roleStage)
             // 퇴원 뒤 재활 (팀원 기능): 퇴원 준비·회복 단계에서 보인다
             if (now >= names.size - 2) inc.rehab?.let { RehabCard(it) }
@@ -145,6 +152,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
                     val date = LocalDate.now().plusDays(4).toString()
                     IncidentStore.act(nav.decision) { api, m -> api.discharge(inc.incidentId, body("guardianId" to m, "date" to date)) }
                 }, bg = C.Bg, fg = C.Blue, border = C.BlueLine)
+            if (missing && !searching && !inc.admitted) AfterFoundCard(inc)
             // 4. 가족은 누가 무엇을
             FamilyCard(inc, me, nav)
             // 5. 나머지는 탭 하나로
@@ -561,7 +569,10 @@ private fun FamilyCard(inc: Incident, me: Long, nav: IncidentNav) {
             if (i > 0) Divider()
             val doing = inc.roles.filter { it.assignee == f.id && it.state != "DONE" }.map { it.title }
             val asked = inc.roles.filter { it.assignee == null && it.suggested == f.id && it.state != "DONE" }.map { it.title }
-            val text = when {
+            // 실종을 찾은 뒤(안 다치심): 수색 역할은 끝났고, 다시 길을 잃지 않게 할 일(마감)을 보여 준다
+            val afterFound = inc.type == "MISSING" && !inc.admitted && foundYet(inc)
+            val todo = inc.deadlines.filter { it.owner == f.id && !it.done }.map { it.title + (it.dueLabel?.let { d -> " · $d" } ?: "") }
+            val text = if (afterFound) (todo.joinToString("\n").ifEmpty { "맡은 일 없음" }) + if (f.id == me) " (나)" else "" else when {
                 doing.isNotEmpty() -> doing.joinToString(" · ")
                 asked.isNotEmpty() -> asked.first() + " 제안받음 · 답 기다리는 중"
                 inc.roles.any { it.assignee == f.id } -> "맡은 일 끝"
@@ -569,7 +580,7 @@ private fun FamilyCard(inc: Incident, me: Long, nav: IncidentNav) {
             } + if (f.id == me) " (나)" else ""
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 Text(f.name.takeLast(2), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.width(52.dp))
-                Text(text, fontSize = 15.sp, color = if (doing.isEmpty() && asked.isNotEmpty()) C.OrangeInk else C.Sub, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+                Text(text, fontSize = 15.sp, color = if (!afterFound && doing.isEmpty() && asked.isNotEmpty()) C.OrangeInk else C.Sub, lineHeight = 21.sp, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -725,9 +736,22 @@ private fun LadderCard(inc: Incident) {
     }
 }
 
+/** 실종을 찾은 뒤 (안 다치심): 치료·회복(상담 연계·마음 체크) · 비용(배회감지기·통신비) · 예방(지문 등록 등)을 바로 보여 준다 */
 @Composable
-private fun LaneRow(lane: AgentLane) {
-    var open by remember { mutableStateOf(false) }
+private fun AfterFoundCard(inc: Incident) {
+    val lanes = listOf("CARE", "COST", "PREVENT").mapNotNull { a -> inc.lane(a)?.takeIf { it.state != "SKIPPED" } }
+        .map { l -> if (l.agent == "PREVENT") l.copy(findings = l.findings.filter { !isDetect(it.text) }) else l }
+    if (lanes.isEmpty()) return
+    Card(color = C.BlueBg2) {
+        Text("찾은 뒤 에이전트가 준비한 것", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+        P("눌러서 자세히 보기", 12, C.Dim)
+        lanes.forEachIndexed { i, l -> if (i > 0) Divider(); LaneRow(l, startOpen = l.agent == "CARE") }
+    }
+}
+
+@Composable
+private fun LaneRow(lane: AgentLane, startOpen: Boolean = false) {
+    var open by remember { mutableStateOf(startOpen) }
     Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(lane.label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink)

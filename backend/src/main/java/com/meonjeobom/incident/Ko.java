@@ -13,6 +13,16 @@ public final class Ko {
         return word + (jong == 0 || jong == 8 ? "로" : "으로");
     }
 
+    /** 받침 보고 '이/가'를 붙인다. 끝의 괄호 설명("(무료)")은 건너뛰고 본다. 한글로 끝나지 않으면 '이' */
+    public static String iGa(String word) {
+        if (word == null || word.isEmpty()) return "";
+        String core = word.replaceAll("\\s*\\([^)]*\\)\\s*$", "");
+        if (core.isEmpty()) core = word;
+        char c = core.charAt(core.length() - 1);
+        if (c < 0xAC00 || c > 0xD7A3) return word + "이";
+        return word + ((c - 0xAC00) % 28 == 0 ? "가" : "이");
+    }
+
     /** 응급실 이름: '재단법인○○재단' 같은 법인 이름을 떼고 병원 이름만 */
     public static String shortName(String name) {
         if (name == null) return null;

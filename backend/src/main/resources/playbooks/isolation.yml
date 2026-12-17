@@ -16,11 +16,11 @@ steps:
   - id: admin
     agent: ADMIN
     needs: [first]
-    tools: [supportPrograms, draftForms]       # 노인맞춤돌봄, 통합돌봄 상담 + 신청서 초안
+    tools: [supportPrograms, draftForms, customCare]   # 지원 제도 + 신청서 초안 + 노인맞춤돌봄 신청 준비(주민센터·담당 기관·단계) · 칸 제목은 마지막 도구
   - id: care
     agent: CARE
     needs: [first]
-    tools: [homecareCenters, socialPrograms]   # 정신건강복지센터 (mental.json) + 같은 구 고립가구·안부확인·마음건강 프로그램 (통합돌봄 자원)
+    tools: [homecareCenters, socialPrograms, socialMatch]   # 정신건강복지센터 (mental.json) + 같은 구 안부·마음건강 프로그램 (통합돌봄 자원) + 가까운 복지관·경로당 맞춤 매칭 (봄이가 여쭤봄) · 칸 제목은 마지막 도구
   # 계획서 표 8 ⑤ 비용: 고독사 예방 바우처·사회활동 지원 안내 (복지로)
   - id: cost
     agent: COST
