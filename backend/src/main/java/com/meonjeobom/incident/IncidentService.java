@@ -9,6 +9,7 @@ import com.meonjeobom.incident.calc.SplitCalculator;
 import com.meonjeobom.incident.data.Profiles;
 import com.meonjeobom.incident.engine.Playbook;
 import com.meonjeobom.incident.engine.PlaybookRunner;
+import com.meonjeobom.incident.engine.Tool;
 import com.meonjeobom.incident.llm.Explainer;
 import com.meonjeobom.incident.llm.TypeClassifier;
 import com.meonjeobom.incident.tool.ToolBox;
@@ -253,7 +254,7 @@ public class IncidentService {
         return all().stream().map(v -> new IncidentView(v.incidentId(), v.seniorId(), v.seniorName(), v.type(), v.typeLabel(), v.admitted(), v.stage(),
                 v.running(), v.openedAt(), v.openedBy(), null, v.hospital(), v.dischargeDate(), v.first(), opsLanes(v.agents()), null, v.roles(), List.of(),
                 v.deadlines(), null, v.family(), v.timeline().stream().map(IncidentService::opsLine).toList(), v.orchestrator(),
-                IncidentViews.opsWarning(v.warning()))).toList();
+                IncidentViews.opsWarning(v.warning()), IncidentViews.opsRehab(v.rehab()))).toList();
     }
     public Map<String, Object> agentsForOps(long incidentId) {
         Incident i = inc(incidentId);
@@ -500,6 +501,12 @@ public class IncidentService {
                 inc.say(AgentKind.MEDIATOR.name(), "모두 " + option + "안 · " + Ko.ro(picked.title()) + " 정해졌어요");
                 inc.memo("decidedLocation", picked.title());
                 inc.stage(Stage.DISCHARGE);
+                // 장소가 정해지면 치료·회복 에이전트가 그에 맞춰 재활 일정을 다시 짠다
+                Tool rehab = tools.all().get("rehabPlan");
+                if (rehab != null && inc.memo("rehab") != null) {
+                    Tool.Result r = rehab.run(inc);
+                    if (r.headline() != null) inc.say(AgentKind.CARE.name(), r.headline());
+                }
             }
         }
         changed(inc);

@@ -29,7 +29,7 @@ steps:
   - id: care_discharge
     agent: CARE
     when: DISCHARGE
-    tools: [homecareCenters]
+    tools: [rehabPlan, homecareCenters]
   - id: cost_discharge
     agent: COST
     when: DISCHARGE

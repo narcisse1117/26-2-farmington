@@ -41,6 +41,12 @@ public final class Model {
         public FirstItem(String name, String detail, Double lat, Double lng, String tel, Source source) { this(name, detail, lat, lng, tel, source, null); }
     }
 
+    /**
+     * 퇴원 뒤 재활 연결 (치료·회복 에이전트). places: 복지부 지정 회복기 재활의료기관과 집 근처 재택의료·가정간호·방문간호 (공공데이터).
+     * chosen: 가족이 고른 퇴원 뒤 장소 (결정 카드 제목, 고르기 전엔 null). roadmap: 그에 맞춘 재활 일정 (코드 템플릿)
+     */
+    public record Rehab(String chosen, List<FirstItem> places, List<String> roadmap) {}
+
     /** 첫 칸 카드. chosen = 자녀가 고른 항목 이름 */
     public record First(String title, List<FirstItem> items, String chosen) {}
 

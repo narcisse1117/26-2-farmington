@@ -40,7 +40,7 @@ steps:
   - id: care_discharge
     agent: CARE
     when: DISCHARGE
-    tools: [homecareCenters]                   # 요양병원 vs 집 + 방문 재활
+    tools: [rehabPlan, homecareCenters]        # 재활 기관 연결 + 요양병원 vs 집 + 방문 재활
   - id: cost_discharge
     agent: COST
     when: DISCHARGE

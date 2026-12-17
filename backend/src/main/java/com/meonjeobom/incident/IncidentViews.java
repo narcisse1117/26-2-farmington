@@ -21,7 +21,7 @@ public final class IncidentViews {
                                LocalDate dischargeDate, First first, List<AgentLane> agents, String medCard,
                                List<RoleCard> roles, List<DecisionCard> decisions, List<Deadline> deadlines,
                                Money money, List<Guardian> family, List<TimelineItem> timeline, Orchestrator.View orchestrator,
-                               Warning warning) {}
+                               Warning warning, Rehab rehab) {}
 
     public record Who(String name, String doing) {}
     public record InsuranceLine(String text, List<String> docs) {}
@@ -30,13 +30,18 @@ public final class IncidentViews {
     public record SeniorIncidentView(long incidentId, String typeLabel, String headline, String sub, List<Who> who,
                                      List<InsuranceLine> insurance, String moneyLine, boolean recovering, String alert) {}
 
+    static Rehab rehab(Incident inc) { return inc.memo("rehab") instanceof Rehab r ? r : null; }
+
+    /** 관제: 공공기관 목록만. 가족이 고른 장소와 일정은 가족 일이라 보내지 않는다 */
+    static Rehab opsRehab(Rehab r) { return r == null ? null : new Rehab(null, r.places(), List.of()); }
+
     public static IncidentView guardian(Incident inc, boolean running) {
         Facts facts = inc.facts();
         Money money = facts == null ? null : new Money(facts, inc.contributions(), inc.split(), MONEY_NOTE);
         return new IncidentView(inc.id, inc.senior.id(), inc.senior.name(), inc.type().name(), inc.type().label, inc.admitted(),
                 inc.stage().name(), running, inc.openedAt, inc.openedBy, inc.note, inc.hospital(), inc.dischargeDate(), inc.first(),
                 inc.lanes(), inc.memoText("medCard"), inc.roles(), inc.decisions(), inc.deadlines(), money, inc.family, inc.timeline(),
-                Orchestrator.view(inc, running), warning(inc));
+                Orchestrator.view(inc, running), warning(inc), rehab(inc));
     }
 
     public static SeniorIncidentView senior(Incident inc) {

@@ -316,6 +316,23 @@
  "at": "2026-12-17T09:02:10", "aiSigns": []}   // aiSigns: Gemini가 근거와 함께 보탠 증상 코드
 ```
 
+`rehab` (퇴원 통보 뒤 치료·회복 에이전트가 채움, 그 전엔 null):
+
+```json
+{"chosen": "집 + 외래 재활",            // 결정 카드에서 가족이 고른 장소. 고르기 전엔 null
+ "places": [                             // FirstItem 모양. detail = 종류 · 구 · 거리
+   {"name": "청담병원", "detail": "회복기 재활의료기관 · 강남구 · 5.0km", "lat": 37.52072, "lng": 127.04561, "tel": "02-2104-2000",
+    "source": {"label": "보건복지부 제3기 재활의료기관 지정 (2026.3~2029.2) · 위치 카카오 지도"}},
+   {"name": "국립중앙의료원", "detail": "가정간호 · 중구 · 1.5km", "...": "..."},
+   {"name": "나무방문간호센터", "detail": "방문간호 · 중구 · 1.7km", "...": "..."}],
+ "roadmap": ["1~4주 · 청담병원 외래 재활 · 가족 동행 (차로 21분)", "집에서 · 국립중앙의료원 (가정간호) · 나무방문간호센터 (방문간호)",
+             "퇴원 뒤 14일 안 · 주민센터 통합돌봄 상담 (퇴원 환자 돌봄 연결)", "5~12주 · AI 안부전화로 걷기·식사·약 경과 확인"]}
+```
+
+- 기관: 복지부 지정 회복기 재활의료기관 가까운 2곳 + 재택의료·가정간호 1곳 + 방문간호 1곳 (`static/data/rehab.json`, `data-tools/build_rehab.py`)
+- 고르기 전 `roadmap`은 두 길을 함께, 가족이 결정 카드에서 고르면 그 길로 다시 짜고 타임라인에 "재활 일정을 짰어요 · …" (치료·회복)
+- 관제(`/api/ops/incidents`)에는 `places`만 가고 `chosen`·`roadmap`은 비운다 (가족이 정한 일)
+
 ### 5-0. 종합 에이전트 (`orchestrator`, 사고 화면·관제에 같이 옴)
 
 `{label:"종합", headline, trigger, playbook, steps:[{id, agent, agentLabel, when, whenLabel, needs:[stepId], state}], handoffs:[{from, fromLabel, to, toLabel, what}], events:["20:57 퇴원 통보가 오면 → 급성통증 4단계 계획 · …"]}`

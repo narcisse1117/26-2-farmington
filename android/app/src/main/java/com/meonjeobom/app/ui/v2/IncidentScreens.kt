@@ -88,6 +88,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
         H(if (missing) "어머니를 찾고 있어요" else "어머니 사고 대응", 22)
         Message()
         inc.warning?.let { WarningCard(it) }
+        inc.rehab?.let { RehabCard(it) }
 
         // 첫 칸
         val first = inc.first
@@ -636,6 +637,30 @@ fun TimelineScreen(onBack: () -> Unit) {
 
 /** 종합 에이전트 카드: 시작 이유, 단계 흐름(의존 깊이별), 넘겨주는 것, 다시 짠 기록 */
 /** 안부전화 에이전트가 통화에서 위험 신호를 듣고 연 사고: 무엇을 들었는지, 지금 할 일, 진단이 아니라는 말 */
+/** 퇴원 뒤 재활 연결: 일정(가족이 고른 장소에 맞춤)과 공공데이터에서 찾은 기관, 전화 연결 */
+@Composable
+private fun RehabCard(r: com.meonjeobom.app.data.Rehab) {
+    val context = LocalContext.current
+    Card(color = C.BlueBg2, border = C.BlueLine) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("퇴원 뒤 재활 · 치료·회복 에이전트", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
+            if (r.chosen != null) Chip(r.chosen, Tone.GREEN)
+        }
+        r.roadmap.forEachIndexed { i, t -> P("${i + 1}. $t", 15, C.Ink) }
+        Spacer(Modifier.height(4.dp))
+        r.places.forEach { p ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(p.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+                    if (p.detail != null) P(p.detail, 13)
+                }
+                if (p.tel != null) SmallBtn("전화", { dial(context, p.tel) }, primary = false)
+            }
+        }
+        r.places.mapNotNull { it.source?.label }.distinct().forEach { SourceChip("출처: $it") }
+    }
+}
+
 @Composable
 private fun WarningCard(w: com.meonjeobom.app.data.IncidentWarning) {
     val context = LocalContext.current

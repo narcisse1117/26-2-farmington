@@ -51,6 +51,7 @@ public class ToolBox {
         tools.put("compareHospitals", this::compareHospitals);
         tools.put("durElderly", this::durElderly);
         tools.put("homecareCenters", this::homecareCenters);
+        tools.put("rehabPlan", this::rehabPlan);
         tools.put("detectConflicts", this::detectConflicts);
         tools.put("makeRoles", this::makeRoles);
         tools.put("makeDecisions", this::makeDecisions);
@@ -348,6 +349,57 @@ public class ToolBox {
             return new Result("퇴원 후 회복은 " + place + "을 권해요 · 집에서 하면 " + (inc.type() == IncidentType.ACUTE ? "외래 재활" : "방문 재활") + "이 필요해요", f);
         }
         return new Result("집 근처에서 도움받을 수 있는 곳 " + f.size() + "곳", f);
+    }
+
+    /**
+     * 퇴원 뒤 재활 연결 (계획서 할 일 21 · 회복 관리 화면의 연계 기관).
+     * 기관: 복지부 지정 회복기 재활의료기관 가까운 2곳 + 집 근처 재택의료·가정간호 1곳 + 방문간호 1곳 (static/data/rehab.json).
+     * 일정: 가족이 결정 카드에서 장소를 고르기 전엔 두 길을 함께 보여 주고, 고르면 그 길로 짠다 (숫자·문장은 코드 템플릿).
+     */
+    Result rehabPlan(Incident inc) {
+        Double lat = inc.senior.lat(), lng = inc.senior.lng();
+        List<FirstItem> places = new ArrayList<>();
+        List<Place> hosp = geo.nearest("rehab", lat, lng, 2, n -> n.path("kind").asText().contains("회복기"));
+        List<Place> home = geo.nearest("rehab", lat, lng, 1, n -> !n.path("kind").asText().contains("회복기")
+                && (n.path("kind").asText().contains("재택의료") || n.path("kind").asText().contains("가정간호")));
+        List<Place> visit = geo.nearest("rehab", lat, lng, 1, n -> n.path("kind").asText().equals("방문간호"));
+        for (Place p : hosp) places.add(rehabItem(p));
+        for (Place p : home) places.add(rehabItem(p));
+        for (Place p : visit) places.add(rehabItem(p));
+        if (hosp.isEmpty()) return Result.of("가까운 재활 기관을 찾지 못했어요 · 퇴원하는 병원 사회복지팀에 물어봐 주세요");
+
+        String chosen = inc.memoText("decidedLocation");
+        Place h1 = hosp.get(0);
+        String homeLine = (home.isEmpty() ? "" : home.get(0).name() + " (" + home.get(0).raw().path("kind").asText() + ")")
+                + (visit.isEmpty() ? "" : (home.isEmpty() ? "" : " · ") + visit.get(0).name() + " (방문간호)");
+        String apply = "퇴원 뒤 14일 안 · 주민센터 통합돌봄 상담 (퇴원 환자 돌봄 연결)";
+        String watch = "5~12주 · AI 안부전화로 걷기·식사·약 경과 확인";
+        List<String> roadmap;
+        if (chosen == null) {
+            roadmap = List.of("가족이 고르면 일정이 정해져요 · 입원 재활이면 " + h1.name() + ", 집이면 " + h1.name() + " 외래" + (homeLine.isEmpty() ? "" : "와 " + homeLine),
+                    apply);
+        } else if (chosen.contains("집")) {
+            roadmap = List.of("1~4주 · " + h1.name() + " 외래 재활 · 가족 동행 (차로 " + minutes(h1.km()) + "분)",
+                    homeLine.isEmpty() ? "집에서 · 가까운 방문 재활은 통합돌봄 상담에서 연결" : "집에서 · " + homeLine,
+                    apply, watch);
+        } else {
+            roadmap = List.of("1~4주 · 입원 재활 · 회복기 재활의료기관 " + h1.name() + " (복지부 지정 · " + h1.km() + "km)",
+                    "5주부터 · 집으로" + (homeLine.isEmpty() ? "" : " · " + homeLine),
+                    apply, watch);
+        }
+        inc.memo("rehab", new Rehab(chosen, List.copyOf(places), roadmap));
+        List<Finding> f = new ArrayList<>();
+        for (FirstItem it : places) f.add(new Finding(it.name() + " · " + it.detail(), it.source()));
+        if (chosen == null) return new Result("재활 기관 " + places.size() + "곳을 찾았어요 · 퇴원 뒤 장소를 고르면 일정을 짜요", f);
+        return new Result("재활 일정을 짰어요 · " + roadmap.get(0), f);
+    }
+
+    private static long minutes(double km) { return Math.max(3, Math.round(km * 4 + 1)); }
+
+    private static FirstItem rehabItem(Place p) {
+        String src = p.raw().path("source").asText("재활 기관");
+        return new FirstItem(p.name(), p.raw().path("kind").asText() + " · " + (p.gu() == null ? "" : p.gu() + " · ") + p.km() + "km",
+                p.lat(), p.lng(), p.tel() == null || p.tel().isBlank() ? null : p.tel(), Source.of(src));
     }
 
     // =====================================================================

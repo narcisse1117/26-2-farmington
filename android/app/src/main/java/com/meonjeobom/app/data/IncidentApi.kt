@@ -62,9 +62,13 @@ data class Incident(
     val money: Money?, val family: List<FamilyMember>, val timeline: List<TimelineItem>,
     val orchestrator: Orchestrator? = null,
     val warning: IncidentWarning? = null,
+    val rehab: Rehab? = null,
 ) {
     fun lane(agent: String): AgentLane? = agents.firstOrNull { it.agent == agent }
 }
+
+/** 퇴원 뒤 재활 연결 (치료·회복 에이전트). chosen: 가족이 고른 장소 (고르기 전 null). places: 복지부 지정 재활의료기관·재택의료·방문간호 */
+data class Rehab(val chosen: String?, val places: List<FirstItem>, val roadmap: List<String>)
 
 /** 안부전화 에이전트의 위험 신호 경고 (판정은 서버 코드 규칙, 진단이 아니라 경고) */
 data class IncidentWarning(

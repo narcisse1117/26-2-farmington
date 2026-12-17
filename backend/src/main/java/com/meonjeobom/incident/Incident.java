@@ -105,7 +105,8 @@ public class Incident {
             "ladderStep", new com.fasterxml.jackson.core.type.TypeReference<Integer>() {},
             "coverageCount", new com.fasterxml.jackson.core.type.TypeReference<Integer>() {},
             "severeSpecial", new com.fasterxml.jackson.core.type.TypeReference<Boolean>() {},
-            "warning", new com.fasterxml.jackson.core.type.TypeReference<Warning>() {});
+            "warning", new com.fasterxml.jackson.core.type.TypeReference<Warning>() {},
+            "rehab", new com.fasterxml.jackson.core.type.TypeReference<Rehab>() {});
 
     public static Incident restore(Saved s, com.fasterxml.jackson.databind.ObjectMapper json) {
         Incident i = new Incident(s.id(), s.type(), s.senior(), s.family(), s.openedById(), s.note(), s.hospital(), s.consent(),

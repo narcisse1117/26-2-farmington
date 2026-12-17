@@ -27,6 +27,13 @@ class DashboardPageTest {
     }
 
     @Test
+    void 퇴원_뒤_재활_기관을_사고_카드와_지도에_보여준다() throws IOException {
+        String p = page();
+        assertThat(p).contains("function rehabView(i)").contains("${rehabView(i)}");
+        assertThat(p).contains("inc.rehab?.places");
+    }
+
+    @Test
     void 영어_지명_대신_한국어_구동_이름() throws IOException {
         String p = page();
         assertThat(p).doesNotContain("World_Dark_Gray_Reference");
