@@ -18,8 +18,10 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -55,6 +57,8 @@ class DemoDeviceTest {
         mvc.perform(put("/api/auth/device").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"tok-101\",\"guardianId\":101}"))
                 .andExpect(status().isOk());
         assertThat(devices.of("GUARDIAN", List.of(101L))).contains("tok-101");
+        devices.save("tok-101", "GUARDIAN", 101); // 같은 기기가 두 번 등록해도 오류 없이 한 줄
+        assertThat(devices.of("GUARDIAN", List.of(101L))).containsOnlyOnce("tok-101");
         mvc.perform(put("/api/auth/device").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"tok-x\"}"))
                 .andExpect(status().isUnauthorized());   // 누구 기기인지 모르면 받지 않는다
         mvc.perform(put("/api/auth/device").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"tok-y\",\"guardianId\":999}"))
@@ -67,9 +71,21 @@ class DemoDeviceTest {
                 .andExpect(status().isOk());
         mvc.perform(post("/api/ops/demo/call").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"text\":\"머리가 깨질 듯 아프고 어지러워. 아침엔 토했어. 뒷목도 너무 뻐근하네.\"}")).andExpect(status().isOk());
-        for (int i = 0; i < 50 && SENT.stream().noneMatch(e -> e.getKey().contains("tok-102")); i++) Thread.sleep(100);
-        PushSender.Push p = SENT.stream().filter(e -> e.getKey().contains("tok-102")).findFirst().orElseThrow().getValue();
+        // 다른 테스트가 남긴 조율 푸시가 늦게 섞일 수 있어 '응급 신호'를 골라 본다
+        java.util.function.Predicate<Map.Entry<List<String>, PushSender.Push>> sos = e -> e.getKey().contains("tok-102") && e.getValue().title().contains("응급 신호");
+        for (int i = 0; i < 50 && SENT.stream().noneMatch(sos); i++) Thread.sleep(100);
+        PushSender.Push p = SENT.stream().filter(sos).findFirst().orElseThrow().getValue();
         assertThat(p.title()).contains("응급 신호");
         assertThat(p.body()).contains("119").doesNotContain("뒷목");   // 증상은 잠금 화면에 안 띄운다
+    }
+
+    @Test
+    void 개발자_도구에서_등록된_기기_수가_보인다() throws Exception {
+        mvc.perform(put("/api/auth/device").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"tok-103\",\"guardianId\":103}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/ops/status")).andExpect(jsonPath("$.pushDevices").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+        mvc.perform(post("/api/ops/demo/call").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"text\":\"머리가 깨질 듯 아프고 어지러워. 아침엔 토했어. 뒷목도 너무 뻐근하네.\"}")).andExpect(status().isOk());
+        mvc.perform(get("/api/ops/pushes")).andExpect(jsonPath("$[0].devices").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
     }
 }

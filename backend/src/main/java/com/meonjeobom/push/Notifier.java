@@ -21,7 +21,8 @@ import java.util.concurrent.Executors;
 @Slf4j
 @Component
 public class Notifier {
-    public record Sent(long incidentId, List<Long> to, PushSender.Push push) {}
+    /** devices: 만들 때 등록돼 있던 받을 기기 수 (0이면 앱이 아직 기기 등록을 안 한 것) */
+    public record Sent(long incidentId, List<Long> to, PushSender.Push push, int devices) {}
 
     private static final Set<String> QUIET_AGENTS = Set.of("CARE", "COST", "ADMIN", "PREVENT");
     private final PushSender sender;
@@ -55,7 +56,7 @@ public class Notifier {
         for (int i = from; i < t.size(); i++) {
             Plan p = plan(inc, i, t.get(i));
             if (p == null || p.to().isEmpty()) continue;
-            Sent s = new Sent(inc.id, p.to(), p.push());
+            Sent s = new Sent(inc.id, p.to(), p.push(), deviceCount(p.to()));
             recent.addFirst(s);
             while (recent.size() > 50) recent.pollLast();
             if (sender.enabled()) pool.submit(() -> deliver(s));
@@ -65,7 +66,7 @@ public class Notifier {
     /** 사고 기록이 아닌 알림 (회복 기록 '아파요' 등): 바로 보낸다 */
     public void direct(List<Long> to, String title, String body, String tag, Map<String, String> data) {
         if (to.isEmpty()) return;
-        Sent s = new Sent(0, to, new PushSender.Push(title, cut(body), tag, data));
+        Sent s = new Sent(0, to, new PushSender.Push(title, cut(body), tag, data), deviceCount(to));
         recent.addFirst(s);
         while (recent.size() > 50) recent.pollLast();
         if (sender.enabled()) pool.submit(() -> deliver(s));
@@ -100,11 +101,15 @@ public class Notifier {
     void deliver(Sent s) {
         try {
             List<String> tokens = devices.of("GUARDIAN", s.to());
-            if (tokens.isEmpty()) return;
+            if (tokens.isEmpty()) { log.info("푸시 받을 기기가 없음 (자녀 {}): 앱이 기기 등록을 했는지 확인", s.to()); return; }
             for (String dead : sender.send(tokens, s.push())) devices.remove(dead);
         } catch (RuntimeException e) {
             log.warn("푸시 실패: {}", e.toString());
         }
+    }
+
+    private int deviceCount(List<Long> to) {
+        try { return devices.of("GUARDIAN", to).size(); } catch (RuntimeException e) { return 0; }
     }
 
     static String cut(String s) { return s.length() > 90 ? s.substring(0, 89) + "…" : s; }

@@ -414,7 +414,7 @@ Gemini: `GEMINI_BUDDY_MODEL`(기본 gemini-3.5-flash-lite, REST). 키가 없거�
 | POST | /api/ops/demo/replay?scenario=fracture&speed=5&until=40 | 시연 재생: 사고 건을 지우고 `demo/{scenario}.json` 대본을 실제 API와 같은 호출로 차례대로 실행. `scenario` acute(발표 시연: AI 안부전화에서 '어지럽고 토했고 뒷목이 뻐근' → 안부전화 에이전트가 급성통증으로 엶) · fracture · missing, `speed` 대본 1초를 몇 배 빠르게(기본 5), `until` 그 초까지만(없으면 끝까지) |
 | POST | /api/ops/demo/call | 시연: 실제 전화 없이 통화가 끝난 것처럼 부모님 말을 넣는다 `{"text":"머리가 어지럽고, 아침엔 토했어. 뒷목이 너무 뻐근하네."}` → `{seniorId, level, title, signs:[{code,label,quote}], aiHelped, incidentId}` (시연 가구) |
 | GET | /api/ops/eval/redflag | 안부전화 위험 신호 평가: `resources/eval/redflag_eval.json` 문장 30개(표준어 15·부정 5·사투리 10)를 규칙만 / 규칙+Gemini(키·동의가 있을 때)로 돌린 결과 `{aiUsed, groups:[{group,total,rulesOk,withAiOk}], rows:[…]}`. 사고는 열지 않음 |
-| GET | /api/ops/status | 개발자용: `{"gemini":true,"demoMode":false,"call":true,"demoPhoneSet":true}` 키가 채워졌는지만 (값은 내보내지 않음) |
+| GET | /api/ops/status | 개발자용: `{"gemini":true,"demoMode":false,"call":true,"demoPhoneSet":true,"push":true,"pushDevices":2,"parentDevices":0}` 키가 채워졌는지만 (값은 내보내지 않음), 푸시 받을 기기 수 |
 | POST | /api/ops/incidents/{incidentId}/ladder/next | 시연: 심리고립 연락 사다리를 다음 단계로 (원래는 `INCIDENT_LADDER_MINUTES`(기본 10분)마다 저절로) |
 | POST | /api/ops/incidents/reset | 사고 건을 모두 지우고 시연 가구 동의·보험을 처음 값으로 |
 

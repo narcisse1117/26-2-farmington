@@ -55,10 +55,17 @@ public class FirebaseGateway implements PushSender, PhoneTokenVerifier {
 
     private static FirebaseApp init(GoogleCredentials cred, String projectId) {
         FirebaseOptions.Builder b = FirebaseOptions.builder().setCredentials(cred);
-        if (projectId != null && !projectId.isBlank()) b.setProjectId(projectId.strip());
+        // VM 서비스 계정(ADC)은 프로젝트 ID를 스스로 모른다 → 설정값, 없으면 GCP 메타데이터·환경에서 찾는다
+        String id = projectId != null && !projectId.isBlank() ? projectId.strip() : defaultProjectId();
+        if (id != null) b.setProjectId(id);
         FirebaseOptions o = b.build();
         return FirebaseApp.getApps().stream().filter(x -> x.getName().equals("hamkke")).findFirst()
                 .orElseGet(() -> FirebaseApp.initializeApp(o, "hamkke"));
+    }
+
+    private static String defaultProjectId() {
+        try { String id = com.google.cloud.ServiceOptions.getDefaultProjectId(); return id == null || id.isBlank() ? null : id; }
+        catch (Throwable e) { return null; }
     }
 
     @Override
@@ -83,9 +90,12 @@ public class FirebaseGateway implements PushSender, PhoneTokenVerifier {
                     SendResponse sr = r.getResponses().get(i);
                     if (!sr.isSuccessful() && sr.getException() != null) {
                         MessagingErrorCode c = sr.getException().getMessagingErrorCode();
+                        // 기기 토큰은 남기지 않는다. 권한·설정 문제면 코드와 짧은 이유로 원인을 알 수 있게
+                        log.warn("푸시 한 대 실패: {} {}", c, String.valueOf(sr.getException().getMessage()).lines().findFirst().orElse(""));
                         if (c == MessagingErrorCode.UNREGISTERED || c == MessagingErrorCode.INVALID_ARGUMENT) dead.add(part.get(i));
                     }
                 }
+                log.info("푸시 보냄: {}대 중 {}대 성공", part.size(), r.getSuccessCount());
             } catch (FirebaseMessagingException e) {
                 log.warn("푸시 보내기 실패: {}", e.getMessagingErrorCode());
             }

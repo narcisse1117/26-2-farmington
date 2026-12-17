@@ -195,6 +195,7 @@ public class IncidentController {
     private final com.meonjeobom.security.AppAuth appAuth;
     private final com.meonjeobom.push.PushSender pushSender;
     private final com.meonjeobom.push.Notifier notifier;
+    private final com.meonjeobom.push.Devices devices;
 
     /** 개발자용: 최근 푸시 (보낼 대상 자녀 번호와 잠금 화면 글) */
     @GetMapping("/ops/pushes")
@@ -207,7 +208,8 @@ public class IncidentController {
         return java.util.Map.ofEntries(java.util.Map.entry("gemini", explainer.enabled()), java.util.Map.entry("geminiLimited", explainer.enabled() && !explainer.available()), java.util.Map.entry("demoMode", demoMode),
                 java.util.Map.entry("call", kat && !demoPhone.isBlank()), java.util.Map.entry("demoPhoneSet", !demoPhone.isBlank()),
                 java.util.Map.entry("opsLocked", opsLock.locked()), java.util.Map.entry("push", pushSender.enabled()),
-                java.util.Map.entry("authRequired", appAuth.required()));
+                java.util.Map.entry("authRequired", appAuth.required()),
+                java.util.Map.entry("pushDevices", devices.count("GUARDIAN")), java.util.Map.entry("parentDevices", devices.count("SENIOR")));
     }
 
     @GetMapping("/ops/incidents")

@@ -87,9 +87,11 @@ public class AuthController {
             if (req.guardianId() != null) {
                 if (!knownGuardian(req.guardianId())) throw new CareException("없는 자녀 번호예요");
                 devices.save(req.token().strip(), Sessions.Kind.GUARDIAN.name(), req.guardianId());
+                log.info("푸시 기기 등록: 자녀 {} (로그인 전 시연)", req.guardianId());
             } else {
                 profiles.senior(req.seniorId()); // 없는 부모님이면 여기서 오류
                 devices.save(req.token().strip(), Sessions.Kind.SENIOR.name(), req.seniorId());
+                log.info("푸시 기기 등록: 부모님 {} (로그인 전 시연)", req.seniorId());
             }
             return ResponseEntity.ok(Map.of("ok", true, "push", push.enabled()));
         }
