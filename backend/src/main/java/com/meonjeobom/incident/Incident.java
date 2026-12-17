@@ -48,6 +48,8 @@ public class Incident {
     private final Map<String, Object> memo = new ConcurrentHashMap<>();
     /** 단계 실행 기록: 테스트·관제용 */
     public final List<StepLog> stepLog = new CopyOnWriteArrayList<>();
+    /** 에이전트 생각 흐름 (최근 120줄, 사고와 함께 저장) */
+    private final List<TraceItem> trace = new CopyOnWriteArrayList<>();
     /** 종류를 바꿔 새 사고로 갈아탔으면 true: 남은 단계는 돌지 않는다 */
     public volatile boolean cancelled;
     private final AtomicLong seq = new AtomicLong();
@@ -87,12 +89,14 @@ public class Incident {
                         LocalDateTime openedAt, long openedById, String note, String hospital, Consent consent, Health health,
                         List<Policy> policies, First first, LocalDate dischargeDate, Facts facts, Split split, List<AgentLane> lanes,
                         Map<String, RunState> steps, List<RoleCard> roles, List<DecisionCard> decisions, List<Deadline> deadlines,
-                        List<Contribution> contributions, List<TimelineItem> timeline, Map<String, Object> memo, long seq) {}
+                        List<Contribution> contributions, List<TimelineItem> timeline, Map<String, Object> memo, long seq,
+                        List<TraceItem> trace) {}
 
     public synchronized Saved save() {
         return new Saved(id, type, admitted, stage, senior, family, openedAt, openedById, note, hospital, consent, health, policies,
                 first, dischargeDate, facts, split, List.copyOf(lanes.values()), new LinkedHashMap<>(steps), List.copyOf(roles),
-                List.copyOf(decisions), List.copyOf(deadlines), List.copyOf(contributions), List.copyOf(timeline), new LinkedHashMap<>(memo), seq.get());
+                List.copyOf(decisions), List.copyOf(deadlines), List.copyOf(contributions), List.copyOf(timeline), new LinkedHashMap<>(memo), seq.get(),
+                List.copyOf(trace));
     }
 
     /** 메모에 넣는 값 중 모양이 있는 것 (나머지는 글자) */
@@ -124,6 +128,7 @@ public class Incident {
         if (s.decisions() != null) i.decisions.addAll(s.decisions());
         if (s.deadlines() != null) i.deadlines.addAll(s.deadlines());
         if (s.contributions() != null) i.contributions.addAll(s.contributions());
+        if (s.trace() != null) i.trace.addAll(s.trace());
         if (s.timeline() != null) i.timeline.addAll(s.timeline());
         if (s.memo() != null) s.memo().forEach((k, v) -> {
             var t = MEMO_TYPES.get(k);
@@ -173,6 +178,20 @@ public class Incident {
     public void memo(String key, Object value) { if (value == null) memo.remove(key); else memo.put(key, value); }
 
     public synchronized void say(String who, String text) { timeline.add(new TimelineItem(LocalDateTime.now(), who, text)); }
+
+    public void trace(String who, String kind, String text) { trace(LocalDateTime.now(), who, kind, text); }
+
+    public void trace(LocalDateTime at, String who, String kind, String text) {
+        trace.add(new TraceItem(at, who, kind, text));
+        while (trace.size() > 120) trace.remove(0);
+    }
+
+    /** 시각 순 (안부전화에서 들은 말은 사고가 열리기 전 시각이라 맨 앞) */
+    public List<TraceItem> trace() {
+        List<TraceItem> t = new ArrayList<>(trace);
+        t.sort(java.util.Comparator.comparing(TraceItem::at));
+        return t;
+    }
 
     public synchronized void roles(List<RoleCard> list) { roles.clear(); roles.addAll(list); }
     public synchronized void role(RoleCard r) { roles.replaceAll(x -> x.roleId() == r.roleId() ? r : x); }

@@ -50,12 +50,15 @@ public class PlaybookRunner {
                     inc.lane(new AgentLane(k, k.label, RunState.SKIPPED, "이번 사고엔 해당 없음", List.of()));
             }
         }
+        Map<String, Step> byId = new LinkedHashMap<>();
+        pb.steps().forEach(x -> byId.put(x.id(), x));
         for (Step s : steps) {
+            List<String> from = s.needs().stream().map(byId::get).filter(java.util.Objects::nonNull).map(x -> x.agent().label).distinct().toList();
             List<CompletableFuture<Void>> deps = new ArrayList<>();
             for (String need : s.needs()) if (done.containsKey(need)) deps.add(done.get(need));
             for (String b : blockers) deps.add(done.get(b));
             CompletableFuture<Void> f = CompletableFuture.allOf(deps.toArray(CompletableFuture[]::new))
-                    .thenRunAsync(() -> exec(inc, s), pool);
+                    .thenRunAsync(() -> exec(inc, s, from), pool);
             done.put(s.id(), f);
             if (s.blocking()) blockers.add(s.id());
         }
@@ -81,13 +84,27 @@ public class PlaybookRunner {
     public void stepDelay(long ms) { this.stepDelayMs = Math.max(0, ms); }
     public long stepDelay() { return stepDelayMs; }
 
-    private void exec(Incident inc, Step s) {
+    /** 도구 이름 → 생각 흐름에 보일 말 */
+    static final Map<String, String> TOOL_NAMES = Map.ofEntries(
+            Map.entry("nearestEr", "가까운 응급실 + 실시간 병상"), Map.entry("nearestFire", "가까운 119안전센터"), Map.entry("nearestPolice", "가까운 지구대"),
+            Map.entry("safe182Count", "실종경보 건수"), Map.entry("dementiaCenter", "치매안심센터"), Map.entry("contactLadder", "연락 사다리"),
+            Map.entry("matchCoverages", "보험 보장 확인"), Map.entry("estimateCost", "비용 계산 (규칙표)"), Map.entry("supportPrograms", "지원 제도 판별"),
+            Map.entry("ltcGrade", "장기요양 등급"), Map.entry("compareHospitals", "입원 병원 비교"), Map.entry("durElderly", "약 점검 (DUR)"),
+            Map.entry("homecareCenters", "재택의료센터"), Map.entry("rehabPlan", "재활 기관 연결"), Map.entry("detectConflicts", "에이전트 의견 충돌 찾기"),
+            Map.entry("makeRoles", "가족 역할 나누기"), Map.entry("makeDecisions", "결정 카드 만들기"), Map.entry("makeDeadlines", "마감 정리"),
+            Map.entry("homeHazards", "집 낙상 위험"), Map.entry("accidentSpots", "보행사고 잦은 곳"), Map.entry("nextEntrance", "다음 사고 연결"),
+            Map.entry("missingPrevent", "실종 예방"), Map.entry("coldShelter", "한파쉼터"), Map.entry("recoveryWatch", "회복 경과 지켜보기"),
+            Map.entry("draftForms", "신청서 초안"));
+
+    private void exec(Incident inc, Step s, List<String> from) {
         if (inc.cancelled) return;
+        String who = s.agent().label + " 에이전트";
         Instant start = Instant.now();
         RunState result;
         try {
             if (skip(inc, s.skipIf())) {
                 result = RunState.SKIPPED;
+                inc.trace(who, "SKIP", "이번 사고엔 해당 없음");
                 AgentLane lane = inc.lane(s.agent());
                 if (lane.state() == RunState.WAITING)
                     inc.lane(new AgentLane(s.agent(), s.agent().label, RunState.SKIPPED, "이번 사고엔 해당 없음", lane.findings()));
@@ -95,6 +112,7 @@ public class PlaybookRunner {
                 AgentLane before = inc.lane(s.agent());
                 inc.lane(new AgentLane(s.agent(), s.agent().label, RunState.RUNNING, before.headline(), before.findings()));
                 inc.step(s.id(), RunState.RUNNING);
+                inc.trace(who, "CALL", from.isEmpty() ? "총괄 AI가 호출" : String.join("·", from) + " 결과를 받아 시작");
                 onChange.accept(inc);
                 long pause = stepDelayMs;
                 if (pause > 0) try { Thread.sleep(pause); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
@@ -103,8 +121,13 @@ public class PlaybookRunner {
                 for (String name : s.tools()) {
                     Tool t = tools.get(name);
                     if (t == null) throw new IllegalStateException("도구 없음: " + name);
+                    long t0 = System.nanoTime();
                     Tool.Result r = t.run(inc);
                     if (r == null) continue;
+                    String src = r.findings().stream().map(f -> f.source() == null ? null : f.source().label()).filter(java.util.Objects::nonNull)
+                            .map(l -> l.split(" · ")[0]).distinct().limit(2).reduce((a, b) -> a + ", " + b).orElse(null);
+                    inc.trace(who, "TOOL", TOOL_NAMES.getOrDefault(name, name) + (src == null ? "" : " ← " + src)
+                            + (r.findings().isEmpty() ? "" : " · " + r.findings().size() + "건") + " · " + Math.max(1, (System.nanoTime() - t0) / 1_000_000) + "ms");
                     if (r.headline() != null) { headline = r.headline(); inc.say(s.agent().name(), headline); } // 타임라인엔 코드가 만든 문장 그대로
                     for (Finding f : r.findings()) if (!findings.contains(f)) findings.add(f);
                 }
@@ -112,6 +135,8 @@ public class PlaybookRunner {
                 if (headline == null) headline = inc.lane(s.agent()).headline();
                 inc.lane(new AgentLane(s.agent(), s.agent().label, RunState.DONE, headline, List.copyOf(findings)));
                 result = RunState.DONE;
+                // 비용 결과는 금액이 들어 있어 생각 흐름(관제에도 감)에는 쓰지 않는다
+                inc.trace(who, "DONE", s.agent() == AgentKind.COST ? "계산 끝 · 금액은 가족에게만" : template == null ? "끝" : template);
                 // 설명 문장 다듬기는 뒤에서: 다음 단계가 Gemini 를 기다리지 않게 코드 문장으로 먼저 완료하고, 다듬은 문장이 오면 바꾼다
                 if (template != null) polishLater(inc, s.agent(), template, List.copyOf(findings));
             }
@@ -120,6 +145,7 @@ public class PlaybookRunner {
             result = RunState.FAILED;
             AgentLane lane = inc.lane(s.agent());
             inc.lane(new AgentLane(s.agent(), s.agent().label, RunState.FAILED, "확인하지 못했어요 · 다시 시도해 주세요", lane.findings()));
+            inc.trace(who, "DONE", "확인하지 못함 · 다음 단계는 그대로 진행");
         }
         inc.step(s.id(), result);
         inc.stepLog.add(new Incident.StepLog(s.id(), s.agent(), result, start, Instant.now()));

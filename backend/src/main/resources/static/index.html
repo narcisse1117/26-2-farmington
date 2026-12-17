@@ -66,6 +66,9 @@ main{padding:20px 24px 48px;display:grid;gap:16px;align-content:start}
 .igrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}@media(max-width:1000px){.igrid{grid-template-columns:minmax(0,1fr)}}
 .irow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}.irow span{color:var(--dim);white-space:nowrap}
 .first{background:var(--pri2);border-radius:12px;padding:10px 14px;font-size:14px;margin-top:8px}
+.trace{margin:10px 0 0;border-radius:12px;background:#0f1722;color:#e4e7ec;padding:8px 12px}.trace summary{cursor:pointer;font-weight:700;font-size:14px;color:#fff}.trace summary small{color:#98a2b3;font-weight:500;margin-left:6px}
+.trb{max-height:260px;overflow:auto;margin-top:6px;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.tr{display:grid;grid-template-columns:66px 50px 130px minmax(0,1fr);gap:8px;padding:1px 0;border-top:1px solid rgba(255,255,255,.05)}.tr time{color:#667085}.tr em{font-style:normal;color:#98a2b3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .first.rehab{background:#f5f3ff}.first.rehab ol{margin:6px 0 0;padding-left:20px;font-size:13.5px}.first.rehab em{font-style:normal}
 .ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:12px}
 .ph h2{margin:0;font-size:19px}.ph small{color:var(--dim)}
@@ -239,8 +242,8 @@ const hm = t => t ? t.slice(11, 16) : '';
 const hms = t => t ? t.slice(11, 19) : '';
 const ago = t => { const s = Math.max(0, Math.floor((Date.now() - new Date(String(t).slice(0, 23))) / 1000)); return Math.floor(s / 60) + '분 ' + String(s % 60).padStart(2, '0') + '초'; };
 
-let S = null, INC = [], CALLS = [], ST = {}, PUSH = [], view = 'incident', sel = 1, lastSync = 0, devOpen = false;
-document.addEventListener('toggle', e => { if (e.target.id === 'dev') devOpen = e.target.open; }, true);
+let S = null, INC = [], CALLS = [], ST = {}, PUSH = [], view = 'incident', sel = 1, lastSync = 0, devOpen = false, traceOpen = true;
+document.addEventListener('toggle', e => { if (e.target.id === 'dev') devOpen = e.target.open; if (e.target.classList?.contains('trace')) traceOpen = e.target.open; }, true);
 
 // ---------- 데이터 ----------
 async function api(method, path, body) {
@@ -305,6 +308,16 @@ function orchView(i) {
     <div class="hand">${o.handoffs.map(h => `<span>${esc(h.fromLabel)} → ${esc(h.toLabel)} · ${esc(h.what)}</span>`).join('')}</div>
     ${o.events.length ? `<div class="oev">${o.events.slice(-3).map(esc).join(' &nbsp;·&nbsp; ')}</div>` : ''}</div>`;
 }
+// 에이전트 생각 흐름: 들은 말 → 고른 사고 → 계획 → 부른 에이전트 → 쓴 도구·데이터 → 끝 (서버가 남긴 그대로, 증상·금액 없음)
+const TK = {HEARD: ['들음', '#ff8a7a'], START: ['시작', '#7cc4ff'], PLAN: ['계획', '#7cc4ff'], CALL: ['호출', '#ffd27a'], TOOL: ['도구', '#9be7c4'],
+  DONE: ['끝', '#cbd5e1'], SKIP: ['건너뜀', '#667085'], HANDOFF: ['넘겨줌', '#d6bbfb']};
+function traceView(i) {
+  const t = i.trace || [];
+  if (!t.length) return '';
+  const rows = t.slice(-16).map(x => { const [k, c] = TK[x.kind] || [x.kind, '#cbd5e1'];
+    return `<div class="tr"><time>${hms(x.at)}</time><b style="color:${c}">${k}</b><em>${esc(x.who)}</em><span>${esc(x.text)}</span></div>`; }).join('');
+  return `<details class="trace" ${traceOpen ? 'open' : ''}><summary>에이전트 생각 흐름 · 실시간 <small>${t.length}줄 · 들은 말 → 판단 → 호출 → 도구·데이터 → 결과</small></summary><div class="trb" id="trb-${i.incidentId}">${rows}</div></details>`;
+}
 // 퇴원 뒤 재활 연결 (치료·회복). 관제에는 기관만 온다 (가족이 고른 장소·일정은 안 옴)
 function rehabView(i) {
   const r = i.rehab;
@@ -332,7 +345,7 @@ function incidentCard(i) {
       ${i.dischargeDate ? `<span class="badge s-CONCERN">통합돌봄 연계 필요 · 퇴원 예정 ${esc(i.dischargeDate.slice(5).replace('-', '/'))}</span>` : ''}
       <small>${ihm(i.openedAt)} 신고 · ${esc(i.openedBy || '')}${i.hospital ? ' · ' + esc(i.hospital) : ''}${i.running ? ' · 에이전트 실행 중' : ''}</small>
       <button class="btn" style="margin-left:auto" data-focusinc="${i.incidentId}" data-mph="first">지도에서 보기</button></div>
-    ${first}${orchView(i)}${rehabView(i)}<div class="lanes">${lanes}</div>
+    ${first}${orchView(i)}${traceView(i)}${rehabView(i)}<div class="lanes">${lanes}</div>
     <div class="igrid"><div><h3 style="margin:0 0 4px;font-size:15px">역할 (가족이 정함)</h3>${roles}<h3 style="margin:14px 0 4px;font-size:15px">마감</h3>${dl}</div>
       <div><h3 style="margin:0;font-size:15px">진행 기록</h3><div class="tl">${tl}</div></div></div>
     <small style="color:var(--dim)">가족끼리 나누는 금액·투표·보험 내용은 관제 화면에 보내지 않습니다. 이름·병원·금액은 예시입니다.</small></section>`;
@@ -411,6 +424,7 @@ async function render() {
   if (view === 'map') return;
   const html = view === 'calls' ? callsView() : incidentView();
   $('view').innerHTML = html;
+  document.querySelectorAll('.trb').forEach(el => el.scrollTop = el.scrollHeight); // 생각 흐름은 늘 맨 아래(최신)
 }
 function go(v) { view = v; document.querySelectorAll('.ni').forEach(b => b.classList.toggle('on', b.dataset.v === v)); render(); }
 let tt;

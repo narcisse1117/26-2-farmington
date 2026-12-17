@@ -21,7 +21,7 @@ public final class IncidentViews {
                                LocalDate dischargeDate, First first, List<AgentLane> agents, String medCard,
                                List<RoleCard> roles, List<DecisionCard> decisions, List<Deadline> deadlines,
                                Money money, List<Guardian> family, List<TimelineItem> timeline, Orchestrator.View orchestrator,
-                               Warning warning, Rehab rehab) {}
+                               Warning warning, Rehab rehab, List<TraceItem> trace) {}
 
     public record Who(String name, String doing) {}
     public record InsuranceLine(String text, List<String> docs) {}
@@ -41,7 +41,7 @@ public final class IncidentViews {
         return new IncidentView(inc.id, inc.senior.id(), inc.senior.name(), inc.type().name(), inc.type().label, inc.admitted(),
                 inc.stage().name(), running, inc.openedAt, inc.openedBy, inc.note, inc.hospital(), inc.dischargeDate(), inc.first(),
                 inc.lanes(), inc.memoText("medCard"), inc.roles(), inc.decisions(), inc.deadlines(), money, inc.family, inc.timeline(),
-                Orchestrator.view(inc, running), warning(inc), rehab(inc));
+                Orchestrator.view(inc, running), warning(inc), rehab(inc), inc.trace());
     }
 
     public static SeniorIncidentView senior(Incident inc) {

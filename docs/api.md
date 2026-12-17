@@ -333,6 +333,10 @@
 - 고르기 전 `roadmap`은 두 길을 함께, 가족이 결정 카드에서 고르면 그 길로 다시 짜고 타임라인에 "재활 일정을 짰어요 · …" (치료·회복)
 - 관제(`/api/ops/incidents`)에는 `places`만 가고 `chosen`·`roadmap`은 비운다 (가족이 정한 일)
 
+`trace` (에이전트 생각 흐름, 사고 화면·관제에 같이 옴, 시각 순, 최근 120줄, 저장하지 않음):
+`[{at, who, kind, text}]` · kind: `HEARD` 들은 말(단서 수·AI 보탬·코드 판정) · `START` 시작 이유 · `PLAN` 플레이북 계획 · `CALL` 에이전트 호출(누구 결과를 받아) · `TOOL` 도구 ← 데이터 출처 · 건수 · ms · `DONE` 끝 · `SKIP` 건너뜀 · `HANDOFF` 넘겨줌.
+증상·금액·이름은 넣지 않는다 (비용 에이전트 끝은 "금액은 가족에게만").
+
 ### 5-0. 종합 에이전트 (`orchestrator`, 사고 화면·관제에 같이 옴)
 
 `{label:"종합", headline, trigger, playbook, steps:[{id, agent, agentLabel, when, whenLabel, needs:[stepId], state}], handoffs:[{from, fromLabel, to, toLabel, what}], events:["20:57 퇴원 통보가 오면 → 급성통증 4단계 계획 · …"]}`

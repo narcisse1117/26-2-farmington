@@ -36,6 +36,12 @@ class DashboardPageTest {
     }
 
     @Test
+    void 에이전트_생각_흐름을_실시간으로_보여준다() throws IOException {
+        String p = page();
+        assertThat(p).contains("function traceView(i)").contains("${traceView(i)}").contains("에이전트 생각 흐름");
+    }
+
+    @Test
     void 영어_지명_대신_한국어_구동_이름() throws IOException {
         String p = page();
         assertThat(p).doesNotContain("World_Dark_Gray_Reference");

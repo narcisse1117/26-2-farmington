@@ -36,6 +36,12 @@ public final class Model {
 
     public record Finding(String text, Source source) {}
 
+    /**
+     * 에이전트 생각 흐름 한 줄 (대시보드 실시간 로그). kind: HEARD 들음 · START 시작 · PLAN 계획 · CALL 호출 · TOOL 도구·데이터 · DONE 끝 · SKIP 건너뜀 · HANDOFF 넘겨줌.
+     * 증상·금액·이름은 넣지 않는다 (관제에도 그대로 간다)
+     */
+    public record TraceItem(LocalDateTime at, String who, String kind, String text) {}
+
     /** state: 연락 사다리처럼 단계가 있는 첫 칸만 (DONE 끝남 · NOW 지금 · NEXT 다음 · SKIPPED 필요 없음). 나머지는 null */
     public record FirstItem(String name, String detail, Double lat, Double lng, String tel, Source source, String state) {
         public FirstItem(String name, String detail, Double lat, Double lng, String tel, Source source) { this(name, detail, lat, lng, tel, source, null); }

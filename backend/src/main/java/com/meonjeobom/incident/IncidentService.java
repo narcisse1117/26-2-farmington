@@ -122,6 +122,10 @@ public class IncidentService {
                 via + " → " + sig + " → " + Ko.ro(type.label) + " 먼저 시작 (가족이 종류를 바꿀 수 있어요)"));
         inc.memo("warning", w);
         inc.say(CALL_WATCH, said);
+        int ai = w.aiSigns() == null ? 0 : w.aiSigns().size();
+        inc.trace(w.at() == null ? java.time.LocalDateTime.now() : w.at().minusNanos(1_000_000), CALL_WATCH, "HEARD",
+                via + "에서 들은 말 → 단서 " + w.signs().size() + "개" + (ai > 0 ? " (Gemini가 근거 구절과 함께 " + ai + "개 보탬)" : "")
+                        + " → 코드 규칙 판정: " + ("EMERGENCY".equals(w.level()) ? "응급" : "진료 권함") + " · " + type.label);
         if (open.isPresent()) Orchestrator.event(inc, via + "에서 " + sig + " → 경고를 붙임");
         changed(inc);
         return inc.id;
@@ -145,6 +149,7 @@ public class IncidentService {
         incidents.put(inc.id, inc);
         inc.say(guardianId <= 0 ? inc.openedBy : inc.nameOf(guardianId), type.label + " 사고 대응을 열었어요");
         Orchestrator.trigger(inc, trigger);
+        inc.trace("총괄 AI", "START", trigger);
         start(inc, Playbook.OPEN);
         return inc;
     }
@@ -154,6 +159,8 @@ public class IncidentService {
         var steps = pb.stepsOn(event);
         if (!steps.isEmpty()) Orchestrator.event(inc, Orchestrator.whenLabel(event) + " → " + pb.label() + " " + steps.size() + "단계 계획 · "
                 + String.join("·", steps.stream().map(s -> s.agent().label).distinct().toList()));
+        if (!steps.isEmpty()) inc.trace("총괄 AI", "PLAN", pb.label() + " 플레이북 · " + Orchestrator.whenLabel(event) + " " + steps.size() + "단계 · "
+                + String.join(" → ", steps.stream().map(s -> s.agent().label).distinct().toList()));
         inc.memo("firstTitle", pb.first());
         if (event.equals(Playbook.OPEN)) inc.stage(Stage.FIRST);
         CompletableFuture<Void> prev = running.getOrDefault(inc.id, CompletableFuture.completedFuture(null));
@@ -262,7 +269,7 @@ public class IncidentService {
         return all().stream().map(v -> new IncidentView(v.incidentId(), v.seniorId(), v.seniorName(), v.type(), v.typeLabel(), v.admitted(), v.stage(),
                 v.running(), v.openedAt(), v.openedBy(), null, v.hospital(), v.dischargeDate(), v.first(), opsLanes(v.agents()), null, v.roles(), List.of(),
                 v.deadlines(), null, v.family(), v.timeline().stream().map(IncidentService::opsLine).toList(), v.orchestrator(),
-                IncidentViews.opsWarning(v.warning()), IncidentViews.opsRehab(v.rehab()))).toList();
+                IncidentViews.opsWarning(v.warning()), IncidentViews.opsRehab(v.rehab()), opsTrace(v.trace()))).toList();
     }
     public Map<String, Object> agentsForOps(long incidentId) {
         Incident i = inc(incidentId);
@@ -270,6 +277,11 @@ public class IncidentService {
     }
 
     private static final String FAMILY_ONLY = "(가족에게만 보이는 내용)";
+
+    /** 생각 흐름은 처음부터 증상·금액 없이 쓰지만, 혹시 섞이면 관제에는 가린다 */
+    private static List<TraceItem> opsTrace(List<TraceItem> t) {
+        return t.stream().map(x -> privateText(x.text(), null) || familyPrivate(x.text()) ? new TraceItem(x.at(), x.who(), x.kind(), FAMILY_ONLY) : x).toList();
+    }
 
     /** 가족끼리 나누는 투표·분담·간병 기록과 몸 상태 이야기는 관제에 보내지 않는다 */
     static boolean familyPrivate(String text) {
@@ -513,6 +525,7 @@ public class IncidentService {
                 inc.memo("decidedLocation", picked.title());
                 inc.stage(Stage.DISCHARGE);
                 // 장소가 정해지면 치료·회복 에이전트가 그에 맞춰 재활 일정을 다시 짠다
+                inc.trace("중재 에이전트", "HANDOFF", "가족 투표로 " + option + "안 결정 → 치료·회복 에이전트에 넘김");
                 Tool rehab = tools.all().get("rehabPlan");
                 if (rehab != null && inc.memo("rehab") != null) {
                     Tool.Result r = rehab.run(inc);
