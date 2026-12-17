@@ -188,6 +188,33 @@ public class IncidentService {
         return n;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.location.LocationService location;
+
+    /**
+     * 위치 공유의 평소 범위 이탈 (규칙, 예측 AI 아님). HIGH(밤에 범위 밖·범위의 3배 밖)는 실종 대응을 먼저 열고,
+     * WATCH(낮에 범위 밖에서 계속 멀어짐)는 위치를 볼 수 있는 자녀에게만 알린다. 이미 열린 사고가 있으면 생각 흐름에만 남긴다
+     */
+    @org.springframework.context.event.EventListener
+    public void onWander(com.meonjeobom.location.LocationService.WanderEvent e) {
+        Optional<Incident> open = openOf(e.seniorId());
+        if (open.isPresent()) {
+            open.get().trace("예방 에이전트", "HEARD", "위치 공유 → " + e.reason());
+            changed(open.get());
+            return;
+        }
+        if ("HIGH".equals(e.level())) {
+            try {
+                openInternal(e.seniorId(), Incident.LOCATION_AGENT, IncidentType.MISSING, "위치 공유: " + e.reason(), null,
+                        "위치 공유 → 평소 범위 이탈(규칙) → 예방 에이전트가 실종 대응 먼저 (가족이 닫을 수 있어요)",
+                        Map.of("wander", e.reason() + "|" + e.basis()));
+            } catch (RuntimeException ex) { /* 등록 안 된 가구 */ }
+            return;
+        }
+        if (notifier != null && location != null)
+            notifier.direct(location.viewers(e.seniorId()), profiles.senior(e.seniorId()).name() + " · 평소 동선 벗어남", e.reason() + " · 전화해 보세요",
+                    "wander-" + e.seniorId(), Map.of("kind", "LOCATION", "seniorId", String.valueOf(e.seniorId())));
+    }
+
     /** 안부전화 무응답이면 서버가 심리고립으로 연다 (사람이 열지 않는다). 이미 열린 사고가 있으면 그대로 둔다 */
     @org.springframework.context.event.EventListener
     public void onNoAnswer(com.meonjeobom.care.CareService.NoAnswerEvent e) {

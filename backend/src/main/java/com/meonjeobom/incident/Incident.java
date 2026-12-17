@@ -21,6 +21,8 @@ public class Incident {
     public final LocalDateTime openedAt;
     /** 안부전화 에이전트가 연 사고 (사람이 누르기 전에) */
     public static final long CALL_AGENT = -1;
+    /** 위치 공유의 평소 범위 이탈로 예방 에이전트가 연 사고 */
+    public static final long LOCATION_AGENT = -2;
     public final long openedById;
     public final String openedBy;
     public final String note;
@@ -71,7 +73,8 @@ public class Incident {
         this.family = List.copyOf(family);
         this.openedById = openedById;
         this.openedBy = family.stream().filter(g -> g.id() == openedById).findFirst()
-                .map(g -> g.name() + " (" + g.relation() + ")").orElse(openedById == CALL_AGENT ? "안부전화 에이전트" : type == IncidentType.ISOLATION ? "AI 안부전화" : "부모님 앱");
+                .map(g -> g.name() + " (" + g.relation() + ")").orElse(openedById == CALL_AGENT ? "안부전화 에이전트" : openedById == LOCATION_AGENT ? "예방 에이전트 (위치)"
+                        : type == IncidentType.ISOLATION ? "AI 안부전화" : "부모님 앱");
         this.note = note;
         this.hospital = hospital;
         this.consent = consent;

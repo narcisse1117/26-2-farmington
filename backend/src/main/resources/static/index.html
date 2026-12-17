@@ -364,6 +364,8 @@ function devPanel() {
       <button data-m="POST" data-p="/api/ops/demo/crisis/1" data-b='{"signals":["단전","건강보험료 3개월 체납"]}'><span>김순자 어머님 모의 위기정보 넣기</span></button>
       <button data-m="POST" data-p="/api/ops/demo/crisis/1" data-b='{"signals":[]}'><span>모의 위기정보 지우기</span></button>
       <button data-m="POST" data-p="/api/ops/demo/hyodo"><span>효도 알림 지금 보내기 (원래 매일 19시)</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/wander?night=false"><span>평소 범위 밖으로 걷기 · 낮 (가족 알림)</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/wander?night=true"><span>평소 범위 밖으로 걷기 · 밤 (실종 대응)</span></button>
       <button data-m="POST" data-p="/api/senior/1/sos"><span>부모님 '도와주세요'</span></button>
 </div>
     <h3 style="margin:14px 0 4px;font-size:15px">최근 통화</h3>${rows}

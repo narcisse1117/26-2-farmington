@@ -88,7 +88,10 @@ data class LocMember(val id: Long, val name: String, val relation: String?, val 
 data class LocShare(val on: Boolean, val family: List<LocMember>, val updatedAt: String?)
 data class LocPoint(val lat: Double, val lng: Double, val accuracy: Double?, val at: String, val source: String)
 data class LocMap(val shared: Boolean, val visible: Boolean, val message: String?, val seniorName: String?,
-                  val homeLat: Double?, val homeLng: Double?, val last: LocPoint?, val trail: List<LocPoint>, val viewerNames: List<String>)
+                  val homeLat: Double?, val homeLng: Double?, val last: LocPoint?, val trail: List<LocPoint>, val viewerNames: List<String>,
+                  /** 평소 범위 (이탈 감지 규칙, 예측 AI 아님): km 반경 · basis 어떻게 정했는지 */
+                  val usual: UsualRange? = null)
+data class UsualRange(val km: Double, val basis: String, val days: Int, val points: Int)
 
 data class CatalogItem(val name: String, val code: String?, val group: String)
 data class Health(

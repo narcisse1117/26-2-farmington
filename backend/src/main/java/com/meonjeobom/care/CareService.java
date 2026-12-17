@@ -113,6 +113,15 @@ public class CareService {
     @org.springframework.beans.factory.annotation.Value("${incident.signal-hours:3}")
     private int signalHours = 3;
 
+    /** 위치 이탈 감지(예방 에이전트)를 가구 기록에도 남긴다 */
+    @org.springframework.context.event.EventListener
+    public synchronized void onWander(com.meonjeobom.location.LocationService.WanderEvent e) {
+        Household h = households.get(e.seniorId());
+        if (h == null) return;
+        add(h, openCase(h.getId()).orElse(null), "예방 에이전트", "위치: " + e.reason() + ("HIGH".equals(e.level()) ? " → 실종 대응 먼저" : " → 가족에게 알림"));
+        done(h);
+    }
+
     // ---------- AI 안부전화 (서버의 전화 모듈이 통화 결과를 넣음) ----------
 
     public synchronized Views.HouseholdView callResult(long id, boolean answered, String transcript,

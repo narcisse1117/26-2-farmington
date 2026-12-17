@@ -265,6 +265,13 @@ fun ParentMapScreen(onBack: () -> Unit) {
                         P("최근 24시간 동안 ${m.trail.size}번 받았어요" + (m.last.accuracy?.let { " · 오차 약 ${it.roundToInt()}m" } ?: ""), 14)
                     }
                 }
+                m.usual?.let { u ->
+                    Card {
+                        H("평소 범위 · 집에서 ${u.km}km", 16)
+                        P(u.basis, 13, C.Sub)
+                        P("밤에 이 범위를 벗어나시거나 낮에 범위 밖에서 계속 멀어지시면 예방 에이전트가 알려요. 기록으로 계산한 규칙이고 예측은 아니에요.", 13)
+                    }
+                }
                 Card(color = C.BlueBg) {
                     H("같이 보는 가족", 16)
                     P(m.viewerNames.joinToString(" · ").ifEmpty { "없음" }, 15, C.Sub)
@@ -315,6 +322,15 @@ private fun OsmMap(m: LocMap) {
             outlinePaint.alpha = 170
         })
         val density = context.resources.displayMetrics.density
+        // 평소 범위 (점선 대신 옅은 원)
+        val u = m.usual
+        if (u != null && m.homeLat != null && m.homeLng != null) v.overlays.add(org.osmdroid.views.overlay.Polygon(v).apply {
+            points = org.osmdroid.views.overlay.Polygon.pointsAsCircle(GeoPoint(m.homeLat, m.homeLng), u.km * 1000)
+            fillPaint.color = 0x223182F6
+            outlinePaint.color = 0x883182F6.toInt()
+            outlinePaint.strokeWidth = 4f
+            title = "평소 범위 ${u.km}km"
+        })
         if (m.homeLat != null && m.homeLng != null) v.overlays.add(Marker(v).apply {
             position = GeoPoint(m.homeLat, m.homeLng)
             icon = dot(0xFF8B95A1.toInt(), (18 * density).toInt())

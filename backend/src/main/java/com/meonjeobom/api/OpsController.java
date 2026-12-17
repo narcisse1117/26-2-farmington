@@ -52,6 +52,14 @@ public class OpsController {
         return care.demoCrisis(id, body == null ? List.of() : body.getOrDefault("signals", List.of()));
     }
 
+    private final com.meonjeobom.location.LocationService location;
+
+    /** 시연: 시연 가구 어머님이 평소 범위 밖으로 걸어 나가는 위치를 넣는다 ("예시" 동선). night=true 면 밤으로 친다 */
+    @PostMapping("/demo/wander")
+    public List<com.meonjeobom.location.UsualRange.Check> demoWander(@RequestParam(defaultValue = "false") boolean night) {
+        return location.demoWander(night);
+    }
+
     /** 지금 특보 (기상청 또는 시연) */
     @GetMapping("/weather")
     public Views.WeatherView weather() { return care.snapshot().weather(); }

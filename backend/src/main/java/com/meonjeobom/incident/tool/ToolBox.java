@@ -110,6 +110,11 @@ public class ToolBox {
                     Source.now(via + " 통화 기록")));
             f.add(new Finding("판정 · 코드 규칙(RedFlagRules)이 " + (emergency ? "응급" : "진료 권함") + "으로 판정 · AI가 판정하지 않음",
                     Source.of("함께이음 위험 신호 규칙표 (코드)")));
+        } else if (inc.memo("wander") instanceof String wd) {
+            String[] p = wd.split("\\|", 2);
+            head = "위치 공유에서 평소 범위를 벗어난 것을 감지 → " + inc.type().label + " 대응을 열었어요 · " + next;
+            f.add(new Finding("감지 경로 · 위치 공유 · " + p[0], Source.now("위치 공유 (가족만)")));
+            f.add(new Finding("판정 · 규칙: 평소 범위는 지난 기록으로 계산 (" + (p.length > 1 ? p[1] : "") + ") · 예측 AI가 아님", Source.of("함께이음 이탈 감지 규칙 (코드)")));
         } else if (trigger.contains("도와주세요")) {
             head = "부모님이 '도와주세요'를 누르셨어요 → " + inc.type().label + " 대응을 열었어요 · " + next;
             f.add(new Finding("감지 경로 · 부모님 앱 '도와주세요' 버튼", Source.now("부모님 앱")));
