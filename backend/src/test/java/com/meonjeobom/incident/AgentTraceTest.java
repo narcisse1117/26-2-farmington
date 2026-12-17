@@ -37,4 +37,33 @@ class AgentTraceTest {
         assertThat(ops.trace()).isNotEmpty()
                 .noneMatch(x -> x.text().contains("뒷목") || x.text().contains("어지러") || x.text().contains("토했") || x.text().contains("만원") || x.text().contains("만 원"));
     }
+
+    @Test
+    void 총괄은_AI라고_부르지_않고_보험_출처는_캡처라고_적는다() {
+        IncidentView v = replay.runNow("fracture");
+        assertThat(v.trace()).noneMatch(x -> x.who().contains("총괄 AI") || x.text().contains("총괄 AI"));
+        assertThat(v.trace()).anyMatch(x -> x.who().equals(IncidentService.ORCH) && x.kind().equals("PLAN"));
+        var sources = v.agents().stream().flatMap(l -> l.findings().stream()).filter(f -> f.source() != null).map(f -> f.source().label()).toList();
+        assertThat(sources).anyMatch(l -> l.startsWith("가족이 올린 보험 캡처"));
+        assertThat(sources).noneMatch(l -> l.matches(".*약관 \\S*\\d.*"));
+    }
+
+    @Test
+    void 예방_에이전트가_먼저_감지를_보고하고_치료회복에_넘긴다() {
+        IncidentView v = replay.runNow("acute");
+        var prevent = v.agents().stream().filter(l -> l.agent() == Model.AgentKind.PREVENT).findFirst().orElseThrow();
+        assertThat(prevent.findings()).anyMatch(f -> f.text().startsWith("감지 경로 · AI 안부전화"));
+        assertThat(prevent.findings()).anyMatch(f -> f.text().contains("코드 규칙") && f.text().contains("AI가 판정하지 않음"));
+        assertThat(v.timeline()).anyMatch(t -> t.text().contains("위험 신호") && t.text().contains("개를 감지 → 급성통증 대응을 열었어요"));
+        assertThat(v.orchestrator().handoffs()).anyMatch(h -> h.from().equals("PREVENT") && h.to().equals("CARE") && h.what().equals("감지한 위험 신호와 사고 종류"));
+        List<TraceItem> t = v.trace();
+        int detect = indexOf(t, x -> x.who().equals("예방 에이전트") && x.kind().equals("DONE"));
+        int er = indexOf(t, x -> x.text().startsWith("가까운 응급실"));
+        assertThat(detect).isGreaterThanOrEqualTo(0).isLessThan(er);
+    }
+
+    private static int indexOf(List<TraceItem> t, java.util.function.Predicate<TraceItem> p) {
+        for (int i = 0; i < t.size(); i++) if (p.test(t.get(i))) return i;
+        return -1;
+    }
 }

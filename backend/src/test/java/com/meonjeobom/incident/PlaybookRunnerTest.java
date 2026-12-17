@@ -46,7 +46,9 @@ class PlaybookRunnerTest {
         var runner = new PlaybookRunner(fakeTools(200, Set.of()), i -> changes.incrementAndGet(), null);
         runner.run(inc, Playbook.load(IncidentType.FRACTURE), Playbook.OPEN).get(20, TimeUnit.SECONDS);
 
-        StepLog first = log(inc, "first"), cost = log(inc, "cost"), admin = log(inc, "admin"), care = log(inc, "care"), mediate = log(inc, "mediate");
+        StepLog detect = log(inc, "detect"), first = log(inc, "first"), cost = log(inc, "cost"), admin = log(inc, "admin"), care = log(inc, "care"), mediate = log(inc, "mediate");
+        // 예방 에이전트의 감지 보고가 먼저, 그다음 첫 칸
+        assertThat(first.start()).isAfterOrEqualTo(detect.end());
         // 첫 칸이 끝나기 전엔 아무도 시작하지 않는다
         for (StepLog l : List.of(cost, admin, care)) assertThat(l.start()).isAfterOrEqualTo(first.end());
         // 세 단계가 겹쳐서 돈다: 가장 늦게 시작한 시각 < 가장 먼저 끝난 시각
@@ -57,10 +59,9 @@ class PlaybookRunnerTest {
         for (StepLog l : List.of(cost, admin, care)) assertThat(mediate.start()).isAfterOrEqualTo(l.end());
         // 퇴원 뒤 단계는 아직 돌지 않는다
         assertThat(inc.steps()).doesNotContainKey("decide");
-        assertThat(inc.lane(AgentKind.PREVENT).state()).isEqualTo(RunState.WAITING);
-        assertThat(inc.lanes()).filteredOn(l -> l.agent() != AgentKind.PREVENT).allMatch(l -> l.state() == RunState.DONE);
-        // 단계마다 시작·끝 두 번씩 바뀜 알림
-        assertThat(changes.get()).isEqualTo(10);
+        assertThat(inc.lanes()).allMatch(l -> l.state() == RunState.DONE); // 예방은 감지 보고까지
+        // 단계마다 시작·끝 두 번씩 바뀜 알림 (감지·첫 칸·비용·행정·치료·중재 6단계)
+        assertThat(changes.get()).isEqualTo(12);
     }
 
     @Test
@@ -106,7 +107,10 @@ class PlaybookRunnerTest {
             Playbook pb = Playbook.load(t);
             assertThat(pb.type()).isEqualTo(t);
             assertThat(pb.stepsOn(Playbook.OPEN)).isNotEmpty();
-            assertThat(pb.stepsOn(Playbook.OPEN).get(0).blocking()).isTrue();
+            // 맨 앞은 예방 에이전트의 감지 보고, 그 뒤가 막는 첫 칸
+            assertThat(pb.stepsOn(Playbook.OPEN).get(0).agent()).isEqualTo(AgentKind.PREVENT);
+            assertThat(pb.stepsOn(Playbook.OPEN).get(1).blocking()).isTrue();
+            assertThat(pb.stepsOn(Playbook.OPEN).get(1).needs()).containsExactly("detect");
         }
     }
 }

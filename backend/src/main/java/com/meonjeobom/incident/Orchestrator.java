@@ -21,7 +21,7 @@ public final class Orchestrator {
 
     public record View(String label, String headline, String trigger, String playbook, List<StepView> steps, List<Handoff> handoffs, List<String> events) {}
 
-    static final String TRIGGER = "orch.trigger", EVENTS = "orch.events";
+    public static final String TRIGGER = "orch.trigger", EVENTS = "orch.events";
     private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
 
     private Orchestrator() {}
@@ -40,6 +40,7 @@ public final class Orchestrator {
         if (toStep.endsWith("discharge") && from == AgentKind.CARE && to == AgentKind.COST) return "퇴원 후 돌볼 곳 후보";
         if (toStep.equals("decide")) return from == AgentKind.COST ? "선택지별 실부담" : "선택지와 권고";
         if (toStep.equals("prevent") && from == AgentKind.MEDIATOR) return "가족이 정한 회복 장소";
+        if (toStep.equals("first") && from == AgentKind.PREVENT) return "감지한 위험 신호와 사고 종류";
         return switch (from) {
             case CARE -> to == AgentKind.MEDIATOR ? "병원·회복 계획" : "갈 병원과 입원 여부";
             case ADMIN -> to == AgentKind.COST ? "지원 제도·산정특례" : "신청할 제도와 마감";

@@ -63,7 +63,10 @@ class IncidentFlowTest {
         assertThat(v.first().items()).hasSize(3);
         assertThat(v.first().items().get(0).detail()).contains("응급실 병상 4");
         for (AgentKind k : List.of(AgentKind.CARE, AgentKind.COST, AgentKind.ADMIN, AgentKind.MEDIATOR)) assertThat(lane(v, k).state()).isEqualTo(RunState.DONE);
-        assertThat(lane(v, AgentKind.PREVENT).state()).isEqualTo(RunState.WAITING);
+        // 예방은 처음에 감지 보고만 하고(DONE), 재발 방지 단계는 퇴원 뒤에 돈다
+        assertThat(lane(v, AgentKind.PREVENT).state()).isEqualTo(RunState.DONE);
+        assertThat(lane(v, AgentKind.PREVENT).findings()).anyMatch(f -> f.text().startsWith("감지 경로 · 가족이 알림"));
+        assertThat(v.orchestrator().steps()).filteredOn(x -> x.id().equals("prevent")).allMatch(x -> !x.state().equals("DONE"));
         assertThat(lane(v, AgentKind.COST).findings()).anyMatch(f -> f.text().startsWith("예상 총비용")).allMatch(f -> f.source() != null);
         assertThat(v.timeline()).anyMatch(t -> t.text().equals("담보 81개 중 5개 해당"));
         assertThat(v.medCard()).contains("아스피린");

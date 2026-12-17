@@ -4,8 +4,13 @@ label: 심리고립
 admitted: false
 first: 연락 사다리 (자녀 → 주민센터 → 119)
 steps:
+  # 예방 에이전트가 먼저: 무엇을 어디서 감지했는지(안부전화·말벗·SOS·무응답·가족 메모) 정리해 첫 칸에 넘긴다
+  - id: detect
+    agent: PREVENT
+    tools: [detectSignal]
   - id: first
     agent: MEDIATOR
+    needs: [detect]
     tools: [contactLadder]
     blocking: true
   - id: admin

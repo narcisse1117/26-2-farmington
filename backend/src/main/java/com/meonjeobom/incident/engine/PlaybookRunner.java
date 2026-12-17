@@ -94,7 +94,7 @@ public class PlaybookRunner {
             Map.entry("makeRoles", "가족 역할 나누기"), Map.entry("makeDecisions", "결정 카드 만들기"), Map.entry("makeDeadlines", "마감 정리"),
             Map.entry("homeHazards", "집 낙상 위험"), Map.entry("accidentSpots", "보행사고 잦은 곳"), Map.entry("nextEntrance", "다음 사고 연결"),
             Map.entry("missingPrevent", "실종 예방"), Map.entry("coldShelter", "한파쉼터"), Map.entry("recoveryWatch", "회복 경과 지켜보기"),
-            Map.entry("draftForms", "신청서 초안"));
+            Map.entry("draftForms", "신청서 초안"), Map.entry("detectSignal", "감지 보고 (무엇을 어디서 감지했나)"));
 
     private void exec(Incident inc, Step s, List<String> from) {
         if (inc.cancelled) return;
@@ -112,7 +112,7 @@ public class PlaybookRunner {
                 AgentLane before = inc.lane(s.agent());
                 inc.lane(new AgentLane(s.agent(), s.agent().label, RunState.RUNNING, before.headline(), before.findings()));
                 inc.step(s.id(), RunState.RUNNING);
-                inc.trace(who, "CALL", from.isEmpty() ? "총괄 AI가 호출" : String.join("·", from) + " 결과를 받아 시작");
+                inc.trace(who, "CALL", from.isEmpty() ? "총괄이 플레이북 순서대로 호출" : String.join("·", from) + " 결과를 받아 시작");
                 onChange.accept(inc);
                 long pause = stepDelayMs;
                 if (pause > 0) try { Thread.sleep(pause); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }

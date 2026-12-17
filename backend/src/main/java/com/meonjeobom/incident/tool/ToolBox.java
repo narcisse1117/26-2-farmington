@@ -39,6 +39,7 @@ public class ToolBox {
         this.live = live;
         this.profiles = profiles;
         this.demoMode = demoMode;
+        tools.put("detectSignal", this::detectSignal);
         tools.put("nearestEr", this::nearestEr);
         tools.put("nearestPolice", this::nearestPolice);
         tools.put("safe182Count", this::safe182Count);
@@ -71,6 +72,43 @@ public class ToolBox {
     // =====================================================================
     // 첫 칸
     // =====================================================================
+
+    /**
+     * 예방 에이전트의 감지 보고: 어디서(안부전화·말벗·SOS·무응답·가족 메모) 무엇을 감지했고 어떤 판정으로 이 사고를 열었는지.
+     * 증상 낱말은 여기 쓰지 않는다 (관제에도 가는 줄). 근거 구절은 가족 화면 경고 카드에만 있다.
+     */
+    Result detectSignal(Incident inc) {
+        Object w0 = inc.memo("warning");
+        String next = switch (inc.type()) {
+            case ISOLATION -> "중재 에이전트가 연락 사다리를 시작해요";
+            case MISSING -> "치료·회복 에이전트가 112·지구대를 찾아요";
+            case COGNITIVE -> "치료·회복 에이전트가 지금 할 일을 정리해요";
+            default -> "치료·회복 에이전트가 응급실을 찾아요";
+        };
+        String trigger = String.valueOf(Objects.requireNonNullElse(inc.memo(com.meonjeobom.incident.Orchestrator.TRIGGER), ""));
+        List<Finding> f = new ArrayList<>();
+        String head;
+        if (w0 instanceof Warning w) {
+            String via = w.via() == null ? "AI 안부전화" : w.via();
+            boolean emergency = "EMERGENCY".equals(w.level());
+            int ai = w.aiSigns() == null ? 0 : w.aiSigns().size();
+            head = via + "에서 " + (emergency ? "응급 " : "") + "위험 신호 " + w.signs().size() + "개를 감지 → " + inc.type().label + " 대응을 열었어요 · " + next;
+            f.add(new Finding("감지 경로 · " + via + " (부모님 말을 Gemini가 읽고 단서와 근거 구절만 뽑음" + (ai > 0 ? ", " + ai + "개 보탬" : "") + ")",
+                    Source.now(via + " 통화 기록")));
+            f.add(new Finding("판정 · 코드 규칙(RedFlagRules)이 " + (emergency ? "응급" : "진료 권함") + "으로 판정 · AI가 판정하지 않음",
+                    Source.of("함께이음 위험 신호 규칙표 (코드)")));
+        } else if (trigger.contains("도와주세요")) {
+            head = "부모님이 '도와주세요'를 누르셨어요 → " + inc.type().label + " 대응을 열었어요 · " + next;
+            f.add(new Finding("감지 경로 · 부모님 앱 '도와주세요' 버튼", Source.now("부모님 앱")));
+        } else if (trigger.contains("무응답")) {
+            head = trigger + " · " + next;
+            f.add(new Finding("감지 경로 · AI 안부전화를 받지 않으심", Source.now("AI 안부전화 기록")));
+        } else {
+            head = (trigger.isBlank() ? "가족이 알린 상황" : trigger) + " → " + next;
+            f.add(new Finding("감지 경로 · 가족이 알림 (앱에서 입구 선택 또는 메모)", Source.now("가족 앱")));
+        }
+        return new Result(head, f);
+    }
 
     /** 가까운 응급실 3곳 + 실시간 병상 */
     Result nearestEr(Incident inc) {
@@ -200,7 +238,7 @@ public class ToolBox {
         List<Finding> f = new ArrayList<>();
         for (Policy p : inc.policies) {
             total += Math.max(p.coverageCount(), p.coverages().size());
-            Source src = Source.of("보험 캡처 · " + p.insurer() + " 약관 " + p.version());
+            Source src = Source.of("가족이 올린 보험 캡처 · " + p.insurer() + " (약관 원문이 아니라 캡처에 보인 담보 기준)");
             if ("SILSON".equals(p.kind()))
                 f.add(new Finding("실손의료비 " + (p.silsonGeneration() == null ? "" : p.silsonGeneration() + "세대") + " · 입원 진료비 "
                         + Math.round(CostCalculator.facts(List.of(new Rules.CostLine("x", 100, "SILSON_COVERED", 0, null)), List.of(p), null).insuranceTotal()) + "%", src));
@@ -418,7 +456,7 @@ public class ToolBox {
         if (c.isEmpty()) { inc.memo("conflict", null); return Result.none(); }
         inc.memo("conflict", c.get().why());
         return new Result("에이전트 의견이 부딪혀요 · 가족이 골라 주세요", List.of(new Finding(c.get().why(),
-                Source.of(c.get().insurer() + " 약관 · 간병인 사용일당"))));
+                Source.of("가족이 올린 보험 캡처 · " + c.get().insurer() + " · 간병인 사용일당 담보"))));
     }
 
     /** 역할 카드: 가까운 사람은 현장, 먼 사람은 서류·연락. 추천일 뿐 강제가 아니다 */
@@ -474,8 +512,8 @@ public class ToolBox {
             for (Covered c : f.insurance()) {
                 if (c.note() == null) continue;
                 boolean careDay = CoverageTagger.tags(c.coverage()).contains(CoverageTagger.CARE_DAY);
-                if (careDay && c.amount() == 0) { notes.add(0, "간병인 일당 보장 안 됨"); sources.add(Source.of(c.insurer() + " 약관 · 간병인 사용일당")); }
-                else if (careDay) { notes.add(0, "간병인 일당 " + c.note() + " 보장"); sources.add(Source.of(c.insurer() + " 약관 · 간병인 사용일당")); }
+                if (careDay && c.amount() == 0) { notes.add(0, "간병인 일당 보장 안 됨"); sources.add(Source.of("가족이 올린 보험 캡처 · " + c.insurer() + " · 간병인 사용일당 담보")); }
+                else if (careDay) { notes.add(0, "간병인 일당 " + c.note() + " 보장"); sources.add(Source.of("가족이 올린 보험 캡처 · " + c.insurer() + " · 간병인 사용일당 담보")); }
             }
             for (Support s : f.support()) sources.add(new Source(s.source().label() + " · " + s.name(), null));
             options.add(new Option(o.key(), o.title(), f.net(), "실부담 약 " + man(f.net()), List.copyOf(notes), List.copyOf(sources)));

@@ -4,8 +4,13 @@ label: 급성통증
 admitted: true
 first: 119 먼저 · 구급대가 갈 수 있는 응급실
 steps:
+  # 예방 에이전트가 먼저: 무엇을 어디서 감지했는지(안부전화·말벗·SOS·무응답·가족 메모) 정리해 첫 칸에 넘긴다
+  - id: detect
+    agent: PREVENT
+    tools: [detectSignal]
   - id: first
     agent: CARE
+    needs: [detect]
     tools: [nearestEr, nearestFire]
     blocking: true
   # 급성통증은 행정이 비용보다 먼저: 산정특례(급여 본인부담 5%)를 찾아야 비용을 제대로 계산한다

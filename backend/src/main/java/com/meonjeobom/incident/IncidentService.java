@@ -99,6 +99,8 @@ public class IncidentService {
     }
 
     public static final String CALL_WATCH = "안부전화 에이전트";
+    /** 생각 흐름의 총괄: AI가 아니라 플레이북 순서를 따르는 코드 (심사·관제에서 오해 없게 그대로 적는다) */
+    public static final String ORCH = "총괄 (플레이북 · 코드)";
 
     /** 단계마다 '진행 중'으로 머무는 시간 (시연용, 평소 0). INCIDENT_STEP_DELAY_MS 로도 켤 수 있다 */
     private long baseStepDelay = 0;
@@ -119,7 +121,7 @@ public class IncidentService {
         String via = w.via() == null ? "AI 안부전화" : w.via();
         String sig = "EMERGENCY".equals(w.level()) ? "응급 위험 신호" : "위험 신호";
         Incident inc = open.orElseGet(() -> openInternal(seniorId, Incident.CALL_AGENT, type, via + ": " + String.join(", ", w.signs()), null,
-                via + " → " + sig + " → " + Ko.ro(type.label) + " 먼저 시작 (가족이 종류를 바꿀 수 있어요)"));
+                via + " → " + sig + " → " + Ko.ro(type.label) + " 먼저 시작 (가족이 종류를 바꿀 수 있어요)", Map.of("warning", w)));
         inc.memo("warning", w);
         inc.say(CALL_WATCH, said);
         int ai = w.aiSigns() == null ? 0 : w.aiSigns().size();
@@ -139,17 +141,24 @@ public class IncidentService {
         catch (RuntimeException ex) { /* 등록 안 된 가구: 확인 건(v1)만 열린다 */ }
     }
 
-    private synchronized Incident openInternal(long seniorId, long guardianId, IncidentType type, String note, String hospital, String trigger) {
+    private Incident openInternal(long seniorId, long guardianId, IncidentType type, String note, String hospital, String trigger) {
+        return openInternal(seniorId, guardianId, type, note, hospital, trigger, Map.of());
+    }
+
+    /** memos: 에이전트가 시작하기 전에 공유 상태에 먼저 놓을 것 (예: 안부전화 경고 → 예방 에이전트의 감지 단계가 읽는다) */
+    private synchronized Incident openInternal(long seniorId, long guardianId, IncidentType type, String note, String hospital, String trigger,
+                                               Map<String, Object> memos) {
         Optional<Incident> open = openOf(seniorId);
         if (open.isPresent()) throw new IncidentException("진행 중인 사고가 있습니다", open.get().id);
         List<Guardian> family = profiles.family(seniorId);
         if (guardianId > 0 && family.stream().noneMatch(g -> g.id() == guardianId)) throw new CareException("이 가구의 자녀가 아님: " + guardianId);
         Incident inc = new Incident(seq.incrementAndGet(), type, profiles.senior(seniorId), family, guardianId,
                 note == null ? "" : note, blankToNull(hospital), profiles.consent(seniorId), profiles.healthOrEmpty(seniorId), profiles.policiesOrEmpty(seniorId));
+        memos.forEach(inc::memo);
         incidents.put(inc.id, inc);
         inc.say(guardianId <= 0 ? inc.openedBy : inc.nameOf(guardianId), type.label + " 사고 대응을 열었어요");
         Orchestrator.trigger(inc, trigger);
-        inc.trace("총괄 AI", "START", trigger);
+        inc.trace(ORCH, "START", trigger);
         start(inc, Playbook.OPEN);
         return inc;
     }
@@ -159,7 +168,7 @@ public class IncidentService {
         var steps = pb.stepsOn(event);
         if (!steps.isEmpty()) Orchestrator.event(inc, Orchestrator.whenLabel(event) + " → " + pb.label() + " " + steps.size() + "단계 계획 · "
                 + String.join("·", steps.stream().map(s -> s.agent().label).distinct().toList()));
-        if (!steps.isEmpty()) inc.trace("총괄 AI", "PLAN", pb.label() + " 플레이북 · " + Orchestrator.whenLabel(event) + " " + steps.size() + "단계 · "
+        if (!steps.isEmpty()) inc.trace(ORCH, "PLAN", pb.label() + " 플레이북 · " + Orchestrator.whenLabel(event) + " " + steps.size() + "단계 · "
                 + String.join(" → ", steps.stream().map(s -> s.agent().label).distinct().toList()));
         inc.memo("firstTitle", pb.first());
         if (event.equals(Playbook.OPEN)) inc.stage(Stage.FIRST);
