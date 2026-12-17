@@ -209,7 +209,8 @@ public class IncidentController {
                 java.util.Map.entry("call", kat && !demoPhone.isBlank()), java.util.Map.entry("demoPhoneSet", !demoPhone.isBlank()),
                 java.util.Map.entry("opsLocked", opsLock.locked()), java.util.Map.entry("push", pushSender.enabled()),
                 java.util.Map.entry("authRequired", appAuth.required()),
-                java.util.Map.entry("pushDevices", devices.count("GUARDIAN")), java.util.Map.entry("parentDevices", devices.count("SENIOR")));
+                java.util.Map.entry("pushDevices", devices.count("GUARDIAN")), java.util.Map.entry("parentDevices", devices.count("SENIOR")),
+                java.util.Map.entry("geminiUse", explainer.stats()));
     }
 
     @GetMapping("/ops/incidents")

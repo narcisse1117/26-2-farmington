@@ -116,4 +116,26 @@ class ExplainerHttpTest {
         assertThat(calls.get()).isEqualTo(1);
         assertThat(e.available()).isFalse();
     }
+
+    @Test
+    void 같은_질문은_다시_보내지_않는다_시연을_여러_번_돌려도_토큰이_안_든다() throws Exception {
+        Explainer e = start();
+        reply.set(answer("가까운 응급실 3곳을 찾았어요"));
+        String a = e.ask("같은 질문");
+        String b = e.ask("같은 질문");
+        assertThat(a).isEqualTo(b);
+        assertThat(calls.get()).isEqualTo(1);
+        e.ask("다른 질문");
+        assertThat(calls.get()).isEqualTo(2);
+        assertThat(e.stats()).containsEntry("calls", 2L).containsEntry("cached", 1L);
+    }
+
+    @Test
+    void 문장_다듬기를_끄면_Gemini를_부르지_않는다() throws Exception {
+        Explainer e = start();
+        e.polishOn(false);
+        reply.set(answer("다듬은 문장"));
+        assertThat(e.polish(null, AgentKind.CARE, "응급실 3곳을 찾았어요", List.<Finding>of())).isEqualTo("응급실 3곳을 찾았어요");
+        assertThat(calls.get()).isZero();
+    }
 }

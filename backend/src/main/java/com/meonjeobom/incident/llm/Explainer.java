@@ -56,9 +56,26 @@ public class Explainer implements PlaybookRunner.Polisher {
 
     public boolean enabled() { return enabled; }
 
+    // ---------- 비용 줄이기 ----------
+    /** 같은 질문(같은 프롬프트)은 다시 보내지 않는다: 시연을 여러 번 돌려도, 평가 API를 여러 번 열어도 토큰이 들지 않는다 */
+    private final Map<String, String> cache = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(256, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, String> e) { return size() > 2000; }
+    });
+    private final java.util.concurrent.atomic.AtomicLong calls = new java.util.concurrent.atomic.AtomicLong(), cached = new java.util.concurrent.atomic.AtomicLong();
+    /** 에이전트 결과 문장 다듬기 (없어도 코드 문장으로 완성됨). GEMINI_POLISH=false 면 끈다 */
+    private volatile boolean polishOn = true;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void polishFromConfig(@Value("${gemini.polish:true}") boolean on) { this.polishOn = on; }
+
+    public void polishOn(boolean on) { this.polishOn = on; }
+
+    /** 개발자 도구용: 실제로 보낸 요청 수, 같은 질문이라 안 보낸 수, 문장 다듬기 켜짐 */
+    public Map<String, Object> stats() { return Map.of("calls", calls.get(), "cached", cached.get(), "polish", polishOn); }
+
     @Override
     public String polish(Incident incident, AgentKind agent, String headline, List<Finding> findings) {
-        if (!enabled || headline == null) return headline;
+        if (!enabled || headline == null || !polishOn) return headline;
         StringBuilder facts = new StringBuilder(headline);
         for (Finding f : findings) facts.append("\n- ").append(f.text());
         String answer = ask("너는 어르신 사고 뒤 가족을 돕는 '" + agent.label + "' 담당이다. 아래 사실만 가지고 가족에게 보여 줄 한 문장(60자 이내, 해요체)을 써라. "
@@ -106,7 +123,12 @@ public class Explainer implements PlaybookRunner.Polisher {
 
     private String call(String prompt, boolean jsonOnly) {
         if (!enabled || System.currentTimeMillis() < pausedUntil) return null;
-        return send(List.of(Map.of("text", prompt)), jsonOnly, TIMEOUT);
+        String key = (jsonOnly ? "J|" : "T|") + model + "|" + prompt;
+        String hit = cache.get(key);
+        if (hit != null) { cached.incrementAndGet(); return hit; }
+        String out = send(List.of(Map.of("text", prompt)), jsonOnly, TIMEOUT);
+        if (out != null) cache.put(key, out); // 실패(null)는 담지 않는다: 다음에 다시 시도
+        return out;
     }
 
     /**
@@ -142,6 +164,7 @@ public class Explainer implements PlaybookRunner.Polisher {
     }
 
     private String sendNow(List<Map<String, Object>> parts, boolean jsonOnly, Duration timeout) {
+        calls.incrementAndGet();
         try {
             Map<String, Object> config = new java.util.HashMap<>();
             if (model.startsWith("gemini-3")) config.put("thinkingConfig", Map.of("thinkingLevel", "low")); // 생각을 줄여 빨리 받는다
