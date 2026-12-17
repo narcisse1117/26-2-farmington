@@ -55,8 +55,12 @@ public class CallWatchAgent {
 
     @EventListener
     public void onCall(CareService.CallHeardEvent e) {
-        try { hear(e.seniorId(), e.parentSaid()); }
-        catch (RuntimeException ex) { log.warn("안부전화 에이전트 실패 (통화 기록은 그대로): {}", ex.toString()); }
+        Runnable job = () -> {
+            try { hear(e.seniorId(), e.parentSaid()); }
+            catch (RuntimeException ex) { log.warn("안부전화 에이전트 실패 (통화 기록은 그대로): {}", ex.toString()); }
+        };
+        // Gemini 를 부를 땐 돌봄 잠금 밖에서 (최대 수십 초 관제·통화 처리가 멈추지 않게). 키가 없으면 바로 (규칙만, 빠름)
+        if (explainer.available()) Thread.startVirtualThread(job); else job.run();
     }
 
     /** 부모님이 하신 말만 넣는다 (AI 질문이 섞이면 "토하신 적 있으세요?" 같은 말에 걸린다) */

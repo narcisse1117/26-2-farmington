@@ -103,17 +103,19 @@ public class HomeCheck {
         }
         String summary = answers.isEmpty() ? "집 점검표를 채우면 넘어지기 쉬운 곳과 고칠 방법을 알려 드려요"
                 : risky.isEmpty() ? "점검한 곳에서 넘어질 위험이 크지 않아요"
-                : "넘어지기 쉬운 곳 " + risky.size() + "곳 · 위험 점수 " + score + " (" + level + ") · 먼저 " + fixes.get(0);
+                : "넘어지기 쉬운 곳 " + risky.size() + "곳 · 위험 점수 " + score + "/" + ITEMS.stream().mapToInt(Item::weight).sum() + " (" + level + ") · 먼저 " + fixes.get(0);
         return new Result(ITEMS, answers, score, level, fixes, helpers, summary, example, NOTE + (example ? " · 지금 답은 시연 예시예요" : ""));
     }
 
     /** 시연 가구: 욕실 손잡이·매트 없음, 문턱 높음 (예시) */
     public void seedDemo() {
         saved.put(profiles.demoSeniorId(), new Saved(Map.of("bath_bar", true, "bath_mat", true, "door_sill", true, "night_light", false,
-                "floor_wire", false, "stair_rail", false, "bed_high", false, "shoes", false), LocalDateTime.now(), true));
+                "floor_wire", false, "stair_rail", true, "bed_high", false, "shoes", false), LocalDateTime.now(), true));
     }
 
     public void reset() { saved.clear(); seedDemo(); changed(); }
+
+    public void forget(long seniorId) { saved.remove(seniorId); changed(); }
 
     private void changed() { if (store != null) store.mark("homecheck", () -> Map.copyOf(saved)); }
 

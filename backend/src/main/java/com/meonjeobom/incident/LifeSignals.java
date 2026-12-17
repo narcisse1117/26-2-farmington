@@ -50,4 +50,6 @@ public class LifeSignals {
     public List<String> crisis(long seniorId) { try { return crisis.apply(seniorId); } catch (RuntimeException e) { return List.of(); } }
 
     public void reset() { last.clear(); }
+
+    public void forget(long seniorId) { last.remove(seniorId); }
 }

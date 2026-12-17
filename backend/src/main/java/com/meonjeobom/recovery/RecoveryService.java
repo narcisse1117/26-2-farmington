@@ -191,8 +191,11 @@ public class RecoveryService {
     @EventListener(ApplicationReadyEvent.class)
     public void restore() {
         if (store == null) return;
-        store.load("recovery").ifPresent(n -> store.json().convertValue(n, new TypeReference<Map<Long, Map<LocalDate, Day>>>() {})
-                .forEach((k, v) -> log.put(k, new ConcurrentHashMap<>(v))));
+        store.load("recovery").ifPresent(n -> {
+            try {
+                store.json().convertValue(n, new TypeReference<Map<Long, Map<LocalDate, Day>>>() {}).forEach((k, v) -> log.put(k, new ConcurrentHashMap<>(v)));
+            } catch (RuntimeException e) { /* 모양이 바뀐 옛 저장분이면 새로 시작 (서버는 뜬다) */ }
+        });
     }
 
     private Day day(long seniorId, LocalDate date) {

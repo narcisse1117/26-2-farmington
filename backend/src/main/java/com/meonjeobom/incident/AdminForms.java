@@ -112,7 +112,7 @@ public final class AdminForms {
         Template t = applicable(inc).stream().filter(x -> x.id().equals(formId)).findFirst()
                 .orElseThrow(() -> new com.meonjeobom.care.CareException("이 사고에 없는 신청서예요: " + formId));
         if (inc.memoText("formSent:" + formId) != null) throw new com.meonjeobom.care.CareException("이미 대신 보냈어요");
-        long n = inc.memo("formSeq") instanceof Long l ? l + 1 : 1;
+        long n = inc.memo("formSeq") instanceof Number l ? l.longValue() + 1 : 1; // 되살리면 Integer 로 올 수 있다
         inc.memo("formSeq", n);
         String receipt = "시연-" + LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("MMdd")) + "-" + inc.id + "-" + n;
         inc.memo("formSent:" + formId, who + "|" + LocalDateTime.now().withNano(0) + "|" + receipt);

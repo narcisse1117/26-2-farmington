@@ -29,6 +29,9 @@ public class Erasure {
     private final com.meonjeobom.state.FamilySettings settings;
     private final com.meonjeobom.recovery.RecoveryService recovery;
     private final com.meonjeobom.location.LocationService location;
+    private final com.meonjeobom.recovery.BrainTraining brain;
+    private final com.meonjeobom.recovery.HomeCheck homeCheck;
+    private final com.meonjeobom.incident.LifeSignals signals;
 
     public void removeParent(long guardianId, long seniorId) {
         accounts.removeParent(guardianId, seniorId);
@@ -53,6 +56,9 @@ public class Erasure {
         settings.forget(seniorId);
         recovery.forget(seniorId);
         location.forget(seniorId);
+        brain.forget(seniorId);
+        homeCheck.forget(seniorId);
+        signals.forget(seniorId);
         sessions.deleteAll(Sessions.Kind.SENIOR, seniorId);
         devices.removeAll(Sessions.Kind.SENIOR.name(), seniorId);
     }

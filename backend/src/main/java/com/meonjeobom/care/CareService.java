@@ -118,7 +118,9 @@ public class CareService {
     public synchronized void onWander(com.meonjeobom.location.LocationService.WanderEvent e) {
         Household h = households.get(e.seniorId());
         if (h == null) return;
-        add(h, openCase(h.getId()).orElse(null), "예방 에이전트", "위치: " + e.reason() + ("HIGH".equals(e.level()) ? " → 실종 대응 먼저" : " → 가족에게 알림"));
+        // 가구 기록은 관제에도 보이므로 거리(km)는 빼고 무슨 일인지만
+        String what = e.reason() == null ? "평소 범위를 벗어나셨어요" : e.reason().split(" · 집에서")[0];
+        add(h, openCase(h.getId()).orElse(null), "예방 에이전트", "위치: " + what + ("HIGH".equals(e.level()) ? " → 실종 대응 먼저" : " → 가족에게 알림"));
         done(h);
     }
 

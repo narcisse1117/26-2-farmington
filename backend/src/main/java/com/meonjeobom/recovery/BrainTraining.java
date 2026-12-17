@@ -162,6 +162,8 @@ public class BrainTraining {
 
     public void reset() { log.clear(); example.clear(); seedDemo(); changed(); }
 
+    public void forget(long seniorId) { log.remove(seniorId); example.remove(seniorId); changed(); }
+
     private void changed() {
         if (store != null) store.mark("brain", () -> {
             Map<Long, Map<LocalDate, Day>> c = new HashMap<>();

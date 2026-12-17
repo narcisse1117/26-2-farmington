@@ -138,7 +138,9 @@ public class ToolBox {
     Result nearestEr(Incident inc) {
         // 외상골절은 수술이 관건 (계획서 사례 ③ "수술 가능한 곳을 찾는 것도 일"): 가까운 5곳을 보고 실시간 수술실이 빈 곳을 먼저
         boolean surgeryFirst = inc.type() == IncidentType.FRACTURE || inc.type() == IncidentType.MISSING && inc.admitted();
-        List<Place> near = geo.nearest("er", inc.senior.lat(), inc.senior.lng(), surgeryFirst ? 5 : 3);
+        // 치과병원 응급실은 골절·급성 통증을 받지 않으므로 후보에서 뺀다
+        List<Place> near = geo.nearest("er", inc.senior.lat(), inc.senior.lng(), (surgeryFirst ? 5 : 3) + 2).stream()
+                .filter(p -> p.name() == null || !p.name().contains("치과")).limit(surgeryFirst ? 5 : 3).toList();
         Map<String, MapLive.Beds> beds = Map.of();
         boolean liveOk = false;
         if (!demoMode) {

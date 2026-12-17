@@ -68,4 +68,32 @@ class WanderTest {
         IncidentView ops = incidents.allForOps().stream().filter(o -> o.incidentId() == id).findFirst().orElseThrow();
         assertThat(ops.first().items()).noneMatch(i -> i.name().startsWith("마지막 위치"));
     }
+
+    @Test
+    void 시연_초기화를_하면_밤_이탈_시연을_다시_할_수_있다() {
+        location.demoWander(true);
+        IncidentView first = incidents.all().stream().filter(x -> x.seniorId() == 1).findFirst().orElseThrow();
+        incidents.await(first.incidentId());
+        incidents.reset();
+        location.demoWander(true);
+        IncidentView again = incidents.all().stream().filter(x -> x.seniorId() == 1).findFirst().orElseThrow();
+        assertThat(again.type()).isEqualTo("MISSING");
+        assertThat(again.openedBy()).isEqualTo("예방 에이전트 (위치)");
+    }
+
+    @Test
+    void 관제에는_거리_자녀_위치_역할_메모가_가지_않는다() {
+        location.demoWander(true);
+        IncidentView v = incidents.all().stream().filter(x -> x.seniorId() == 1).findFirst().orElseThrow();
+        incidents.await(v.incidentId());
+        long id = v.incidentId();
+        IncidentView ops = incidents.allForOps().stream().filter(o -> o.incidentId() == id).findFirst().orElseThrow();
+        assertThat(ops.agents()).allSatisfy(a -> {
+            assertThat(String.valueOf(a.headline())).doesNotContain("km (평소");
+            assertThat(a.findings()).noneMatch(f -> f.text().contains("km (평소") || f.text().contains("평소 범위"));
+        });
+        assertThat(ops.family()).allSatisfy(g -> { assertThat(g.lat()).isNull(); assertThat(g.lng()).isNull(); });
+        assertThat(ops.roles()).allSatisfy(r -> assertThat(r.note()).isNull());
+        assertThat(care.householdLog(1)).noneMatch(t -> t.text().startsWith("위치:") && t.text().contains("km"));
+    }
 }

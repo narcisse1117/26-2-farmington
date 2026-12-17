@@ -143,6 +143,7 @@ public class IncidentService {
         running.put(old.id, CompletableFuture.completedFuture(null));
         Incident inc = new Incident(old.id, type, old.senior, old.family, old.openedById, old.note, old.hospital(), old.consent, old.health, old.policies);
         inc.carryHistory(old);
+        if (notifier != null) notifier.restored(inc); // 이어 붙인 옛 기록을 다시 푸시하지 않게
         incidents.put(inc.id, inc);
         Orchestrator.carry(old, inc);
         inc.memo("warning", w);
@@ -183,6 +184,7 @@ public class IncidentService {
                     "오늘은 " + g.name() + "님이 안부 전화 드릴 차례예요 · 3분이면 충분해요", "hyodo-" + inc.id, Map.of("kind", "INCIDENT", "incidentId", String.valueOf(inc.id)));
             inc.trace("중재 에이전트", "DONE", "효도 알림 · 오늘 당번 " + g.name() + "에게 보냄");
             inc.memo("hyodoLast", g.name() + "|" + java.time.LocalDate.now());
+            changed(inc);
             n++;
         }
         return n;
@@ -228,14 +230,26 @@ public class IncidentService {
     }
 
     /** memos: 에이전트가 시작하기 전에 공유 상태에 먼저 놓을 것 (예: 안부전화 경고 → 예방 에이전트의 감지 단계가 읽는다) */
-    private synchronized Incident openInternal(long seniorId, long guardianId, IncidentType type, String note, String hospital, String trigger,
-                                               Map<String, Object> memos) {
-        Optional<Incident> open = openOf(seniorId);
-        if (open.isPresent()) throw new IncidentException("진행 중인 사고가 있습니다", open.get().id);
+    private Incident openInternal(long seniorId, long guardianId, IncidentType type, String note, String hospital, String trigger,
+                                  Map<String, Object> memos) {
+        // 가구 정보는 사고 잠금 밖에서 먼저 읽는다: 돌봄(CareService) 잠금 → 사고 잠금 순서와 반대로 잡혀 서로 기다리는 일(교착)을 막는다
         List<Guardian> family = profiles.family(seniorId);
         if (guardianId > 0 && family.stream().noneMatch(g -> g.id() == guardianId)) throw new CareException("이 가구의 자녀가 아님: " + guardianId);
-        Incident inc = new Incident(seq.incrementAndGet(), type, profiles.senior(seniorId), family, guardianId,
-                note == null ? "" : note, blankToNull(hospital), profiles.consent(seniorId), profiles.healthOrEmpty(seniorId), profiles.policiesOrEmpty(seniorId));
+        SeniorInfo senior = profiles.senior(seniorId);
+        Consent consent = profiles.consent(seniorId);
+        Health health = profiles.healthOrEmpty(seniorId);
+        List<Policy> policies = profiles.policiesOrEmpty(seniorId);
+        synchronized (this) {
+            return openLocked(seniorId, guardianId, type, note, hospital, trigger, memos, family, senior, consent, health, policies);
+        }
+    }
+
+    private Incident openLocked(long seniorId, long guardianId, IncidentType type, String note, String hospital, String trigger, Map<String, Object> memos,
+                                List<Guardian> family, SeniorInfo senior, Consent consent, Health health, List<Policy> policies) {
+        Optional<Incident> open = openOf(seniorId);
+        if (open.isPresent()) throw new IncidentException("진행 중인 사고가 있습니다", open.get().id);
+        Incident inc = new Incident(seq.incrementAndGet(), type, senior, family, guardianId,
+                note == null ? "" : note, blankToNull(hospital), consent, health, policies);
         memos.forEach(inc::memo);
         incidents.put(inc.id, inc);
         inc.say(guardianId <= 0 ? inc.openedBy : inc.nameOf(guardianId), type.label + " 사고 대응을 열었어요");
@@ -377,8 +391,8 @@ public class IncidentService {
     /** 관제(구청)용: 돈·보험·건강 정보·결정 카드는 뺀다. 무엇이 진행 중인지만 보인다 */
     public List<IncidentView> allForOps() {
         return all().stream().map(v -> new IncidentView(v.incidentId(), v.seniorId(), v.seniorName(), v.type(), v.typeLabel(), v.admitted(), v.stage(),
-                v.running(), v.openedAt(), v.openedBy(), null, v.hospital(), v.dischargeDate(), opsFirst(v.first()), opsLanes(v.agents()), null, v.roles(), List.of(),
-                v.deadlines(), null, v.family(), v.timeline().stream().map(IncidentService::opsLine).toList(), v.orchestrator(),
+                v.running(), v.openedAt(), v.openedBy(), null, v.hospital(), v.dischargeDate(), opsFirst(v.first()), opsLanes(v.agents()), null, opsRoles(v.roles()), List.of(),
+                v.deadlines(), null, opsFamily(v.family()), v.timeline().stream().map(IncidentService::opsLine).toList(), opsOrchestrator(v.orchestrator()),
                 IncidentViews.opsWarning(v.warning()), IncidentViews.opsRehab(v.rehab()), opsTrace(v.trace()))).toList();
     }
     public Map<String, Object> agentsForOps(long incidentId) {
@@ -387,6 +401,24 @@ public class IncidentService {
     }
 
     private static final String FAMILY_ONLY = "(가족에게만 보이는 내용)";
+
+    /** 관제: 자녀 위치·사는 곳은 빼고 이름·관계만 */
+    private static List<Guardian> opsFamily(List<Guardian> f) {
+        return f == null ? List.of() : f.stream().map(g -> new Guardian(g.id(), g.name(), g.relation(), null, null, null)).toList();
+    }
+
+    /** 관제: 역할 거절 사유(가족 사정) 메모는 뺀다 */
+    private static List<RoleCard> opsRoles(List<RoleCard> roles) {
+        return roles == null ? List.of() : roles.stream().map(r -> new RoleCard(r.roleId(), r.title(), r.detail(), r.due(), r.suggested(), r.suggestedName(),
+                r.assignee(), r.assigneeName(), r.state(), r.declined(), null)).toList();
+    }
+
+    /** 관제: 다시 짠 기록 중 건강·위치·돈 이야기는 가린다 */
+    private static Orchestrator.View opsOrchestrator(Orchestrator.View o) {
+        if (o == null) return null;
+        return new Orchestrator.View(o.label(), o.headline(), o.trigger(), o.playbook(), o.steps(), o.handoffs(),
+                o.events().stream().map(e -> privateText(e, null) || familyPrivate(e) ? FAMILY_ONLY : e).toList());
+    }
 
     /** 관제에는 어머님 위치(위치 공유는 가족만)를 보내지 않는다 */
     private static First opsFirst(First f) {
@@ -427,7 +459,9 @@ public class IncidentService {
     private static boolean privateText(String text, Source source) {
         String label = source == null ? "" : source.label();
         return label.contains("보험") || label.contains("약관") || label.contains("건강 정보") || label.contains("DUR")
-                || text.contains("만원") || text.contains("담보") || text.contains("혈압약") || text.contains("복용") || text.contains("알레르기") || text.contains("실손");
+                || label.startsWith("위치 공유") || label.contains("두뇌") || label.contains("회복 기록") || label.contains("집 점검표")
+                || text.contains("만원") || text.contains("담보") || text.contains("혈압약") || text.contains("복용") || text.contains("알레르기") || text.contains("실손")
+                || text.contains("km (평소") || text.contains("평소 범위") || text.contains("두뇌 체조") || text.contains("아파요") || text.contains("위험 점수");
     }
 
     private static List<AgentLane> opsLanes(List<AgentLane> lanes) {
@@ -861,8 +895,15 @@ public class IncidentService {
     /** 시연 초기화 */
     @org.springframework.beans.factory.annotation.Autowired(required = false) private LifeSignals signals;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.recovery.BrainTraining brain;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.recovery.HomeCheck homeCheck;
+
+    /** 시연 처음 상태로: 사고뿐 아니라 사고가 읽는 시연 기록(생존 신호·위치 평소 범위·두뇌 체조·집 점검)도 되돌린다 (리허설을 반복해도 같은 장면) */
     public void reset() {
         if (signals != null) signals.reset();
+        if (location != null) location.seedDemo();
+        if (brain != null) brain.reset();
+        if (homeCheck != null) homeCheck.reset();
         incidents.clear();
         running.clear();
         profiles.resetDemo();

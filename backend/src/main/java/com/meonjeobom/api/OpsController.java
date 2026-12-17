@@ -53,6 +53,7 @@ public class OpsController {
     }
 
     private final com.meonjeobom.location.LocationService location;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.LifeSignals signals;
 
     /** 시연: 시연 가구 어머님이 평소 범위 밖으로 걸어 나가는 위치를 넣는다 ("예시" 동선). night=true 면 밤으로 친다 */
     @PostMapping("/demo/wander")
@@ -82,6 +83,8 @@ public class OpsController {
     @PostMapping("/reset")
     public Map<String, Object> reset() {
         care.reset();
+        location.seedDemo();                 // 시연 동선·평소 범위·이탈 알림 시각도 처음으로
+        if (signals != null) signals.reset(); // 생존 신호도 비운다 (안 그러면 무응답 시연이 막힘)
         buddy.reset();
         memory.reset();
         return Map.of("reset", true);
