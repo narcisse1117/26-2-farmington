@@ -47,6 +47,12 @@ public class ToolBox {
         tools.put("caregiverPlan", this::caregiverPlan);
         tools.put("painRecheck", this::painRecheck);
         tools.put("lastLocation", this::lastLocation);
+        tools.put("dementiaCost", this::dementiaCost);
+        tools.put("voucherGuide", this::voucherGuide);
+        tools.put("socialPrograms", this::socialPrograms);
+        tools.put("afterFoundCare", this::afterFoundCare);
+        tools.put("shareGuide", this::shareGuide);
+        tools.put("hyodoPlan", this::hyodoPlan);
         tools.put("followUpRole", this::followUpRole);
         tools.put("nearestPolice", this::nearestPolice);
         tools.put("safe182Count", this::safe182Count);
@@ -644,6 +650,85 @@ public class ToolBox {
         roles.add(new RoleCard(inc.nextId(), r.title(), r.detail(), r.due(), who.id(), who.name(), null, null, "OPEN", List.of(), null));
         inc.roles(roles);
         return Result.of("역할 하나를 더 나눴어요 · " + r.title() + " → " + who.name() + " 제안");
+    }
+
+    private Source welfareSource(String id, String fallback) {
+        return (welfare == null ? Optional.<com.meonjeobom.incident.data.Welfare.Service>empty() : welfare.find(id))
+                .map(s -> Source.of("복지로 · 한국사회보장정보원 중앙부처복지서비스 · " + s.name() + " (" + s.id() + ")")).orElse(Source.of(fallback));
+    }
+
+    /**
+     * 비용 (인지장애, 입원 안 함): 치매 검사비·치료관리비 지원을 금액으로. 금액은 규칙표(support.yml)의 한도를 코드가 더한다.
+     * 실제 검사비는 병원마다 달라 "지원 한도"만 말한다 (실부담을 지어내지 않는다)
+     */
+    Result dementiaCost(Incident inc) {
+        long exam = 0, monthly = 30_000;
+        for (Rules.SupportRule r : Rules.get().support()) if (r.id().equals("DEMENTIA_SUPPORT")) exam = r.limit();
+        long year = monthly * 12;
+        List<Finding> f = new ArrayList<>();
+        f.add(new Finding("치매 선별검사 0원 · 만 60세 이상 치매안심센터 무료", Source.of("중앙치매센터 · 치매안심센터")));
+        f.add(new Finding("진단·감별검사비 지원 최대 " + man(exam) + " · 소득 확인 필요 (기준 중위소득 120% 이하)", welfareSource("WLF00005004", "중앙치매센터 · 치매안심센터")));
+        f.add(new Finding("치매로 진단받으면 치료관리비 월 " + man(monthly) + " 한도 → 1년이면 최대 " + man(year) + " (약값·진료비 본인부담분)", Source.of("국민건강보험공단 · 중앙치매센터")));
+        f.add(new Finding("실제 검사비는 병원마다 달라요 · 영수증이 오면 지원 한도와 맞춰 다시 볼게요", Source.of("비용 규칙표")));
+        return new Result("검사비 지원 최대 " + man(exam) + " · 진단 뒤 치료관리비 1년 최대 " + man(year) + " (소득 확인 필요)", f);
+    }
+
+    /** 비용 (심리고립): 고독사 예방·사회활동에 쓸 수 있는 정부 지원을 복지로 서비스로 (계획서 표 8 ⑤). 금액이 없는 서비스라 이름·대상만 */
+    Result voucherGuide(Incident inc) {
+        record V(String id, String name, String what) {}
+        List<V> list = List.of(
+                new V("WLF00003191", "노인맞춤돌봄서비스", "안부 확인·생활 지원·사회 참여 프로그램"),
+                new V("WLF00001093", "독거노인·장애인 응급안전안심서비스", "집 안 활동·화재 감지기로 응급 알림"),
+                new V("WLF00000072", "에너지바우처", "겨울 난방비 (취약계층)"),
+                new V("WLF00001155", "노인일자리 및 사회활동 지원사업", "용돈과 함께 바깥 활동·사람 만남"));
+        List<Finding> f = new ArrayList<>();
+        for (V v : list) f.add(new Finding(v.name() + " · " + v.what() + " · 자격 확인 필요", welfareSource(v.id(), "보건복지부")));
+        return new Result("고립 예방에 쓸 수 있는 정부 지원 " + list.size() + "가지 · 주민센터에서 한 번에 물어보세요", f);
+    }
+
+    /** 치료·회복 (심리고립): 같은 구의 고립가구 전담·안부확인·마음건강 프로그램 (통합돌봄 서비스 자원) */
+    Result socialPrograms(Incident inc) {
+        String[] keys = {"고립", "고독사", "안부", "마음건강", "마음 투자", "우울", "말벗", "사회복지관"};
+        List<Finding> f = new ArrayList<>();
+        for (JsonNode it : geo.file("care").path("items")) {
+            if (!it.path("gu").asText().equals(inc.senior.gu())) continue;
+            for (JsonNode s : it.path("services")) {
+                String p = s.path("program").asText();
+                if (Arrays.stream(keys).anyMatch(p::contains)) {
+                    f.add(new Finding(p.strip() + " · " + it.path("name").asText() + (it.path("tel").asText().isBlank() ? "" : " ☎ " + it.path("tel").asText()), Source.of(geo.sourceOf("care"))));
+                    break;
+                }
+            }
+            if (f.size() >= 4) break;
+        }
+        if (f.isEmpty()) return Result.of("가까운 복지관 프로그램은 주민센터에서 함께 찾아요");
+        return new Result(inc.senior.gu() + " 고립·안부·마음건강 프로그램 " + f.size() + "곳을 찾았어요", f);
+    }
+
+    /** 치료·회복 (실종 뒤): 놀란 마음 돌보기. 진단하지 않고 상담 연결만 (가까운 정신건강 기관·치매안심센터) */
+    Result afterFoundCare(Incident inc) {
+        List<Finding> f = new ArrayList<>();
+        for (Place p : geo.nearest("mental", inc.senior.lat(), inc.senior.lng(), 1))
+            f.add(new Finding("가까운 정신건강 기관 · " + p.name() + " " + p.km() + "km" + (p.tel() == null ? "" : " ☎ " + p.tel()), Source.of(geo.sourceOf("mental"))));
+        for (Place p : geo.nearest("dementia", inc.senior.lat(), inc.senior.lng(), 1))
+            f.add(new Finding("치매안심센터 · " + p.name() + " · 길을 잃으신 일이 처음이면 검진도 함께", Source.of("중앙치매센터 치매안심센터 현황")));
+        f.add(new Finding("며칠 동안 잠을 못 주무시거나 밖에 나가기 무서워하시면 상담을 받아 보세요 · 가족도 같이 상담할 수 있어요", Source.of("치료·회복 규칙 (실종 뒤 마음 돌보기)")));
+        return new Result("많이 놀라셨을 수 있어요 · 가까운 상담 기관을 이어 뒀어요", f);
+    }
+
+    /** 중재 (인지장애): '지금 판단'의 대처법을 형제 모두에게 같은 말로 (중재 줄은 가족 모두에게 푸시된다) */
+    Result shareGuide(Incident inc) {
+        return Result.of("돌발 행동 대처법을 형제 모두에게 보냈어요 · 맞서지 않기 · 위험한 물건 치우기 · 갑자기 생겼으면 119 · 막막하면 1899-9988",
+                new Finding("가족 모두 같은 대처법을 받았어요 (누가 먼저 가도 같은 방법으로)", Source.of("중앙치매센터 치매상담콜센터")));
+    }
+
+    /** 중재 (심리고립): 효도 알림. 매일 저녁 그날 당번 자녀에게 '안부 전화 드릴 차례' 푸시 (형제가 돌아가며) */
+    Result hyodoPlan(Incident inc) {
+        if (inc.family.isEmpty()) return Result.none();
+        inc.memo("hyodo", true);
+        String order = String.join(" → ", inc.family.stream().map(Guardian::name).toList());
+        return Result.of("효도 알림을 켰어요 · 매일 저녁 7시에 그날 당번에게 '안부 전화 드릴 차례' 알림 (" + order + " 순서)",
+                new Finding("효도 알림 · 매일 19시 · 형제가 돌아가며 · 통화하면 안부전화 기록에 남아요", Source.of("중재 에이전트 효도 알림")));
     }
 
     /** 결정 카드: 퇴원 뒤 선택지를 비용과 함께 */

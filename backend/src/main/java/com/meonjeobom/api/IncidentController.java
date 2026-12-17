@@ -269,6 +269,10 @@ public class IncidentController {
     public com.meonjeobom.incident.CallWatchAgent.Eval evalRedFlag() { return watch.evaluate(profiles.demoSeniorId()); }
 
     /** 사고 건을 모두 지우고 시연 가구를 처음 값으로 */
+    /** 시연: 효도 알림(원래 매일 19시)을 지금 보낸다 → {sent: 건수} */
+    @PostMapping("/ops/demo/hyodo")
+    public java.util.Map<String, Integer> hyodo() { return java.util.Map.of("sent", incidents.hyodoNow()); }
+
     @PostMapping("/ops/incidents/reset")
     public java.util.Map<String, Object> reset() {
         incidents.reset();

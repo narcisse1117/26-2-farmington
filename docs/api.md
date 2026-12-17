@@ -82,7 +82,7 @@
 
 ### 에이전트 `agent`
 
-`CARE` 치료·회복 · `COST` 비용 · `ADMIN` 행정 · `MEDIATOR` 중재 · `PREVENT` 예방. 사고마다 해당 없는 단계는 `SKIPPED` (예: 실종은 `COST` 생략).
+`CARE` 치료·회복 · `COST` 비용 · `ADMIN` 행정 · `MEDIATOR` 중재 · `PREVENT` 예방. 사고마다 해당 없는 단계는 `SKIPPED` (예: 실종은 다치지 않았으면 `COST` 생략).
 
 모든 플레이북의 첫 단계는 `detect`(예방 에이전트의 감지 보고)다. 안부전화·말벗·SOS·무응답·가족 메모 중 어디서 무엇을 감지했고 어떤 판정(코드 규칙)으로 열었는지를 `PREVENT` 줄에 남기고, 첫 칸(`first`)이 그 결과를 받아 시작한다. 그래서 사고가 열리면 `PREVENT`는 바로 `DONE`이 되고, 퇴원 뒤 재발 방지 단계에서 다시 돈다. 증상 낱말은 이 줄에 쓰지 않는다 (근거 구절은 가족 화면 경고 카드에만).
 
@@ -369,6 +369,15 @@
 - 실종 첫 칸 `first.items[0]`이 `마지막 위치 · 20분 전` (위치 공유에 동의하셨을 때만, `lat`·`lng` 있음, 출처 `위치 공유 (가족만)`). 관제(`/api/ops/incidents`)에는 이 칸을 빼고 보낸다
 - 경찰 진행 남기기: `POST /api/guardian/incidents/{id}/police` `{"guardianId":101,"text":"중부경찰서에서 CCTV 확인 중이래요"}` → 진행 기록 "경찰 진행: …" + 다른 가족에게 푸시 "… · 실종 수색 소식". 관제 기록에는 가린다. 실종 사고만
 
+### 5-0-4. 계획서 표 8 빈칸 채움
+
+- ① 인지장애 비용 (`cost_dementia`, 입원 안 했을 때): 선별검사 0원 · 진단·감별검사비 지원 최대 15만원 · 치료관리비 월 3만원 → 1년 최대 36만원 (규칙표 한도를 코드가 더함, 실부담은 지어내지 않음)
+- ① 인지장애 중재 (`shareGuide`): 돌발 행동 대처법을 형제 모두에게 (중재 줄은 가족 모두에게 푸시)
+- ④ 실종 치료·회복 (`care_found`, 찾은 뒤): 가까운 정신건강 기관·치매안심센터 상담 연결
+- ⑤ 심리고립 비용 (`voucherGuide`): 노인맞춤돌봄·응급안전안심·에너지바우처·노인일자리 (복지로 출처, 자격 확인 필요). 그래서 심리고립도 `COST` 줄이 `DONE`이 된다 (금액 계산은 없음, `money`는 비어 있음)
+- ⑤ 심리고립 치료·회복 (`socialPrograms`): 같은 구의 고립가구 전담·안부확인·마음건강 프로그램 (통합돌봄 서비스 자원)
+- ⑤ 심리고립 중재 (`hyodoPlan`): 효도 알림 켬 → 매일 19시 당번 푸시
+
 ### 5-1. 신청서 초안 (행정 에이전트)
 
 | 화면 | 메서드 | 경로 | 본문 → 응답 |
@@ -462,6 +471,7 @@ Gemini: `GEMINI_BUDDY_MODEL`(기본 gemini-3.5-flash-lite, REST). 키가 없거�
 | POST | /api/ops/demo/call | 시연: 실제 전화 없이 통화가 끝난 것처럼 부모님 말을 넣는다 `{"text":"머리가 어지럽고, 아침엔 토했어. 뒷목이 너무 뻐근하네."}` → `{seniorId, level, title, signs:[{code,label,quote}], aiHelped, incidentId}` (시연 가구) |
 | GET | /api/ops/eval/redflag | 안부전화 위험 신호 평가: `resources/eval/redflag_eval.json` 문장을 규칙만 / 규칙+Gemini(키가 있을 때. 지어낸 문장이라 부모님 동의와 무관). 45문장 = 표준어 15·부정 5·사투리 10·5대 사고 분별 15(`group: "five"`, 등급과 사고 종류가 둘 다 맞아야 정답, `expected: "EMERGENCY·FRACTURE"` 모양)로 돌린 결과 `{aiUsed, groups:[{group,total,rulesOk,withAiOk}], rows:[…]}`. 사고는 열지 않음 |
 | GET | /api/ops/status | 개발자용: `{"gemini":true,"demoMode":false,"call":true,"demoPhoneSet":true,"push":true,"pushDevices":2,"parentDevices":0,"geminiUse":{"calls":12,"cached":30,"polish":true}}` 키가 채워졌는지만 (값은 내보내지 않음), 푸시 받을 기기 수, Gemini 실제 요청 수·같은 질문이라 다시 안 보낸 수·결과 문장 다듬기 켜짐 (서버를 켠 뒤부터). 같은 프롬프트는 서버가 기억해 다시 보내지 않는다. `GEMINI_POLISH=false` 면 결과 문장 다듬기를 끈다 |
+| POST | /api/ops/demo/hyodo | 시연: 효도 알림을 지금 보냄 (원래 매일 19시, `INCIDENT_HYODO_CRON`). 심리고립 대응 중인 가구마다 그날 당번 자녀(형제가 날마다 돌아가며)에게 "오늘은 ○○님이 안부 전화 드릴 차례예요" 푸시 → `{"sent":1}` |
 | POST | /api/ops/incidents/{incidentId}/ladder/next | 시연: 심리고립 연락 사다리를 다음 단계로 (원래는 `INCIDENT_LADDER_MINUTES`(기본 10분)마다 저절로) |
 | POST | /api/ops/incidents/reset | 사고 건을 모두 지우고 시연 가구 동의·보험을 처음 값으로 |
 

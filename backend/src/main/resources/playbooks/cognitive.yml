@@ -27,10 +27,16 @@ steps:
     needs: [first]
     skipIf: "!admitted"
     tools: [matchCoverages, estimateCost]
+  # 입원하지 않은 인지장애: 치매 검사비·치료관리비 지원을 금액으로 (계획서 표 8 ① 비용)
+  - id: cost_dementia
+    agent: COST
+    needs: [first]
+    skipIf: "admitted"
+    tools: [dementiaCost]
   - id: mediate
     agent: MEDIATOR
-    needs: [admin, care, cost]
-    tools: [makeRoles, makeDeadlines]
+    needs: [admin, care, cost, cost_dementia]
+    tools: [makeRoles, shareGuide, makeDeadlines]   # 돌발 행동 대처법을 형제 모두에게 (계획서 표 8 ① 중재)
   - id: prevent
     agent: PREVENT
     needs: [mediate]

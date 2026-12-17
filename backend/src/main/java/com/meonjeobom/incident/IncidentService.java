@@ -169,6 +169,25 @@ public class IncidentService {
         changed(inc);
     }
 
+    /**
+     * 효도 알림 (계획서 표 8 ⑤ 중재): 심리고립 대응 중이면 매일 19시에 그날 당번 자녀에게 '안부 전화 드릴 차례' 푸시.
+     * 당번은 형제가 날마다 돌아가며. 시연에서는 관제 버튼으로 바로 보낸다. 돌려주는 값: 보낸 건수
+     */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "${incident.hyodo-cron:0 0 19 * * *}", zone = "Asia/Seoul")
+    public int hyodoNow() {
+        int n = 0;
+        for (Incident inc : incidents.values()) {
+            if (inc.type() != IncidentType.ISOLATION || inc.stage() == Stage.CLOSED || inc.memo("hyodo") == null || inc.family.isEmpty()) continue;
+            Guardian g = inc.family.get(java.time.LocalDate.now().getDayOfYear() % inc.family.size());
+            if (notifier != null) notifier.direct(List.of(g.id()), inc.senior.name() + " · 효도 알림",
+                    "오늘은 " + g.name() + "님이 안부 전화 드릴 차례예요 · 3분이면 충분해요", "hyodo-" + inc.id, Map.of("kind", "INCIDENT", "incidentId", String.valueOf(inc.id)));
+            inc.trace("중재 에이전트", "DONE", "효도 알림 · 오늘 당번 " + g.name() + "에게 보냄");
+            inc.memo("hyodoLast", g.name() + "|" + java.time.LocalDate.now());
+            n++;
+        }
+        return n;
+    }
+
     /** 안부전화 무응답이면 서버가 심리고립으로 연다 (사람이 열지 않는다). 이미 열린 사고가 있으면 그대로 둔다 */
     @org.springframework.context.event.EventListener
     public void onNoAnswer(com.meonjeobom.care.CareService.NoAnswerEvent e) {
