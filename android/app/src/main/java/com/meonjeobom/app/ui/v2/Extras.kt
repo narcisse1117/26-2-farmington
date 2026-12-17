@@ -639,7 +639,7 @@ fun HomeCheckScreen(onBack: () -> Unit) {
 
 /** 48 사고 마무리 */
 @Composable
-fun CloseScreen(onBack: () -> Unit, onClosed: () -> Unit) {
+fun CloseScreen(onBack: () -> Unit, onClosed: () -> Unit, onReport: () -> Unit = {}) {
     val inc by IncidentStore.incident.collectAsState()
     val i = inc
     Page("사고 마무리", onBack, bottom = {
@@ -663,7 +663,36 @@ fun CloseScreen(onBack: () -> Unit, onClosed: () -> Unit) {
             H("남은 일 ${left.size}개", 17)
             left.forEach { d -> P("${d.title} · ${d.dueLabel ?: ""} · ${d.ownerName ?: ""}", 14) }
         }
+        GrayBtn("완료 보고서 보기", onReport)
         P("사고 기록은 가족만 볼 수 있어요.", 13)
+    }
+}
+
+/** 완료 보고서 (가족만): 감지 → 병원·회복 → 지원 제도·신청 → 비용·분담 → 역할·결정 → 남은 일. 숫자는 서버 코드가 계산 */
+@Composable
+fun IncidentReportScreen(onBack: () -> Unit) {
+    val inc by IncidentStore.incident.collectAsState()
+    val me by Session.guardianId.collectAsState()
+    var report by remember { mutableStateOf<com.meonjeobom.app.data.IncidentReport?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val id = inc?.incidentId
+    LaunchedEffect(id, me) {
+        if (id == null) return@LaunchedEffect
+        runCatching { IncidentStore.api.incidentReport(id, me) }.onSuccess { report = it }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+    }
+    Page("완료 보고서", onBack, "다섯 에이전트가 한 일을 한 장으로 모았어요") {
+        if (message != null) P(message!!, 14, C.RedInk)
+        val r = report
+        if (id == null) { P("진행 중인 사고가 없어요"); return@Page }
+        if (r == null) { P("만드는 중…"); return@Page }
+        H(r.title, 18)
+        r.sections.forEach { s ->
+            Card {
+                Text(s.title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+                s.lines.forEach { line -> Text("· $line", fontSize = 14.sp, color = C.Ink, lineHeight = 21.sp) }
+            }
+        }
+        r.note?.let { P(it, 12, C.Dim) }
     }
 }
 
@@ -693,7 +722,11 @@ fun FormsScreen(onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     H(f.title, 16)
                     Spacer(Modifier.weight(1f))
-                    if (f.submittedBy != null) Chip("${f.submittedBy} 냄", Tone.GREEN) else Chip(f.deadline, Tone.ORANGE)
+                    when {
+                        f.sentBy != null -> Chip("${f.sentBy} 맡김 · 대행 전송", Tone.BLUE)
+                        f.submittedBy != null -> Chip("${f.submittedBy} 냄", Tone.GREEN)
+                        else -> Chip(f.deadline, Tone.ORANGE)
+                    }
                 }
                 f.fields.forEach { fd ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
@@ -710,7 +743,24 @@ fun FormsScreen(onBack: () -> Unit) {
                 KeyValue("내는 곳", f.office, C.Gray)
                 KeyValue("방법", f.how, C.Gray)
                 P("챙길 서류 · " + f.attachments.joinToString(" · "), 13)
-                if (f.submittedBy == null) SmallBtn("냈어요 (형제에게 알리기)", {
+                val basis = f.basis.orEmpty()
+                if (basis.isNotEmpty()) {
+                    var openBasis by remember(f.formId) { mutableStateOf(false) }
+                    Text((if (openBasis) "▾" else "▸") + " 근거 원문 ${basis.size}개 (복지로)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue,
+                        modifier = Modifier.clickable { openBasis = !openBasis }.padding(vertical = 4.dp))
+                    if (openBasis) basis.forEach { b ->
+                        Text("“${b.text}”", fontSize = 13.sp, color = C.Sub, lineHeight = 19.sp)
+                        SourceChip(b.source)
+                    }
+                }
+                if (f.sentBy != null) P("행정 에이전트가 ${f.office.substringBefore(" ")} 앞으로 대신 보냈어요 · 접수번호 ${f.receipt ?: "-"} (시연: 실제 기관에는 안 나가요)", 13, C.Blue)
+                if (f.sentBy == null && f.submittedBy == null) SmallBtn("맡기기 (행정 에이전트가 대신 보내기 · 시연)", {
+                    scope.launch {
+                        runCatching { IncidentStore.api.formApprove(id!!, f.formId, body("guardianId" to me)) }
+                            .onSuccess { forms = it; message = null }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+                    }
+                }, Modifier.fillMaxWidth())
+                if (f.submittedBy == null && f.sentBy == null) SmallBtn("냈어요 (형제에게 알리기)", {
                     scope.launch {
                         runCatching { IncidentStore.api.formSubmitted(id!!, f.formId, body("guardianId" to me)) }
                             .onSuccess { forms = it; message = null }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
@@ -718,7 +768,7 @@ fun FormsScreen(onBack: () -> Unit) {
                 }, Modifier.fillMaxWidth(), primary = false)
             }
         }
-        P("대리 신청은 본인 인증이 필요해 앱이 직접 내지 않아요. 초안으로 시간을 줄이고, 제출은 가족이 해요.", 12, C.Dim)
+        P("'맡기기'는 시연이라 실제 기관에는 나가지 않아요. 실제 대리 신청은 기관 전자신청과 본인 인증이 있어야 해요.", 12, C.Dim)
     }
 }
 

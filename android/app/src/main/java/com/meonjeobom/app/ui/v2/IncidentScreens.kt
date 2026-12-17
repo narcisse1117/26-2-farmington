@@ -87,7 +87,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
         val me = Session.guardianId.value
         val chosen = inc.first?.chosen
         val (names, now) = stepsOf(inc)
-        val searching = missing && inc.lane("PREVENT")?.state == "WAITING"
+        val searching = missing && !foundYet(inc)
         val dischargePast = dischargePast(inc)
         var sel by remember(inc.incidentId, now) { mutableStateOf(now) }
 
@@ -114,8 +114,16 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
                 Btn("찾았는데 다치셨어요", { IncidentStore.act { api, m -> api.found(inc.incidentId, body("guardianId" to m, "hurt" to true)) } },
                     Modifier.weight(1f), bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE), fontSize = 15)
             }
-            if (missing && !searching && inc.admitted)
-                Btn("다치신 것 대응하기 (외상골절로 이어서)", { IncidentStore.report("FRACTURE", "실종 뒤 찾았는데 다치셨어요", null) {} }, bg = C.Bg, fg = C.Blue, border = C.BlueLine)
+            // 실종 첫 칸의 마지막 위치 (위치 공유 동의 때만, 가족만)
+            if (searching) inc.first?.items?.firstOrNull { it.name.startsWith("마지막 위치") }?.let { loc ->
+                Card(color = C.BlueBg2, border = C.BlueLine) {
+                    Text(loc.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+                    loc.detail?.let { P(it) }
+                    SmallBtn("지도에서 동선 보기", { nav.open("location") }, Modifier.fillMaxWidth())
+                    loc.source?.let { SourceChip("출처: ${it.label}") }
+                }
+            }
+            if (searching) PoliceCard(inc)
             MyTaskCard(inc, me)
             AnswerCards(inc, me, nav)
             // 퇴원 뒤 재활 (팀원 기능): 퇴원 준비·회복 단계에서 보인다
@@ -162,7 +170,7 @@ fun stepsOf(inc: Incident): Pair<List<String>, Int> {
     val chosen = inc.first?.chosen
     val now = when {
         inc.stage == "CLOSED" -> names.lastIndex
-        missing -> if (inc.lane("PREVENT")?.state == "WAITING") 1 else 2
+        missing -> if (!foundYet(inc)) 1 else 2
         // 퇴원 준비가 끝나면(가족이 퇴원 뒤 회복 장소를 정함) 회복으로. 퇴원 날이 지나도 회복
         names.size == 5 -> when {
             chosen == null -> 1
@@ -174,6 +182,12 @@ fun stepsOf(inc: Incident): Pair<List<String>, Int> {
     }
     return names to now
 }
+
+/** 실종: 가족이 '찾았어요'를 눌렀는지 (예방 줄은 사고가 열리자마자 감지 보고로 끝나서 상태로는 알 수 없다) */
+private fun foundYet(inc: Incident) = inc.timeline.any { it.text.startsWith("찾았어요") }
+
+/** 예방 줄의 감지 보고(어디서 무엇을 감지했나)는 '회복·예방' 칸에 섞지 않는다 */
+private fun isDetect(text: String) = text.startsWith("감지 경로") || text.startsWith("판정 ·") || text.startsWith("위기정보")
 
 private fun dischargePast(inc: Incident) =
     inc.dischargeDate?.let { runCatching { !LocalDate.parse(it.take(10)).isAfter(LocalDate.now()) }.getOrDefault(false) } == true
@@ -243,6 +257,7 @@ fun IncidentDetailScreen(onBack: () -> Unit, open: (String) -> Unit) {
                     }
                 }
                 P("주민번호와 계좌는 앱에 저장하지 않아요. 제출할 때 가족이 직접 채워요.", 13)
+                GrayBtn("완료 보고서 보기", { open("report") })
             }
             else -> {
                 Card {
@@ -302,10 +317,10 @@ private fun FirstChoices(inc: Incident) {
                             if (picked) Chip("정함", Tone.GREEN)
                         }
                         if (item.detail != null) P(item.detail)
-                        if (item.lat != null) {
+                        if (item.lat != null || item.tel != null) {
                             Spacer(Modifier.height(4.dp))
                             RowGap {
-                                if (!picked) SmallBtn(if (inc.admitted) "이 병원으로" else if (inc.type == "COGNITIVE") "여기에 예약" else "여기로", {
+                                if (!picked && item.lat != null) SmallBtn(if (inc.admitted) "이 병원으로" else if (inc.type == "COGNITIVE") "여기에 예약" else "여기로", {
                                     IncidentStore.act { api, me -> api.choose(inc.incidentId, body("guardianId" to me, "name" to item.name)) }
                                 }, Modifier.weight(1f))
                                 if (item.tel != null) SmallBtn("전화 연결", { dial(context, item.tel) }, Modifier.weight(1f), primary = false)
@@ -315,11 +330,15 @@ private fun FirstChoices(inc: Incident) {
                         if (picked && inc.type == "COGNITIVE") BookButton(inc)
                     }
                 } else {
+                    // 위치가 없고 전화만 있는 칸(인지장애 '지금 판단'의 119·치매상담콜센터)은 누르면 전화
+                    val callOnly = item.lat == null && item.tel != null
                     Row(Modifier.fillMaxWidth().clickable {
-                        IncidentStore.act { api, me -> api.choose(inc.incidentId, body("guardianId" to me, "name" to item.name)) }
+                        if (callOnly) dial(context, item.tel!!)
+                        else IncidentStore.act { api, me -> api.choose(inc.incidentId, body("guardianId" to me, "name" to item.name)) }
                     }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${item.name} · ${item.detail ?: ""}", fontSize = 14.sp, color = C.Gray, modifier = Modifier.weight(1f), lineHeight = 21.sp)
-                        if (item.lat != null) Text("선택", fontSize = 13.sp, color = C.Blue, fontWeight = FontWeight.Bold)
+                        if (callOnly) Text("전화", fontSize = 13.sp, color = C.Red, fontWeight = FontWeight.Bold)
+                        else if (item.lat != null) Text("선택", fontSize = 13.sp, color = C.Blue, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -465,7 +484,7 @@ private fun StepPanel(inc: Incident, names: List<String>, now: Int, sel: Int, na
         }
         else {
             inc.lane("CARE")?.headline?.let { Upcoming(it, "치료·회복 에이전트") }
-            inc.lane("PREVENT")?.headline?.let { Upcoming(it, "예방 에이전트") }
+            inc.lane("PREVENT")?.takeIf { l -> l.findings.any { !isDetect(it.text) } }?.headline?.let { Upcoming(it, "예방 에이전트") }
             Upcoming("매주 회복 리포트", "어머님이 누른 약·몸 상태·재활 기록으로")
         }
     }
@@ -504,6 +523,24 @@ private fun BookButton(inc: Incident) {
     }, Modifier.fillMaxWidth())
 }
 
+/** 실종: 경찰에게 들은 진행 상황을 남기면 가족 모두에게 같은 내용이 간다 (가족 피드·푸시) */
+@Composable
+private fun PoliceCard(inc: Incident) {
+    var text by remember(inc.incidentId) { mutableStateOf("") }
+    val last = inc.timeline.lastOrNull { it.text.startsWith("경찰 진행: ") }
+    Card {
+        Text("경찰 진행 상황 공유", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+        if (last != null) P("${hhmm(last.at)} ${agentName(last.who)} · ${last.text.removePrefix("경찰 진행: ")}", 13, C.Sub)
+        androidx.compose.material3.OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(),
+            placeholder = { Text("예: 중부경찰서에서 CCTV 확인 중이래요", color = C.Dim) }, singleLine = false, shape = RoundedCornerShape(12.dp))
+        SmallBtn("가족 모두에게 알리기", {
+            val t = text.trim()
+            if (t.isNotEmpty()) IncidentStore.act { api, me -> api.police(inc.incidentId, body("guardianId" to me, "text" to t)) }
+            text = ""
+        }, Modifier.fillMaxWidth())
+    }
+}
+
 /** 심리고립 연락 사다리: 자녀 → 주민센터 → 119. 시간이 지나면 서버가 한 단계씩 올린다 */
 @Composable
 private fun LadderCard(inc: Incident) {
@@ -529,9 +566,18 @@ private fun LadderCard(inc: Incident) {
         }
         if (first.chosen == null) {
             Spacer(Modifier.height(4.dp))
-            Btn("어머님과 연락됐어요", { IncidentStore.act { api, me -> api.reached(inc.incidentId, body("guardianId" to me)) } }, bg = C.Green, height = 50.dp, fontSize = 16)
-            P("받지 않으시면 정해진 시간마다 다음 단계로 올라가요.", 13)
-        }
+            Text("어머님과 연락됐어요 · 이유를 골라 주세요", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.GreenInk)
+            val reached: (String) -> Unit = { cause -> IncidentStore.act { api, me -> api.reached(inc.incidentId, body("guardianId" to me, "cause" to cause)) } }
+            RowGap {
+                Btn("휴대폰 문제", { reached("PHONE") }, Modifier.weight(1f), bg = C.Green, height = 46.dp, fontSize = 14)
+                Btn("외출 중", { reached("OUTING") }, Modifier.weight(1f), bg = C.Green, height = 46.dp, fontSize = 14)
+            }
+            RowGap {
+                Btn("주무심", { reached("SLEEP") }, Modifier.weight(1f), bg = C.Green, height = 46.dp, fontSize = 14)
+                Btn("기타", { reached("OTHER") }, Modifier.weight(1f), bg = C.Green, height = 46.dp, fontSize = 14)
+            }
+            P("받지 않으시면 정해진 시간마다 다음 단계로 올라가요. 이유를 남기면 예방 에이전트가 다음에 같은 일로 놀라지 않게 준비해요.", 13)
+        } else inc.lane("PREVENT")?.findings?.firstOrNull { it.text.startsWith("연락이 닿은 이유") }?.let { P(it.text, 13, C.GreenInk) }
     }
 }
 
@@ -874,18 +920,19 @@ fun PreventScreen(onBack: () -> Unit) {
 @Composable
 private fun PreventCards(inc: Incident?) {
     val lane = inc?.lane("PREVENT")
+    val shown = lane?.findings.orEmpty().filter { !isDetect(it.text) }
     when {
         inc == null -> Empty("진행 중인 사고가 없어요.\n사고가 정리되면 회복·예방 계획이 여기에 모여요.")
-        lane == null || lane.findings.isEmpty() -> {
+        lane == null || shown.isEmpty() -> {
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("예방 에이전트", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
                     StateChip(lane?.state ?: "WAITING")
                 }
-                P(lane?.headline ?: if (inc.admitted) "퇴원 통보가 오면 집 안 위험·재활·약을 점검해요." else "상황이 정리되면 다음을 준비해요.")
+                P(if (lane != null && shown.isNotEmpty()) lane.headline ?: "" else if (inc.admitted) "퇴원 통보가 오면 집 안 위험·재활·약을 점검해요." else "상황이 정리되면 다음을 준비해요.")
             }
         }
-        else -> lane.findings.filter { it.source?.label != "다음 입구 규칙" }.forEach { f ->
+        else -> shown.filter { it.source?.label != "다음 입구 규칙" }.forEach { f ->
             Card {
                 P(f.text, 15, C.Ink)
                 if (f.source != null) SourceChip(f.source.label)

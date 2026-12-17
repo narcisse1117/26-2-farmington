@@ -104,6 +104,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
                 "calls" -> CallLogScreen(onBack = back)
                 "parentInfo" -> ParentInfoScreen(onBack = back, open = { go(Routes.EXTRA + "/" + it) })
                 "forms" -> FormsScreen(onBack = back)
+                "report" -> IncidentReportScreen(onBack = back)
                 "detail" -> IncidentDetailScreen(onBack = back, open = { if (it == "timeline") go(Routes.TIMELINE) else incidentNav.open(it) })
                 "healthEdit" -> OnboardHealthScreen(onBack = back, onNext = back, edit = true)
                 "insuranceEdit" -> OnboardInsuranceScreen(onBack = back, onNext = back, edit = true)
@@ -114,7 +115,8 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
                 "homeCheck" -> HomeCheckScreen(onBack = back)
                 "costTable" -> CostTableScreen(onBack = back)
                 "claim" -> ClaimScreen(onBack = back)
-                else -> CloseScreen(onBack = back, onClosed = { nav.navigate(Routes.GUARDIAN) { popUpTo(nav.graph.id) { inclusive = true } } })
+                else -> CloseScreen(onBack = back, onClosed = { nav.navigate(Routes.GUARDIAN) { popUpTo(nav.graph.id) { inclusive = true } } },
+                    onReport = { go(Routes.EXTRA + "/report") })
             }
         }
     }

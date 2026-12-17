@@ -118,7 +118,15 @@ data class FormField(val label: String, val value: String?, val mine: Boolean)
 data class FormDraft(
     val formId: String, val title: String, val office: String, val how: String, val deadline: String, val fields: List<FormField>,
     val attachments: List<String>, val reason: String, val aiWritten: Boolean, val submittedBy: String?, val submittedAt: String?,
+    /** 가족이 '맡기기'를 눌러 행정 에이전트가 대신 보낸 기록 (시연: 실제 기관에는 안 나감) */
+    val sentBy: String? = null, val sentAt: String? = null, val receipt: String? = null,
+    /** 근거 원문 (복지로 · 한국사회보장정보원) */
+    val basis: List<FormBasis>? = null,
 )
+data class FormBasis(val text: String, val source: String, val link: String?)
+/** 완료 보고서 (가족만): 다섯 에이전트가 한 일을 차례로 */
+data class ReportSection(val agent: String, val title: String, val lines: List<String>)
+data class IncidentReport(val incidentId: Long, val title: String, val createdAt: String?, val sections: List<ReportSection>, val note: String?)
 /** 주소 검색 결과: label 보여 줄 주소 · region "서울 중구" */
 data class AddressHit(val label: String, val jibun: String?, val region: String, val dong: String?, val lat: Double, val lng: Double)
 data class SeniorWho(val name: String, val doing: String)
@@ -246,6 +254,18 @@ interface IncidentService {
 
     @POST("api/guardian/incidents/{id}/forms/{formId}/submitted")
     suspend fun formSubmitted(@Path("id") id: Long, @Path("formId") formId: String, @Body body: Json): List<FormDraft>
+
+    /** 맡기기: 가족 승인 → 행정 에이전트가 대신 보냄 (시연) */
+    @POST("api/guardian/incidents/{id}/forms/{formId}/approve")
+    suspend fun formApprove(@Path("id") id: Long, @Path("formId") formId: String, @Body body: Json): List<FormDraft>
+
+    /** 완료 보고서 */
+    @GET("api/guardian/incidents/{id}/report")
+    suspend fun incidentReport(@Path("id") id: Long, @Query("guardianId") guardianId: Long): IncidentReport
+
+    /** 실종: 경찰에게 들은 진행 상황 → 가족 모두에게 */
+    @POST("api/guardian/incidents/{id}/police")
+    suspend fun police(@Path("id") id: Long, @Body body: Json): Incident
 
     @GET("api/senior/{seniorId}/today")
     suspend fun today(@Path("seniorId") seniorId: Long): TodayView
