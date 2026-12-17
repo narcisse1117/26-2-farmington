@@ -82,17 +82,20 @@ public class CallWatchAgent {
     public record EvalGroup(String group, int total, int rulesOk, int withAiOk) {}
     public record Eval(boolean aiUsed, List<EvalGroup> groups, List<EvalRow> rows) {}
 
-    /** resources/eval/redflag_eval.json 문장들을 규칙만 / 규칙+AI 로 돌려 맞힌 수를 센다 (사고는 열지 않음) */
+    /**
+     * resources/eval/redflag_eval.json 문장들을 규칙만 / 규칙+AI 로 돌려 맞힌 수를 센다 (사고는 열지 않음).
+     * 평가 문장은 팀이 지어낸 문장이라 부모님 동의와 상관없이 Gemini 키만 있으면 AI 쪽도 돌린다.
+     */
     public Eval evaluate(long seniorId) {
         JsonNode items;
         try (var in = CallWatchAgent.class.getResourceAsStream("/eval/redflag_eval.json")) { items = json.readTree(in).path("items"); }
         catch (Exception e) { throw new IllegalStateException(e); }
-        boolean ai = canAsk(seniorId);
+        boolean ai = explainer.available();
         List<EvalRow> rows = new ArrayList<>();
         for (JsonNode it : items) {
             String text = it.path("text").asText(), exp = it.path("expected").asText();
             var r1 = RedFlagRules.judge(text);
-            var r2 = ai ? assess(seniorId, text, true) : r1;
+            var r2 = ai ? RedFlagRules.judge(text, extract(text)) : r1;
             rows.add(new EvalRow(it.path("group").asText(), text, exp, r1.level().name(), r2.level().name(), List.copyOf(r2.aiSigns())));
         }
         List<EvalGroup> groups = rows.stream().map(EvalRow::group).distinct().map(g -> new EvalGroup(g,

@@ -67,6 +67,16 @@ class CallWatchGeminiTest {
     }
 
     @Test
+    void 평가_문장은_지어낸_문장이라_동의와_상관없이_AI를_쓴다() {
+        lastPrompt.set("");
+        profiles.saveConsent(1, null, null, false);
+        var eval = watch.evaluate(1);
+        assertThat(eval.aiUsed()).isTrue();
+        assertThat(lastPrompt.get()).isNotEmpty();
+        assertThat(incidents.openOf(1)).isEmpty(); // 평가는 사고를 열지 않는다
+    }
+
+    @Test
     void 동의하지_않으면_AI에_보내지_않고_낱말_규칙만() {
         incidents.reset();
         lastPrompt.set("");
