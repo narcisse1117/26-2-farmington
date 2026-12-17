@@ -101,7 +101,7 @@ class PushService : FirebaseMessagingService() {
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        val id = message.data["incidentId"]?.toIntOrNull() ?: 0
-        runCatching { NotificationManagerCompat.from(this).notify(n.tag ?: "push", id, built) }
+        // 같은 사고 알림도 덮어쓰지 않고 쌓는다 (서버도 tag 를 주지 않음). 번호는 알림마다 새로
+        runCatching { NotificationManagerCompat.from(this).notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), built) }
     }
 }

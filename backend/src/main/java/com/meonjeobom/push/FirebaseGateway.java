@@ -82,7 +82,8 @@ public class FirebaseGateway implements PushSender, PhoneTokenVerifier {
                     .setNotification(Notification.builder().setTitle(push.title()).setBody(push.body()).build())
                     .putAllData(push.data())
                     .setAndroidConfig(AndroidConfig.builder().setPriority(AndroidConfig.Priority.HIGH)
-                            .setNotification(AndroidNotification.builder().setTag(push.tag()).setChannelId("incident").build()).build())
+                            // tag 를 주지 않는다: 같은 사고 알림도 앞 것을 덮지 않고 차례로 쌓인다 (가족이 지나간 흐름을 알림만으로 볼 수 있게)
+                            .setNotification(AndroidNotification.builder().setChannelId("incident").build()).build())
                     .build();
             try {
                 BatchResponse r = FirebaseMessaging.getInstance(app).sendEachForMulticast(m);
