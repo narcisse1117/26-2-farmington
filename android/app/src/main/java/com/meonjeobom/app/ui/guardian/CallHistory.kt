@@ -45,7 +45,7 @@ import java.time.format.DateTimeFormatter
  * 끝나지 않은 통화가 있으면 5초마다 다시 불러온다.
  */
 @Composable
-fun CallHistoryTab(modifier: Modifier = Modifier, seniorId: Long = 1L) {
+fun CallHistoryTab(modifier: Modifier = Modifier, seniorId: Long = 1L, showHeader: Boolean = true) {
     var calls by remember { mutableStateOf<List<CallRecord>>(emptyList()) }
     var message by remember { mutableStateOf<String?>(null) }
     var calling by remember { mutableStateOf(false) }
@@ -63,13 +63,15 @@ fun CallHistoryTab(modifier: Modifier = Modifier, seniorId: Long = 1L) {
     }
 
     Column(
-        modifier = modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+        modifier = modifier.fillMaxSize().padding(start = if (showHeader) 20.dp else 0.dp, end = if (showHeader) 20.dp else 0.dp, top = 8.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("통화 기록", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = AppColors.Ink)
-        Text("AI가 부모님께 건 안부전화의 결과예요.", fontSize = 14.sp, color = AppColors.Sub)
+        if (showHeader) {
+            Text("통화 기록", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = AppColors.Ink)
+            Text("AI가 부모님께 건 안부전화의 결과예요.", fontSize = 14.sp, color = AppColors.Sub)
+        }
 
-        PrimaryButton(if (calling) "거는 중…" else "지금 안부전화 걸기 (시연)", onClick = {
+        PrimaryButton(if (calling) "거는 중…" else "지금 안부전화 걸기", onClick = {
             if (calling) return@PrimaryButton
             calling = true
             scope.launch {

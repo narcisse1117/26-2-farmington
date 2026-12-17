@@ -1,6 +1,7 @@
 package com.meonjeobom.app.ui.v2
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,7 +76,7 @@ private fun RoleChoice(title: String, sub: String, selected: Boolean, onClick: (
                 H(title, 19)
                 P(sub, 15)
             }
-            Box(Modifier.size(30.dp).clip(CircleShape).background(if (selected) C.Blue else C.Line), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(30.dp).clip(CircleShape).background(if (selected) C.Blue else C.Bg).border(1.5.dp, if (selected) C.Blue else C.Dim, CircleShape), contentAlignment = Alignment.Center) {
                 if (selected) Text("✓", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -89,12 +90,11 @@ fun ParentConsentScreen(onDone: () -> Unit) {
     var health by remember { mutableStateOf(true) }
     var insurance by remember { mutableStateOf(true) }
     var callSummary by remember { mutableStateOf(false) }
-    var notice by remember { mutableStateOf("보험 정보로 자녀들이 병원비·간병비를 계산하고 나눕니다. 그 의논은 어머님 화면에는 나오지 않습니다.") }
+    var notice by remember { mutableStateOf("보험 정보로 자녀들이 병원비·간병비를 계산하고 나눠요. 그 이야기는 내 화면에는 나오지 않아요.") }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         runCatching { IncidentStore.api.consent(Session.seniorId) }.onSuccess { c: Consent ->
             health = c.health; insurance = c.insurance; callSummary = c.callSummary
-            if (c.notice != null) notice = c.notice
         }
     }
     Page(bottom = {
@@ -129,9 +129,9 @@ private fun ConsentRow(title: String, sub: String, on: Boolean?, always: Boolean
                 P(sub, 16)
             }
             when (on) {
-                null -> Chip(if (always) "항상 켜짐" else "확인 중")
-                true -> Chip("켜짐", Tone.GREEN)
-                false -> Chip("꺼짐")
+                null -> Chip(if (always) "항상 켜짐" else "확인 중", size = 17)
+                true -> Chip("켜짐", Tone.GREEN, 17)
+                false -> Chip("꺼짐", size = 17)
             }
         }
     }
@@ -175,8 +175,8 @@ fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> U
         }
         if (inc != null) {
             Card(color = C.BlueBg2, border = C.BlueLine, onClick = if (inc.recovering) onToday else onStatus) {
-                H(inc.headline, 18, C.Blue)
-                P(if (inc.recovering) "눌러서 오늘 할 일 보기" else "눌러서 지금 상황 보기", 16, C.Sub)
+                H(inc.headline, 17, C.Blue)
+                P((if (inc.recovering) "오늘 할 일 보기" else "지금 상황 보기") + " ›", 17, C.Blue)
             }
         } else {
             Card {
@@ -201,7 +201,7 @@ fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> U
         if (okSaid == null) Text("누르면 자녀들에게 ‘괜찮다’고 전해요", fontSize = 17.sp, color = C.Sub, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         RowGap {
             GrayBtn("내 의료 정보", onMedical, Modifier.weight(1f), height = 60.dp)
-            GrayBtn("자녀에게 전화", { dial(context, "") }, Modifier.weight(1f), height = 60.dp)
+            GrayBtn("자녀에게 전화", { dial(context, "01000000000") }, Modifier.weight(1f), height = 60.dp)
         }
     }
 }
@@ -223,7 +223,7 @@ fun ParentSettingsTab(onLogout: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text("설정", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink)
         H("자녀에게 알려 줄 것", 20)
-        P("누르면 켜고 끌 수 있어요. 끄면 그 정보는 지워져요.", 16)
+        P("누르면 켜고 꺼져요.\n끄면 자녀 화면에서 지워져요.", 16)
         val now = c
         ConsentRow("주소·연락처·자녀 연결", "꼭 필요해요", null, always = true) {}
         ConsentRow("약·지병·알레르기", "119와 병원에 바로 전해요", now?.health) { if (now != null) save(health = !now.health) }
@@ -232,7 +232,7 @@ fun ParentSettingsTab(onLogout: () -> Unit) {
         LocationShareCard()
         if (message != null) P(message!!, 16, C.Sub)
         Spacer(Modifier.height(8.dp))
-        GrayBtn("처음 화면으로 (로그아웃)", onLogout, height = 58.dp)
+        GrayBtn("이 휴대폰에서 나가기", onLogout, height = 58.dp)
     }
 }
 
@@ -297,10 +297,10 @@ fun ParentTodayTab(onSos: () -> Unit) {
 
         // 오늘 일정 (시연용 예시 일정)
         Card(color = C.Bg, border = C.Line) {
-            Text("오늘 일정 (예시)", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.Sub)
+            Text("오늘 일정", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.Sub)
             ScheduleRow("오후", "2:00", "방문간호사가 와요", "상처 소독, 혈압 확인", C.Blue)
             Divider()
-            ScheduleRow("내일", "10:00", "정형외과 외래", "딸 민지가 9시에 모시러 와요", C.Gray)
+            ScheduleRow("내일", "10:00", "정형외과 외래", "민지가 9시에 모시러 와요", C.Gray)
         }
 
         // 재활 운동
@@ -311,7 +311,7 @@ fun ParentTodayTab(onSos: () -> Unit) {
                 Text(if (moved) "오늘 했어요" else "하루 한 번", fontSize = 18.sp, color = C.Gray)
             }
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(width = 120.dp, height = 84.dp).clip(RoundedCornerShape(16.dp)).background(C.ChipBg), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = 120.dp, height = 84.dp).clip(RoundedCornerShape(16.dp)).background(C.ChipBg).press { follow = !follow }, contentAlignment = Alignment.Center) {
                     Text("▶", fontSize = 28.sp, color = C.Dim)
                 }
                 Spacer(Modifier.width(14.dp))
@@ -319,7 +319,7 @@ fun ParentTodayTab(onSos: () -> Unit) {
             }
             if (follow) P("의자에 앉아 한쪽 다리를 천천히 쭉 펴고, 5초 세고 내려요. 아프면 멈추세요.", 18, C.Sub)
             RowGap {
-                Btn("따라 하기", { follow = !follow }, Modifier.weight(1f), bg = C.Bg, fg = C.Blue, border = C.Blue, height = 58.dp, fontSize = 18)
+                Btn(if (follow) "방법 접기" else "방법 보기", { follow = !follow }, Modifier.weight(1f), bg = C.Bg, fg = C.Blue, border = C.Blue, height = 58.dp, fontSize = 18)
                 Btn(if (moved) "✓ 했어요" else "했어요", { mark(listOf(Triple("EXERCISE", null, !moved))) }, Modifier.weight(1f),
                     bg = if (moved) C.Green else C.BlueBg, fg = if (moved) Color.White else C.Blue, height = 58.dp, fontSize = 18)
             }
@@ -352,13 +352,12 @@ fun ParentTodayTab(onSos: () -> Unit) {
                 drawRoundRect(C.Dim, cornerRadius = CornerRadius(18.dp.toPx()),
                     style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
             }, contentAlignment = Alignment.Center) {
-            Text(if (notice) "퇴원 안내문 접기" else "퇴원 안내문 보기 (예시)", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.Sub)
+            Text(if (notice) "퇴원 안내문 접기" else "퇴원 안내문 보기", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.Sub)
         }
         if (notice) Card {
             P("• 수술 부위는 물에 닿지 않게 해 주세요", 18, C.Sub)
             P("• 다음 외래: 내일 오전 10시 정형외과", 18, C.Sub)
             P("• 열이 나거나 많이 부으면 병원에 바로 연락하세요", 18, C.Sub)
-            P("예시 안내문이에요", 13, C.Dim)
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -423,17 +422,17 @@ fun ParentSosScreen(sent: Boolean, onBack: () -> Unit, onStatus: () -> Unit, onL
                 Text("${left}초 뒤", fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                 Text("자녀 셋에게 알려요", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
-            Btn("지금 바로 알리기", { left = 0 }, bg = C.Red, height = 80.dp, fontSize = 24)
-            Text("잘못 눌렀으면 아래 ‘취소’를 누르세요", fontSize = 20.sp, color = C.Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            GrayBtn("기다리지 않고 바로 알리기", { left = 0 }, height = 60.dp)
+            Text("잘못 눌렀으면 ‘취소’를 누르세요", fontSize = 20.sp, color = C.Ink, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
         return
     }
     val ok = result == "신고를 보냈어요"
     val failed = result?.startsWith("보내지 못했어요") == true
     Page(bottom = {
-        Btn("119 전화", { dial(context, "119") }, bg = if (failed) C.Red else C.Bg, fg = if (failed) Color.White else C.Ink, border = C.Line, height = 72.dp, fontSize = 24)
+        Btn("119 전화", { dial(context, "119") }, bg = if (failed) C.Red else C.Bg, fg = if (failed) Color.White else C.Red, border = C.Red, height = 72.dp, fontSize = 24)
         if (sent) GrayBtn("지금 상황 보기", onStatus, height = 64.dp) else GrayBtn("잠금화면 카드 미리보기", onLockCard, height = 64.dp)
-        GrayBtn(if (sent) "처음으로" else "돌아가기", onBack, height = 64.dp)
+        GrayBtn(if (sent) "홈으로" else "돌아가기", onBack, height = 64.dp)
     }) {
         Spacer(Modifier.height(8.dp))
         if (sent) {
@@ -450,8 +449,8 @@ fun ParentSosScreen(sent: Boolean, onBack: () -> Unit, onStatus: () -> Unit, onL
             Text("+ 응급 의료 정보", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White,
                 modifier = Modifier.fillMaxWidth().background(C.Red).padding(horizontal = 18.dp, vertical = 12.dp))
             Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp)) {
-                H("김순자 (79세, 여)", 24)
-                KeyValue("집 주소", "서울 중구 (등록 주소 · 시연 가구라 예시)")
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("김순자 (79세, 여)", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f)); Text("A형 Rh+", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Red) }
+                KeyValue("집 주소", "서울 중구")
                 val h = health
                 if (h != null) {
                     KeyValue("지병", h.conditions.orEmpty().joinToString(", "))
@@ -469,7 +468,7 @@ fun ParentSosScreen(sent: Boolean, onBack: () -> Unit, onStatus: () -> Unit, onL
         P(
             if (noConsent) "'약·지병' 공유를 꺼 두셔서 약과 지병은 보이지 않아요."
             else "'약·지병' 공유를 켜 두셔서 보여요. 주민번호나 상세 주소는 넣지 않아요.",
-            15,
+            16,
         )
     }
 }
@@ -480,15 +479,15 @@ fun ParentStatusScreen(onBack: (() -> Unit)?) {
     val context = LocalContext.current
     val inc = seniorIncident()
     Page(bottom = {
-        Btn("자녀에게 전화", { dial(context, "") }, height = 64.dp, fontSize = 22)
-        if (onBack != null) GrayBtn("처음으로", onBack, height = 60.dp)
+        Btn("자녀에게 전화", { dial(context, "01000000000") }, height = 64.dp, fontSize = 22)
+        if (onBack != null) GrayBtn("홈으로", onBack, height = 60.dp)
     }) {
         Spacer(Modifier.height(16.dp))
         if (inc == null) {
             Text("사고 현황", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink)
             Card { H("지금은 진행 중인 일이 없어요", 20); P("일이 생기면 자녀들이 무엇을 하고 있는지, 보험으로 얼마를 받는지 여기에 보여 드려요.", 16) }
         } else {
-            P(inc.sub ?: inc.typeLabel, 15)
+            P(inc.sub ?: inc.typeLabel, 18, C.Sub)
             Text(inc.headline, fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 39.sp)
             // 입원·회복 중에는 '지금 119' 경고를 다시 띄우지 않는다 (겁만 줌)
             if (!inc.recovering && inc.sub?.startsWith("입원") != true) inc.alert?.let { alert ->
@@ -513,7 +512,6 @@ fun ParentStatusScreen(onBack: (() -> Unit)?) {
             inc.insurance.forEach { line ->
                 Card(color = C.BlueBg2, border = C.Blue) {
                     H(line.text, 22, C.Blue)
-                    P("서류는 자녀들이 챙기고 있어요.", 17, C.Sub)
                 }
             }
             if (inc.moneyLine != null) Card(color = C.ChipBg) {
@@ -541,7 +539,6 @@ private fun BrainCard() {
             H("오늘 체조를 마쳤어요", 20)
             P("내일 새 문제가 나와요", 16, C.Sub)
         } else {
-            P(q.kind, 14, C.Gray)
             H(q.text, 21)
             q.options.forEach { o ->
                 Btn(o, {

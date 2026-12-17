@@ -104,8 +104,8 @@ fun LockCardScreen(onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text("김순자 (79세, 여)", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f)); Text("A형 Rh+", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Red) }
                 val h = health
                 if (h != null) {
-                    KeyValue("주요 질환", h.conditions.orEmpty().joinToString(", ")); Divider()
-                    KeyValue("복용 약", h.medicines.orEmpty().joinToString(" · ") { it.substringBefore(" ") }); Divider()
+                    KeyValue("지병", h.conditions.orEmpty().joinToString(", ")); Divider()
+                    KeyValue("복용약", h.medicines.orEmpty().joinToString(" · ") { it.substringBefore(" ") }); Divider()
                     KeyValue("알레르기", h.allergies.orEmpty().joinToString(", "), C.Red); Divider()
                     KeyValue("다니는 병원", h.hospital ?: ""); Divider()
                 } else P("'약·지병' 공유를 켜면 여기에 보여요", 15)

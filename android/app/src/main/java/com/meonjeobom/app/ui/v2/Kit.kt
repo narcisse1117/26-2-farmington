@@ -125,9 +125,9 @@ enum class Tone(val bg: Color, val fg: Color) {
 }
 
 @Composable
-fun Chip(text: String, tone: Tone = Tone.GRAY) {
+fun Chip(text: String, tone: Tone = Tone.GRAY, size: Int = 13) {
     Text(
-        text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = tone.fg,
+        text, fontSize = size.sp, fontWeight = FontWeight.Bold, color = tone.fg,
         modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(tone.bg).padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }

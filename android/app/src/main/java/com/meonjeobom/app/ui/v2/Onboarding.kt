@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -265,12 +266,12 @@ fun PhoneScreen(onClose: () -> Unit, onNext: () -> Unit) {
     val ok = phone.length >= 10
     Page {
         Close(onClose)
-        Title("휴대폰 번호를\n입력해주세요")
+        Title("휴대폰 번호를\n넣어 주세요")
         P("사고가 나면 이 번호로 가장 먼저 알려 드려요.", 15)
         Spacer(Modifier.height(8.dp))
         RowGap {
             Field(phone, { phone = digits(it, 11) }, "010-1234-5678", KeyboardType.Phone, Modifier.weight(1f))
-            Btn("인증번호 받기", { Session.phone = phone; onNext() }, Modifier.width(136.dp), bg = C.Bg, fg = C.Ink, border = C.Line, fontSize = 15, enabled = ok)
+            Btn("인증번호 받기", { Session.phone = phone; onNext() }, Modifier, bg = C.Bg, fg = C.Ink, border = C.Line, fontSize = 15, enabled = ok)
         }
         P("시연용 로그인이에요. 아무 번호나 넣어도 되고, 실제 문자는 보내지 않아요.", 13, C.Dim)
     }
@@ -284,15 +285,15 @@ fun CodeScreen(onClose: () -> Unit, onNext: () -> Unit) {
     LaunchedEffect(Unit) { while (left > 0) { delay(1000); left-- } }
     Page(bottom = { Btn("확인", onNext, enabled = code.length == 6) }) {
         Close(onClose)
-        Title("인증번호 6자리를\n입력해주세요")
-        P("인증번호가 오지 않는다면 재전송을 눌러보세요.", 15)
+        Title("인증번호 6자리를\n넣어 주세요")
+        P("인증번호가 안 오면 '다시 받기'를 눌러 주세요.", 15)
         Spacer(Modifier.height(8.dp))
         RowGap {
-            Field(Session.phone, {}, "", KeyboardType.Phone, Modifier.weight(1f), enabled = false)
-            Btn("재전송", { left = 180 }, Modifier.width(104.dp), bg = C.Bg, fg = C.Ink, border = C.Line, fontSize = 15)
+            Field(Session.phone, {}, "입력한 휴대폰 번호", KeyboardType.Phone, Modifier.weight(1f), enabled = false)
+            Btn("다시 받기", { left = 180 }, Modifier.width(104.dp), bg = C.Bg, fg = C.Ink, border = C.Line, fontSize = 15)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Field(code, { code = digits(it, 6) }, "입력", KeyboardType.Number, Modifier.weight(1f))
+            Field(code, { code = digits(it, 6) }, "숫자 6자리", KeyboardType.Number, Modifier.weight(1f))
             Gap(12.dp)
             Text("%02d:%02d".format(left / 60, left % 60), fontSize = 15.sp, color = C.Ink)
         }
@@ -303,32 +304,32 @@ fun CodeScreen(onClose: () -> Unit, onNext: () -> Unit) {
 /** 05 서비스 이용 동의 */
 @Composable
 fun TermsScreen(onNext: () -> Unit) {
-    val items = listOf("[필수] 만 14세 이상입니다.", "[필수] 서비스 이용약관", "[필수] 개인정보 수집 및 이용 동의", "[필수] 사고 알림 받기")
+    val items = listOf("[필수] 만 14세 이상이에요", "[필수] 서비스 이용약관", "[필수] 개인정보 수집 및 이용 동의", "[필수] 사고 알림 받기")
     var checked by remember { mutableStateOf(setOf<Int>()) }
     val all = checked.size == items.size
     Page(bottom = { Btn("다음", onNext, enabled = all) }) {
         Spacer(Modifier.height(48.dp))
         H("서비스 이용 동의", 25)
-        items.forEachIndexed { i, t ->
-            Row(Modifier.fillMaxWidth().press { checked = if (i in checked) checked - i else checked + i }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(t, fontSize = 15.sp, color = C.Ink, modifier = Modifier.weight(1f))
-                Check(i in checked)
-            }
-        }
         Card(onClick = { checked = if (all) setOf() else items.indices.toSet() }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("필수 약관에 모두 동의", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
                 Check(all)
             }
         }
-        P("AI 에이전트 기능을 위해 입력한 내용이 Google Gemini로 전송되어 처리될 수 있습니다.\n· 이용 목적: 사고 상황 정리, 설명 문장 만들기\n· 전송 데이터: 사고 메모 (이름·주민번호는 보내지 않음)\n· 보관 여부: 유료 API를 써서 모델 학습에 쓰이지 않음", 13)
+        items.forEachIndexed { i, t ->
+            Row(Modifier.fillMaxWidth().press { checked = if (i in checked) checked - i else checked + i }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(t, fontSize = 15.sp, color = C.Ink, modifier = Modifier.weight(1f))
+                Check(i in checked)
+            }
+        }
+        P("사고 메모는 Google Gemini가 정리해요. 이름·주민번호는 보내지 않고, AI 학습에도 쓰지 않아요.", 14)
     }
 }
 
 @Composable
 private fun Check(on: Boolean) {
-    Box(Modifier.size(28.dp).clip(CircleShape).background(if (on) C.Blue else C.Line), contentAlignment = Alignment.Center) {
-        Text("✓", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    Box(Modifier.size(28.dp).clip(CircleShape).background(if (on) C.Blue else C.Bg).border(1.5.dp, if (on) C.Blue else C.Dim, CircleShape), contentAlignment = Alignment.Center) {
+        Text("✓", color = if (on) Color.White else C.Dim, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -345,7 +346,7 @@ fun MeScreen(onNext: () -> Unit) {
     Page(bottom = { Btn("다음", { Session.myName = name.ifBlank { "김민지" }; Session.setGuardian(id); onNext() }, enabled = name.isNotBlank() && (relation != "그 밖에" || other.isNotBlank())) }) {
         Spacer(Modifier.height(12.dp))
         H("프로필 입력", 25)
-        P("형제가 나를 알아볼 수 있도록 입력하세요.", 15)
+        P("형제가 나를 알아볼 수 있게 넣어 주세요.", 15)
         Label("이름")
         Field(name, { name = it.take(20) })
         Label("부모님과의 관계")
@@ -356,10 +357,10 @@ fun MeScreen(onNext: () -> Unit) {
         Label("사는 곳")
         AddressField(lives, regionOnly = true, placeholder = "동네 이름으로 찾기 (예: 마포구)") { lives = it }
         P("형제 중 누가 병원에 가까운지 정할 때 써요. 구까지만 저장해요.", 13)
-        Label("시연 가족에서 고르기 (시연용)")
-        RowGap {
+        Label("시연 가족으로 들어가기")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             demoFamily.forEach { (gid, n, info) ->
-                SmallBtn(n, { id = gid; name = n; relation = info.substringBefore(" ·"); lives = info.substringAfter("· ") }, Modifier.weight(1f), primary = id == gid)
+                ChoiceChip(n, id == gid) { id = gid; name = n; relation = info.substringBefore(" ·"); lives = info.substringAfter("· ") }
             }
         }
     }
@@ -418,7 +419,7 @@ fun AddressField(value: String, regionOnly: Boolean, placeholder: String, onPick
 /** 08 환영 */
 @Composable
 fun WelcomeScreen(onNext: () -> Unit) {
-    Page(bottom = { Btn("시작하기", onNext) }) {
+    Page(bottom = { Btn("다음", onNext) }) {
         Spacer(Modifier.height(220.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.size(66.dp).clip(CircleShape).background(C.Blue), contentAlignment = Alignment.Center) { Text("✓", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
@@ -439,12 +440,12 @@ fun IntroScreen(onNext: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             H("이용 가능한 서비스", 18)
             listOf(
-                listOf(Triple("🚨", "사고 대응", "응급실·112를 먼저 찾고 할 일을 정리해요"), Triple("👥", "역할 나누기", "형제가 누가 무엇을 할지 함께 정해요")),
+                listOf(Triple("🚨", "사고 대응", "가까운 응급실·지구대를 찾고 할 일을 정리해요"), Triple("👥", "역할 나누기", "형제가 누가 무엇을 할지 함께 정해요")),
                 listOf(Triple("🧾", "비용·보험 계산", "걸리는 담보와 실제 부담을 알려 줘요"), Triple("📞", "AI 안부전화", "정한 시간에 안부를 묻고 결과를 알려요")),
             ).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { (icon, t, d) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(C.Card).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(C.Card).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(icon, fontSize = 22.sp)
                             H(t, 16)
                             P(d, 13)
@@ -474,11 +475,7 @@ fun OnboardParentScreen(onBack: () -> Unit, onNext: () -> Unit) {
         }
         Label("부르는 말")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("어머니", "아버지", "엄마", "아빠").forEach { c ->
-                val on = c == call
-                Text(c, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (on) C.GreenInk else C.ChipInk,
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) C.GreenBg else C.ChipBg).press { call = c }.padding(horizontal = 14.dp, vertical = 9.dp))
-            }
+            listOf("어머니", "아버지", "엄마", "아빠").forEach { c -> ChoiceChip(c, c == call) { call = c } }
         }
         Label("집 주소")
         AddressField(address, regionOnly = false, placeholder = "동·도로명·아파트 이름으로 찾기") { address = it }
@@ -521,7 +518,8 @@ fun OnboardHealthScreen(onBack: () -> Unit, onNext: () -> Unit, edit: Boolean = 
     }
     Page("건강 정보", onBack, bottom = {
         if (message != null) P(message!!, 14, C.RedInk)
-        Btn(if (saving) "저장 중…" else if (edit) "저장" else if (empty) "건너뛰기" else "다음", { if (!saving) next() })
+        if (edit || !empty) Btn(if (saving) "저장 중…" else if (edit) "저장" else "다음", { if (!saving) next() })
+        if (!edit && empty) GrayBtn("나중에 할게요", onNext)
     }) {
         if (!edit) Steps(2)
         H("사고가 나면 바로 쓸\n어머니 정보를 넣어 주세요", 23)
@@ -576,7 +574,10 @@ fun OnboardInsuranceScreen(onBack: () -> Unit, onNext: () -> Unit, edit: Boolean
             reading = false
         }
     }
-    Page("보험 등록", onBack, bottom = { Btn(if (edit) "닫기" else if (policies.isEmpty()) "건너뛰기" else "다음", onNext) }) {
+    Page("보험 등록", onBack, bottom = {
+        if (edit || policies.isNotEmpty()) Btn(if (edit) "닫기" else "다음", onNext)
+        if (!edit && policies.isEmpty()) GrayBtn("나중에 할게요", onNext)
+    }) {
         if (!edit) Steps(3)
         H("어머니 보험을\n한 번만 올려 두세요", 23)
         Card {
@@ -650,18 +651,18 @@ fun OnboardConnectScreen(onBack: () -> Unit, onDone: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val code = "482917"
     Page("어머니 폰 연결", onBack, bottom = {
-        Btn("홈으로", onDone)
-        GrayBtn("코드를 다른 앱으로 보내기", { shareText(context, "[함께이음] 어머니 폰에 함께이음을 설치하고 '부모님이에요'를 고른 뒤 이 숫자를 넣어 주세요: $code") })
+        Btn("어머니께 코드 보내기", { shareText(context, "[함께이음] 어머니 폰에 함께이음을 설치하고 '부모님이에요'를 고른 뒤 이 숫자를 넣어 주세요: $code") })
+        GrayBtn("다 했어요", onDone)
     }) {
         Steps(5)
         H("어머니 폰에서\n이 숫자를 넣어 주세요", 25)
         Card(pad = 24.dp) {
-            Text("가족 코드 · 24시간 동안 쓸 수 있어요", fontSize = 14.sp, color = C.Gray, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text("어머니 연결 코드\n24시간 동안 쓸 수 있어요", fontSize = 14.sp, color = C.Gray, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Text(code.chunked(3).joinToString(" "), fontSize = 42.sp, fontWeight = FontWeight.Bold, color = C.Blue, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), letterSpacing = 6.sp)
         }
         Card {
             H("어머니 폰에서 할 일", 16)
-            listOf("함께이음 설치", "'부모님이에요' 고르기", "이 숫자 6개 넣기", "자녀에게 알려 줄 항목 고르기 (동의)").forEachIndexed { i, t ->
+            listOf("함께이음 설치", "'부모님이에요' 고르기", "이 숫자 6개 넣기", "자녀에게 알려 줄 것 고르기").forEachIndexed { i, t ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(26.dp).clip(CircleShape).background(C.BlueBg), contentAlignment = Alignment.Center) {
                         Text("${i + 1}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue)
@@ -692,7 +693,7 @@ fun ParentCodeScreen(onNext: () -> Unit) {
             }
         }
         Spacer(Modifier.height(14.dp))
-        P("문자로 받은 숫자예요. 모르면 자녀에게 전화해 주세요.\n(시연용: 아무 숫자 6개를 눌러도 돼요)", 16)
+        P("문자로 받은 숫자예요. 모르면 자녀에게 전화해 주세요.", 16)
         Spacer(Modifier.weight(1f))
         listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("지우기", "0", "확인")).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
@@ -729,6 +730,6 @@ fun ParentConfirmScreen(onYes: () -> Unit, onNo: () -> Unit) {
                 }
             }
         }
-        P("맞으면 이 세 사람에게만 어머니 소식이 가요.", 16)
+        P("맞으면 이 세 사람에게만 제 소식이 가요.", 18)
     }
 }

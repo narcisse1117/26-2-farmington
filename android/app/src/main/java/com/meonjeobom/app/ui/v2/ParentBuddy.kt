@@ -114,7 +114,7 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
             Spacer(Modifier.size(12.dp))
             Column {
                 Text("말벗 봄이", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = C.Ink)
-                Text("안부전화 그 목소리예요", fontSize = 15.sp, color = C.Gray)
+                Text("매일 안부전화 드리는 봄이예요", fontSize = 15.sp, color = C.Gray)
             }
         }
 
@@ -156,7 +156,7 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
             if (toChild) Text("자녀에게 전할 말을 해 주세요", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Blue)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Topic("옛날 노래") { send("옛날 노래 불러 줘") }
-                Topic("두뇌 퀴즈") { send("두뇌 퀴즈 내 줘") }
+                Topic("두뇌 체조") { send("두뇌 체조 문제 내 줘") }
             }
             GrayBtn("자녀에게 전할 말 남기기", { toChild = true; if (!typing) listen() }, height = 56.dp)
             if (typing) {
@@ -176,14 +176,14 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
                     Box(contentAlignment = Alignment.Center) { Text("🎤", fontSize = 34.sp) }
                 }
             }
-            Row {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (typing) "글자로 쓰는 중 · " else "누르고 말씀하세요 · ", fontSize = 16.sp, color = C.Gray)
                 Text(
-                    if (typing) "말로 하기" else "글자로 쓰기", fontSize = 16.sp, color = C.Gray,
-                    textDecoration = TextDecoration.Underline, modifier = Modifier.press { typing = !typing },
+                    if (typing) "말로 하기" else "글자로 쓰기", fontSize = 17.sp, color = C.Blue,
+                    textDecoration = TextDecoration.Underline, modifier = Modifier.press { typing = !typing }.padding(vertical = 14.dp),
                 )
             }
-            Text("자녀에게는 ‘전해 줘’라고 하신 말만 가요", fontSize = 15.sp, color = C.Sub, textAlign = TextAlign.Center)
+            Text("자녀에게는 ‘전해 줘’라고 하신 말만 가요", fontSize = 16.sp, color = C.Sub, textAlign = TextAlign.Center)
         }
     }
 }
@@ -218,8 +218,8 @@ private fun QuickReply(text: String, primary: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Topic(text: String, onClick: () -> Unit) {
     Text(
-        text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.ChipInk,
+        text, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.ChipInk,
         modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(C.ChipBg).press(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = 15.dp),
     )
 }

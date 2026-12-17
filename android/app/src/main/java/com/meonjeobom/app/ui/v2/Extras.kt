@@ -69,8 +69,8 @@ private fun SettingRow(title: String, value: String, onClick: (() -> Unit)? = nu
     Row(m.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, fontSize = 15.sp, color = C.Ink, modifier = Modifier.weight(1f))
         Gap(10.dp)
-        // 누를 수 있는 줄에만 화살표. 값은 남는 폭 안에서만 (제목을 누르지 않게)
-        Text(if (onClick != null) "$value ›" else value, fontSize = 14.sp, color = C.Gray, textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false))
+        // 누를 수 있는 줄에만 화살표. 값은 오른쪽 끝, 폭은 제한 (제목을 누르지 않게)
+        Text(if (onClick != null) "$value ›" else value, fontSize = 14.sp, color = C.Gray, textAlign = TextAlign.End, modifier = Modifier.widthIn(max = 170.dp))
     }
 }
 
@@ -107,7 +107,7 @@ fun FeedTab(inc: Incident?, onCalls: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     H("가족 피드", 20)
-                    Text("가족 ${demoFamily.size}명 · 에이전트 소식도 함께 와요", fontSize = 13.sp, color = C.Gray)
+                    Text("가족 ${demoFamily.size}명 · 에이전트 소식 포함", fontSize = 13.sp, color = C.Gray)
                 }
                 demoFamily.forEach { (id, name, _) -> Avatar(id, name, 28.dp); Gap(4.dp) }
             }
@@ -192,9 +192,9 @@ private fun DayLine(label: String) = Box(Modifier.fillMaxWidth().padding(vertica
 @Composable
 private fun NoteLine(r: ChatRow.Note) = Box(Modifier.fillMaxWidth().padding(vertical = 2.dp), contentAlignment = Alignment.Center) {
     Column(Modifier.fillMaxWidth(0.88f).clip(RoundedCornerShape(14.dp)).background(C.BlueBg2).padding(horizontal = 14.dp, vertical = 9.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
+        horizontalAlignment = Alignment.Start) {
         Text(r.who + if (r.time.isNotBlank()) " · ${r.time}" else "", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = C.Blue)
-        Text(r.text, fontSize = 14.sp, color = C.Sub, lineHeight = 20.sp, textAlign = TextAlign.Center)
+        Text(r.text, fontSize = 14.sp, color = C.Sub, lineHeight = 20.sp)
     }
 }
 
@@ -221,7 +221,7 @@ fun CallLogScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.Bg)) {
         Box(Modifier.weight(1f)) {
             Page("AI 통화 기록", onBack, "어머니가 통화 요약 공유를 켜 두셨을 때만 내용이 보여요. 끄시면 받았는지만 보여요.") {
-                Box(Modifier.fillMaxWidth().height(560.dp)) { CallHistoryTab(Modifier.fillMaxSize()) }
+                Box(Modifier.fillMaxWidth().height(560.dp)) { CallHistoryTab(Modifier.fillMaxSize(), showHeader = false) }
             }
         }
     }
@@ -262,7 +262,7 @@ fun ParentInfoScreen(onBack: () -> Unit, open: (String) -> Unit = {}) {
             if (policies.isEmpty()) P(if (consent?.insurance == true) "아직 등록된 보험이 없어요." else "어머니가 공유를 꺼 두셨어요")
             policies.forEach { p ->
                 Divider()
-                KeyValue(if (p.kind == "SILSON") "실손 ${p.silsonGeneration ?: ""}세대 (${p.version ?: ""})" else "건강보험 (${p.version ?: ""})", "담보 ${p.coverageCount}개", C.Gray)
+                KeyValue(if (p.kind == "SILSON") "실손 ${p.silsonGeneration ?: ""}세대" else "건강보험", "담보 ${p.coverageCount}개", C.Gray)
             }
             if (consent?.insurance == true) SmallBtn(if (policies.isEmpty()) "보험 올리기" else "보험 다시 올리기", { open("insuranceEdit") }, Modifier.fillMaxWidth(), primary = false)
         }
@@ -284,9 +284,6 @@ fun AlertsScreen(onBack: () -> Unit) {
         Card {
             val i = inc
             if (i != null) { AlertRow(C.Red, "${i.typeLabel} 사고 대응이 열렸어요", i.openedBy ?: "", hhmm(i.openedAt)); Divider() }
-            AlertRow(C.Green, "어제 저녁 안부전화를 받으셨어요", null, "어제 21:03"); Divider()
-            AlertRow(C.Green, "아침에 '괜찮아요'를 누르셨어요", null, "어제 07:10"); Divider()
-            AlertRow(C.OrangeInk, "안부전화를 안 받으셨어요", "10분 뒤 다시 걸어 받으셨어요", "그제 21:00"); Divider()
             AlertRow(C.Blue, "김민서님이 가족에 들어왔어요", null, "3일 전")
         }
         Chip("맨 위 사고 알림만 실제이고 나머지 줄은 예시예요", Tone.ORANGE)
@@ -352,13 +349,13 @@ fun SettingsTab(open: (String) -> Unit, onLogout: () -> Unit) {
             Text("앞사람이 응답 없으면 다음 사람에게", fontSize = 15.sp, color = C.Ink, modifier = Modifier.padding(top = 8.dp))
             Options(listOf(3 to "3분", 5 to "5분", 10 to "10분", 15 to "15분"), settings?.handoffMinutes) { save("handoffMinutes" to it) }
             Divider()
-            SettingRow("긴급 감지 알림 (시연 화면)", "보기") { open("fall") }
+            SettingRow("낙상 감지 알림 미리 보기", "보기") { open("fall") }
         }
         SectionLabel("어머니 정보")
         Card {
             SettingRow("약 · 질환 · 보험", "보기") { open("parentInfo") }; Divider()
             val c = consent
-            SettingRow("어머니 동의 현황", if (c == null) "확인 중" else "건강 ${mark(c.health)} 보험 ${mark(c.insurance)} 통화 요약 ${mark(c.callSummary)}")
+            SettingRow("동의 현황", if (c == null) "확인 중" else "건강 ${mark(c.health)}\n보험 ${mark(c.insurance)}\n통화 요약 ${mark(c.callSummary)}")
         }
         SectionLabel("가족과 동의")
         Card {
@@ -408,24 +405,22 @@ fun FallScreen(onBack: () -> Unit, onConfirmed: () -> Unit) {
     Page(bottom = {
         Btn("119 전화", { dial(context, "119") }, bg = C.Red)
         RowGap {
-            Btn("확인됨 (사고)", { IncidentStore.report("FRACTURE", "워치가 넘어지신 것을 감지했고 응답이 없어요", null, onConfirmed) }, Modifier.weight(1f), bg = C.Ink)
-            GrayBtn("오경보", onBack, Modifier.weight(1f))
+            Btn("사고로 대응하기", { IncidentStore.report("FRACTURE", "워치가 넘어지신 것을 감지했고 응답이 없어요", null, onConfirmed) }, Modifier.weight(1f), bg = C.Ink)
+            GrayBtn("괜찮아요 (오경보)", onBack, Modifier.weight(1f))
         }
         Text("어머니께 먼저 전화해 볼게요", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink, textDecoration = TextDecoration.Underline, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().press { dial(context, "") }.padding(6.dp))
-        P("'확인됨'을 누르면 외상골절 대응이 시작돼요. 워치 연동은 로드맵이라 이 화면의 값은 예시예요.", 12, C.Dim)
+            modifier = Modifier.fillMaxWidth().press { dial(context, "01000000000") }.padding(6.dp))
+        P("'사고로 대응하기'를 누르면 골절 대응이 시작돼요. 워치 연결 전이라 시각·위치는 예시예요.", 13, C.Sub)
     }) {
         Spacer(Modifier.height(16.dp))
-        Chip("시연 화면 · 워치 연동은 로드맵이라 시각·위치 값은 예시", Tone.ORANGE)
         Row { Text("긴급 · 낙상 감지", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(C.Red).padding(horizontal = 12.dp, vertical = 6.dp)) }
-        Text("어머니가 넘어지신 것\n같아요", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 38.sp)
+        Text("어머니가\n넘어지신 것 같아요", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 38.sp)
         P("오후 3:12 워치가 낙상을 감지했고, \"괜찮으세요?\"에 1분 동안 응답이 없었어요.", 15)
         Card {
             KeyValue("위치", "집 (거실)"); Divider()
             KeyValue("마지막 움직임", "3:12 이후 없음"); Divider()
             KeyValue("다른 가족", "김민수 알림 받음")
         }
-        Row { SourceChip("워치 낙상 감지 · 입력 신호") }
     }
 }
 
@@ -459,9 +454,9 @@ fun CostTableScreen(onBack: () -> Unit) {
                     Chip(s.status ?: "해당 가능", Tone.GREEN)
                 }
             }
-            inc?.lane("ADMIN")?.findings.orEmpty().forEach { fd -> Divider(); P(fd.text, 14, C.Sub); if (fd.source != null) SourceChip(fd.source.label) }
+            inc?.lane("ADMIN")?.findings.orEmpty().forEach { fd -> Divider(); P(fd.text.split(" · ").let { ps -> ps.filter { p -> ps.none { it != p && it.contains(p) } } }.distinct().joinToString(" · "), 14, C.Sub); if (fd.source != null) SourceChip(fd.source.label.replace(Regex("\\s*\\(WLF\\d+\\)"), "")) }
         }
-        P("금액은 서버 코드가 계산하고, AI는 이유만 설명해요.", 13)
+        P("금액은 정해진 계산식으로 냈어요.", 13)
     }
 }
 
@@ -493,10 +488,10 @@ fun ClaimScreen(onBack: () -> Unit) {
     val f = inc?.money?.facts
     var ready by remember { mutableStateOf(false) }
     Page("보험과 영수증", onBack, "영수증이 오면 금액을 다시 계산해요", bottom = {
-        Btn(if (ready) "준비 목록을 가족에게 보냈어요 (시연)" else "실손24 청구 준비", { ready = true })
+        Btn(if (ready) "준비 목록을 가족에게 보냈어요" else "준비 목록 가족에게 보내기", { ready = true })
     }) {
         Card {
-            H("올린 서류")
+            H("챙길 서류")
             listOf("진료비 영수증" to ("퇴원 때 받기" to Tone.ORANGE), "진료비 세부내역서" to ("병원에 요청 필요" to Tone.ORANGE), "간병인 사용 확인서" to ("퇴원 때 받기" to Tone.ORANGE)).forEach { (t, c) ->
                 Divider()
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -547,6 +542,7 @@ fun RecoveryTab(inc: Incident?, open: (String) -> Unit) {
             if (r == null) P(off ?: "불러오는 중…", 13)
             else {
                 Text(r.headline, fontSize = 15.sp, color = C.Ink, lineHeight = 22.sp)
+                if (r.days.any { it.recorded }) {
                 RowGap {
                     Tile("복약", "${r.adherence}%", r.adherence < 80, Modifier.weight(1f))
                     Tile("아파요", "${r.feel["아파요"] ?: 0}일", (r.feel["아파요"] ?: 0) > 0, Modifier.weight(1f))
@@ -564,6 +560,7 @@ fun RecoveryTab(inc: Incident?, open: (String) -> Unit) {
                     }
                 }
                 r.flags.forEach { P("· $it", 13, C.OrangeInk) }
+                }
                 P(r.source, 12, C.Dim)
             }
         }
@@ -571,7 +568,7 @@ fun RecoveryTab(inc: Incident?, open: (String) -> Unit) {
             H("일정")
             val list = inc?.deadlines.orEmpty().filter { !it.done }.take(3)
             if (list.isEmpty()) P("사고 대응 중 정한 마감이 여기에 보여요", 13)
-            list.forEach { d -> KeyValue(d.dueLabel ?: "", d.title + (d.ownerName?.let { " · $it" } ?: ""), C.Gray) }
+            list.forEach { d -> Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) { Text(d.title, fontSize = 15.sp, color = C.Ink, lineHeight = 21.sp); P(listOfNotNull(d.dueLabel ?: monthDay(d.due), d.ownerName).joinToString(" · "), 13) } }
             RowGap {
                 SmallBtn("회복과 예방", { open("prevent") }, Modifier.weight(1f))
                 SmallBtn("재활 기관", { open("rehab") }, Modifier.weight(1f), primary = false)
@@ -585,7 +582,7 @@ fun RecoveryTab(inc: Incident?, open: (String) -> Unit) {
 @Composable
 fun RehabScreen(onBack: () -> Unit) {
     val inc by IncidentStore.incident.collectAsState()
-    Page("재활 프로그램 추천", onBack, "추천이 아니라 고를 수 있는 곳을 보여 드려요") {
+    Page("재활 기관 찾기", onBack, "고를 수 있는 곳을 모아 보여 드려요") {
         Card {
             H("회복 로드맵")
             listOf("퇴원 ~ 2주" to "방문간호 (상처 관리) · 집에서 하는 기초 운동", "2주 ~ 3개월" to "외래 물리치료 주 2~3회 · 보행 훈련", "3개월 이후" to "복지관 낙상 예방 운동 · 동네 걷기 모임").forEachIndexed { i, (t, d) ->
@@ -596,11 +593,14 @@ fun RehabScreen(onBack: () -> Unit) {
                 }
             }
         }
-        val care = inc?.lane("CARE")?.findings.orEmpty() + inc?.lane("ADMIN")?.findings.orEmpty()
+        val care = (inc?.lane("CARE")?.findings.orEmpty() + inc?.lane("ADMIN")?.findings.orEmpty())
+            .filterNot { it.source?.label?.startsWith("가족이 등록한") == true }
+            .distinctBy { it.text.removePrefix("입원 후보 · ").substringBefore(" ·") }
+            .filterNot { it.text.contains("응급실") || it.text.contains("119안전센터") }
         Card {
             H("가까운 기관")
             if (care.isEmpty()) P("사고가 열리면 어머니 집에서 가까운 기관을 찾아 보여 드려요")
-            care.forEach { f -> Divider(); P(f.text, 14, C.Ink); if (f.source != null) SourceChip(f.source.label) }
+            care.forEach { f -> Divider(); P(f.text, 14, C.Ink); if (f.source != null) SourceChip(f.source.label.removeSuffix(" (시연 값)")) }
         }
         P("진단이 아닌 안내예요. 다음 외래 때 의사와 상의해 정해 주세요.", 13)
     }
@@ -619,7 +619,7 @@ fun HomeCheckScreen(onBack: () -> Unit) {
         runCatching { IncidentStore.api.saveHomeCheck(Session.seniorId, mapOf(id to yes)) }.onSuccess { r = it; message = null }
             .onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
     }
-    Page("집 낙상 위험 점검", onBack, "어머니 집을 떠올리며 그렇다·아니다만 눌러 주세요. 점수와 고칠 곳은 서버가 계산해요") {
+    Page("집 낙상 위험 점검", onBack, "어머니 집을 떠올리며 그렇다·아니다만 눌러 주세요. 답하면 고칠 곳을 바로 알려 드려요") {
         if (message != null) P(message!!, 14, C.RedInk)
         val res = r ?: run { P("불러오는 중…"); return@Page }
         Card(color = if (res.level == "위험") C.RedBg else if (res.level == "주의") C.OrangeBg else C.BlueBg2) {
@@ -663,13 +663,18 @@ fun HomeCheckScreen(onBack: () -> Unit) {
 fun CloseScreen(onBack: () -> Unit, onClosed: () -> Unit, onReport: () -> Unit = {}) {
     val inc by IncidentStore.incident.collectAsState()
     val i = inc
+    val left = i?.deadlines.orEmpty().filter { !it.done }
     Page("사고 마무리", onBack, bottom = {
-        if (i != null) Btn("사고 대응 마치기", { IncidentStore.act(onClosed) { api, me -> api.close(i.incidentId, body("guardianId" to me)) } })
+        if (i != null) {
+            val close = { IncidentStore.act(onClosed) { api, me -> api.close(i.incidentId, body("guardianId" to me)) } }
+            // 남은 일이 있으면 주 버튼으로 두지 않음 (실수로 닫지 않게)
+            if (left.isEmpty()) Btn("사고 대응 마치기", close) else Btn("남은 일 두고 마치기", close, bg = C.Bg, fg = C.Ink, border = C.Line)
+        }
     }) {
         if (i == null) { P("진행 중인 사고가 없어요", 15); return@Page }
-        Card(color = C.Green) {
+        Card(color = if (left.isEmpty()) C.Green else C.OrangeInk) {
             Text("${i.typeLabel} · ${monthDay(i.openedAt)} ~", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("이번 사고를 함께 마칠까요", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(if (left.isEmpty()) "이번 사고를 함께 마칠까요" else "아직 남은 일이 ${left.size}개 있어요", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text("마치면 어머니는 다시 평소 안부전화로 돌아가요", fontSize = 14.sp, color = Color.White)
         }
         Card {
@@ -679,10 +684,9 @@ fun CloseScreen(onBack: () -> Unit, onClosed: () -> Unit, onReport: () -> Unit =
             KeyValue("결정", i.decisions.firstOrNull()?.let { if (it.decided != null) "${it.decided}안으로 정함" else "아직 투표 중" } ?: "없음"); Divider()
             KeyValue("진행 기록", "${i.timeline.size}건")
         }
-        val left = i.deadlines.filter { !it.done }
         if (left.isNotEmpty()) Card(color = C.Bg, border = C.OrangeInk) {
             H("남은 일 ${left.size}개", 17)
-            left.forEach { d -> P("${d.title} · ${d.dueLabel ?: ""} · ${d.ownerName ?: ""}", 14) }
+            left.forEach { d -> Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) { Text(d.title, fontSize = 15.sp, color = C.Ink, lineHeight = 21.sp); P(listOfNotNull(d.dueLabel ?: monthDay(d.due), d.ownerName).joinToString(" · "), 13) } }
         }
         GrayBtn("완료 보고서 보기", onReport)
         P("사고 기록은 가족만 볼 수 있어요.", 13)
@@ -699,13 +703,13 @@ fun IncidentReportScreen(onBack: () -> Unit) {
     val id = inc?.incidentId
     LaunchedEffect(id, me) {
         if (id == null) return@LaunchedEffect
-        runCatching { IncidentStore.api.incidentReport(id, me) }.onSuccess { report = it }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+        runCatching { IncidentStore.api.incidentReport(id, me) }.onSuccess { report = it }.onFailure { message = "보고서를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." }
     }
-    Page("완료 보고서", onBack, "다섯 에이전트가 한 일을 한 장으로 모았어요") {
+    Page("완료 보고서", onBack, "이번 사고에서 한 일을 한 장으로 모았어요") {
         if (message != null) P(message!!, 14, C.RedInk)
         val r = report
         if (id == null) { P("진행 중인 사고가 없어요"); return@Page }
-        if (r == null) { P("만드는 중…"); return@Page }
+        if (r == null) { if (message == null) P("만드는 중…"); return@Page }
         H(r.title, 18)
         r.sections.forEach { s ->
             Card {
@@ -730,13 +734,13 @@ fun FormsScreen(onBack: () -> Unit) {
     val id = inc?.incidentId
     LaunchedEffect(id) {
         if (id == null) return@LaunchedEffect
-        runCatching { IncidentStore.api.forms(id) }.onSuccess { forms = it }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
+        runCatching { IncidentStore.api.forms(id) }.onSuccess { forms = it }.onFailure { message = "신청서를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." }
     }
-    Page("신청서 초안", onBack, "행정 에이전트가 아는 칸을 채워 뒀어요. 주민번호·연락처·계좌는 저장하지 않으니 서류에 직접 적어 주세요.") {
+    Page("신청서 초안", onBack, "아는 칸은 미리 채워 뒀어요. 주민번호·연락처·계좌는 서류에 직접 적어 주세요.") {
         if (message != null) P(message!!, 14, C.RedInk)
         val list = forms
         if (id == null) P("진행 중인 사고가 없어요")
-        else if (list == null) P("만드는 중…")
+        else if (list == null) { if (message == null) P("만드는 중…") }
         else if (list.isEmpty()) P("이 사고에 맞는 신청서가 아직 없어요. 퇴원 날짜가 정해지면 더 생겨요.")
         list.orEmpty().forEach { f ->
             Card {
@@ -803,7 +807,7 @@ private fun MedicationCard() {
         H("복약표 · 약 안전 확인")
         val v = view
         if (v == null) { P(off ?: "불러오는 중…", 13); return@Card }
-        v.schedule.filterValues { it.isNotEmpty() }.forEach { (slot, list) -> KeyValue(slot, list.joinToString(" · "), C.Gray) }
+        v.schedule.filterValues { it.isNotEmpty() }.forEach { (slot, list) -> KeyValue(slot, list.joinToString("\n"), C.Gray) }
         // 노인주의(약 하나)는 처방할 때 의사·약사가 이미 DUR로 확인한 것이라 보여 주지 않는다.
         // 병원이 달라 서로 모를 수 있는 '함께 드시면 안 되는 조합'만 보여 준다.
         if (v.check.pairs.isEmpty()) P("함께 드시면 안 되는 조합은 없어요", 13, C.GreenInk)
@@ -828,7 +832,7 @@ private fun BrainReportCard() {
     if (rep.days.isEmpty()) return
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            H("두뇌 체조 · 최근 7일", 16)
+            H("두뇌 체조 · 최근 ${rep.days.size}일", 16)
             Spacer(Modifier.weight(1f))
             Chip("평균 ${rep.average}/3", if (rep.flag != null) Tone.ORANGE else Tone.BLUE)
         }

@@ -13,7 +13,7 @@ object C {
     val Ink = Color(0xFF191F28)
     val Sub = Color(0xFF4E5968)
     val Gray = Color(0xFF6B7684)
-    val Dim = Color(0xFF8B95A1)
+    val Dim = Color(0xFF6B7684) // 흰 바탕 대비 4.5:1 이상 (이전 8B95A1은 3:1)
     val Blue = Color(0xFF3182F6)
     val BlueBg = Color(0xFFE8F3FF)
     val BlueBg2 = Color(0xFFF2F8FF)

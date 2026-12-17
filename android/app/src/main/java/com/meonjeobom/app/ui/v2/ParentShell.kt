@@ -51,7 +51,7 @@ fun ParentShell(startTab: Int = 0, onSos: () -> Unit, onMedical: () -> Unit, onL
             when {
                 sub == "status" -> ParentStatusScreen(onBack = { sub = null })
                 sub == "settings" -> Column(Modifier.fillMaxSize()) {
-                    Text("‹ 처음으로", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink,
+                    Text("‹ 홈으로", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink,
                         modifier = Modifier.press { sub = null }.padding(horizontal = 20.dp, vertical = 14.dp))
                     Box(Modifier.weight(1f)) { ParentSettingsTab(onLogout) }
                 }

@@ -98,9 +98,9 @@ fun LocationShareCard() {
                 P("길을 잃거나 늦게까지 안 들어오시면 가족이 찾을 수 있어요", 16)
             }
             when (s?.on) {
-                null -> Chip("확인 중")
-                true -> Chip("켜짐", Tone.GREEN)
-                false -> Chip("꺼짐")
+                null -> Chip("확인 중", size = 17)
+                true -> Chip("켜짐", Tone.GREEN, 17)
+                false -> Chip("꺼짐", size = 17)
             }
         }
     }
@@ -116,15 +116,15 @@ fun LocationShareCard() {
                         val next = s.family.filter { if (it.id == m.id) !it.canSee else it.canSee }.map { it.id }
                         save(true, next)
                     },
-                    bg = if (m.canSee) C.Blue else C.Bg, fg = if (m.canSee) androidx.compose.ui.graphics.Color.White else C.Sub,
-                    border = if (m.canSee) null else C.Line, height = 56.dp, fontSize = 18,
+                    bg = if (m.canSee) C.Bg else C.ChipBg, fg = if (m.canSee) C.Blue else C.Sub,
+                    border = if (m.canSee) C.Blue else C.Line, height = 56.dp, fontSize = 18,
                 )
             }
             if (s.family.none { it.canSee }) P("아무에게도 보이지 않아요", 15, C.RedInk)
             if (!granted) {
-                P("휴대폰 위치 권한이 꺼져 있어 위치를 보내지 못해요", 15, C.RedInk)
-                Btn("휴대폰 위치 권한 켜기", { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
-                    bg = C.Bg, fg = C.Blue, border = C.Blue, height = 56.dp, fontSize = 18)
+                P("휴대폰에서 위치 사용을 허락해야 가족이 볼 수 있어요", 15, C.RedInk)
+                Btn("위치 사용 허락하기", { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
+                    height = 56.dp, fontSize = 18)
             }
         }
     }

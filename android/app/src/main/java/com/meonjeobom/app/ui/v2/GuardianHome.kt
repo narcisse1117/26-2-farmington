@@ -151,13 +151,15 @@ private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit
             Spacer(Modifier.height(4.dp))
             Btn("상황 알리기", onReport, bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE), height = 52.dp, fontSize = 16)
         }
+        var times by remember { mutableStateOf<List<String>?>(null) }
+        LaunchedEffect(Unit) { runCatching { com.meonjeobom.app.data.Api.service.callTimes(com.meonjeobom.app.data.Session.seniorId).times }.onSuccess { times = it } }
         Card(onClick = { open("calls") }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     P("다음 AI 안부전화", 13)
-                    H("오늘 저녁 9:00")
+                    H(times?.firstOrNull()?.let { "매일 $it" } ?: "아직 시간을 안 정했어요")
                 }
-                Text("통화 요약 보기 ›", fontSize = 14.sp, color = C.Blue, fontWeight = FontWeight.Bold)
+                Text(if (times?.firstOrNull() == null) "통화 기록 ›" else "통화 요약 보기 ›", fontSize = 14.sp, color = C.Blue, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -178,9 +180,10 @@ fun AlarmScreen(onStart: () -> Unit, onBack: () -> Unit) {
     val inc by IncidentStore.incident.collectAsState()
     val me by Session.guardianId.collectAsState()
     Page(bottom = {
-        Btn("어머니께 전화", { dial(context, "") })
+        Btn("어머니께 전화", { dial(context, "01000000000") })
         Btn("119 전화", { dial(context, "119") }, bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE))
         GrayBtn("사고 대응 시작하기", onStart)
+        Text("나중에 볼게요", fontSize = 16.sp, color = C.Sub, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().press(onClick = onBack).padding(vertical = 12.dp))
     }) {
         Card(color = C.Red, pad = 22.dp) {
             Text("긴급 · ${hhmm(inc?.openedAt)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -200,7 +203,6 @@ fun AlarmScreen(onStart: () -> Unit, onBack: () -> Unit) {
             }
         }
         P("어머니께 먼저 전화해 보세요. 받지 않으시면 119에 신고하고, 사고 대응을 시작하세요.", 15)
-        Text("나중에 볼게요", fontSize = 14.sp, color = C.Dim, modifier = Modifier.press(onClick = onBack).padding(vertical = 4.dp))
     }
 }
 
@@ -249,25 +251,25 @@ fun ReportDetailScreen(type: String, onBack: () -> Unit, onOpened: () -> Unit) {
     val busy by IncidentStore.busy.collectAsState()
     Page(if (type == "FRACTURE") "다치시거나 넘어지셨어요" else "갑자기 많이 아프세요", onBack) {
         Card {
-            H("어느 병원으로 가세요? (모르면 비워 두세요)", 14, C.Sub)
+            H("어느 병원으로 가세요? 모르면 비워 두세요", 14, C.Sub)
             OutlinedTextField(hospital, { hospital = it }, Modifier.fillMaxWidth(), placeholder = { Text("[예시] 시립병원 응급실", color = C.Dim) }, singleLine = true, shape = RoundedCornerShape(12.dp))
             Spacer(Modifier.height(4.dp))
-            H("무슨 일인가요? (짧게 써도 돼요)", 14, C.Sub)
+            H("무슨 일인가요? 짧게 써도 돼요", 14, C.Sub)
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), minLines = 3, shape = RoundedCornerShape(12.dp))
         }
-        Card(color = C.Blue) {
-            Text("먼저 할 일", fontSize = 13.sp, color = Color.White)
-            Text("응급 정보 카드를 이웃·병원에 보내 주세요", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("복용약, 알레르기, 평소 상태가 들어 있어요. 골절 수술 전에 아스피린을 꼭 말해야 해요.", fontSize = 14.sp, color = Color.White, lineHeight = 21.sp)
+        Card(color = C.BlueBg2) {
+            Text("먼저 할 일", fontSize = 13.sp, color = C.Blue)
+            Text("응급 정보 카드를 이웃·병원에 보내 주세요", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+            Text("복용약, 알레르기, 평소 상태가 들어 있어요. 골절 수술 전에 아스피린을 꼭 말해야 해요.", fontSize = 14.sp, color = C.Sub, lineHeight = 21.sp)
             Spacer(Modifier.height(4.dp))
-            Btn(if (cardSent) "보냈어요 (시연: 실제 문자는 안 나가요)" else "응급 정보 카드 보내기", { cardSent = true }, bg = Color.White, fg = C.Blue, height = 50.dp, fontSize = 15)
+            GrayBtn(if (cardSent) "보냈어요 · 시연이라 문자는 안 나가요" else "응급 정보 카드 보내기", { cardSent = true })
         }
         Checklist("오늘", listOf("어느 병원인지 확인하기 · 응급실 병상 정보 보내 드려요", "누가 병원에 갈지 정하기 · 가족 3명에게 같은 소식", "입원하면 간병 정하기 · 간호간병통합 병동인지 확인"))
         Checklist("이번 주", listOf("긴급복지 의료지원 신청 · 신청서 초안 만들어 둬요", "보험 확인 → 내가 낼 돈 계산", "가족 분담 정하기"))
         Checklist("퇴원 후", listOf("재활·방문간호 일정 잡기 · 가까운 재활의료기관 연결", "퇴원환자 단기집중서비스 신청 (주민센터, 14일 이내)"))
         if (message != null) P(message!!, 14, C.RedInk)
         Btn(if (busy) "보내는 중…" else "지금 상황 보내기", { IncidentStore.report(type, note, hospital.ifBlank { null }, onOpened) }, enabled = !busy)
-        P("AI는 이 메모로 사고 종류만 골라요. 할 일 목록은 정해진 대응 순서에서 나와요.", 13)
+        P("보내면 가족 모두에게 같은 내용이 가요.", 13)
     }
 }
 
@@ -277,7 +279,7 @@ private fun Checklist(title: String, items: List<String>) {
         H(title)
         items.forEach { item ->
             Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(C.Bg))
+                Box(Modifier.padding(top = 9.dp).size(6.dp).clip(RoundedCornerShape(3.dp)).background(C.Gray))
                 Gap(12.dp)
                 Text(item, fontSize = 15.sp, color = C.Sub, lineHeight = 22.sp)
             }
