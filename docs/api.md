@@ -360,11 +360,20 @@
 
 - 간병 길 (`caregiverPlan`, 골절·급성통증 행정 단계, 계획서 사례 ③): 행정 줄에 `① 간호·간병통합서비스 병동 …` · `② 긴급돌봄 지원사업 …`(사회보장정보원 출처) · `③ 개인 간병인 요청 조건 초안 …` 세 줄. 이름·연락처는 넣지 않는다
 
+### 5-0-2. 예방 에이전트의 도구 고르기 (`trace` kind `PICK`)
+
+플레이북 단계의 `optional`(예: 골절 퇴원 뒤 `[homeHazards, durElderly, accidentSpots]`)은 Gemini가 상황(사고 종류·입원·가족이 정한 회복 장소·달·복용약 공유 여부·다른 에이전트 한 줄, 이름·주소·금액 없음)을 보고 고른다. 후보 밖 이름은 버리고, 키가 없거나 실패하면 전부 쓴다. 생각 흐름에 `PICK` 줄: "Gemini가 고름: 약 점검 (DUR) · 약을 드셔서", "이번엔 안 씀: 집 낙상 위험", 또는 "선택 도구 3개 모두 씀 (AI 선택 없음)".
+
+### 5-0-3. 실종: 마지막 위치와 경찰 진행
+
+- 실종 첫 칸 `first.items[0]`이 `마지막 위치 · 20분 전` (위치 공유에 동의하셨을 때만, `lat`·`lng` 있음, 출처 `위치 공유 (가족만)`). 관제(`/api/ops/incidents`)에는 이 칸을 빼고 보낸다
+- 경찰 진행 남기기: `POST /api/guardian/incidents/{id}/police` `{"guardianId":101,"text":"중부경찰서에서 CCTV 확인 중이래요"}` → 진행 기록 "경찰 진행: …" + 다른 가족에게 푸시 "… · 실종 수색 소식". 관제 기록에는 가린다. 실종 사고만
+
 ### 5-1. 신청서 초안 (행정 에이전트)
 
 | 화면 | 메서드 | 경로 | 본문 → 응답 |
 | --- | --- | --- | --- |
-| 신청서 초안 | GET | /api/guardian/incidents/{id}/forms | → `[{formId, title, office, how, deadline, fields:[{label, value, mine}], attachments:[…], reason, aiWritten, submittedBy, submittedAt, sentBy, sentAt, receipt}]` |
+| 신청서 초안 | GET | /api/guardian/incidents/{id}/forms | → `[{formId, title, office, how, deadline, fields:[{label, value, mine}], attachments:[…], reason, aiWritten, submittedBy, submittedAt, sentBy, sentAt, receipt, basis:[{text, source, link}]}]` |
 | 냈어요 | POST | /api/guardian/incidents/{id}/forms/{formId}/submitted | `{"guardianId":101}` → 위와 같음 + 진행 기록에 "'긴급복지 의료지원' 신청서를 냈어요" |
 | 맡기기 (대행 전송, 시연) | POST | /api/guardian/incidents/{id}/forms/{formId}/approve | `{"guardianId":102}` → 위와 같음 (`sentBy`·`sentAt`·`receipt:"시연-1218-3-1"`). 진행 기록에 "'…' 신청을 맡겼어요" + 행정 에이전트 "…앞으로 대신 보냈어요 · 접수번호 … (시연: 실제 기관에는 안 나가요)". 같은 신청서는 한 번만 (두 번째는 400) |
 | 완료 보고서 | GET | /api/guardian/incidents/{id}/report?guardianId=101 | → `{incidentId, title:"김순자 어머님 · 외상골절 대응 보고서", createdAt, sections:[{agent, title, lines:[…]}], note}`. 감지(예방) → 병원·회복(치료·회복) → 지원 제도·신청 상태(행정) → 비용·분담(비용) → 역할·결정(중재) → 남은 일 → 재발 방지. 숫자는 코드 계산 그대로, 가족만 |
@@ -372,6 +381,7 @@
 - 만드는 신청서 (`rules/forms.yml`): 간호·간병통합서비스 이용(입원, 병원에 냄) · 긴급돌봄 지원(입원·퇴원) · 긴급복지 의료지원(입원) · 재난적의료비·퇴원환자 단기 집중 돌봄(퇴원 날짜가 정해지면) · 장기요양 인정(등급이 없을 때) · 치매 진단·감별검사비(인지장애) · 노인맞춤돌봄(심리고립)
 - 칸은 코드가 아는 값만 채운다. `mine:true` 칸(주민등록번호·연락처·계좌)은 서버에 없고 가족이 서류에 직접 적는다
 - 신청 사유는 템플릿 → Gemini 가 있으면 '~습니다' 문체로 다듬음 (새 숫자·이름이 들어가면 버리고 템플릿). 사유에는 이름을 넣지 않는다
+- `basis`(근거 원문, 작은 RAG): 그 제도의 복지로 서비스 원문(지원 대상·선정 기준·신청 방법, `welfare.json`)에서 코드가 글자 단위 겹침으로 2문단을 찾아 그대로 인용한다. Gemini가 사유를 다듬을 때도 이 원문을 같이 보고, 원문에 없는 자격·금액은 쓰지 못하게 한다 (숫자 검사는 그대로)
 - 장기요양 등급이 있으면(1~5등급·인지지원등급) 등급 신청서 대신 재가급여(방문요양·방문간호·복지용구) 이용 안내
 
 ### 6. 돈 (자녀 앱만)

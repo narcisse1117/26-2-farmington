@@ -46,6 +46,7 @@ public class ToolBox {
         tools.put("cognitiveNow", this::cognitiveNow);
         tools.put("caregiverPlan", this::caregiverPlan);
         tools.put("painRecheck", this::painRecheck);
+        tools.put("lastLocation", this::lastLocation);
         tools.put("followUpRole", this::followUpRole);
         tools.put("nearestPolice", this::nearestPolice);
         tools.put("safe182Count", this::safe182Count);
@@ -207,6 +208,31 @@ public class ToolBox {
         if (items.isEmpty()) return Result.of("112에 바로 신고해 주세요");
         return Result.of("112 신고 · 가까운 곳은 " + items.get(0).name() + " (" + near.get(0).km() + "km)",
                 new Finding("가까운 지구대 · " + items.get(0).name() + " " + near.get(0).km() + "km", src));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.location.LocationService location;
+
+    /**
+     * 실종 첫 칸에 마지막 위치 (계획서 사례 ④ "어디에 있든 어머니의 위치를 실시간으로"). 어머님이 위치 공유에 동의하셨을 때만, 가족만 본다.
+     * 첫 칸에 지도 점으로 붙이고(관제에는 빼고 보낸다), 오늘 지나신 곳 수와 마지막 시각만 적는다
+     */
+    Result lastLocation(Incident inc) {
+        if (location == null) return Result.none();
+        var trail = location.trailIfShared(inc.senior.id());
+        if (trail.isEmpty()) return Result.of("위치 공유가 꺼져 있어 마지막 위치는 없어요 · 다음엔 부모님 앱에서 켜 두세요");
+        var last = trail.get(trail.size() - 1);
+        boolean example = "예시".equals(last.source());
+        long min = Math.max(0, java.time.Duration.between(last.at(), LocalDateTime.now()).toMinutes());
+        String ago = min < 1 ? "방금" : min < 60 ? min + "분 전" : (min / 60) + "시간 전";
+        Source src = Source.now("위치 공유 (가족만)" + (example ? " · 시연 예시 동선" : ""));
+        First f = inc.first();
+        if (f != null) {
+            List<FirstItem> items = new ArrayList<>(f.items());
+            items.add(0, new FirstItem("마지막 위치 · " + ago, "오늘 " + trail.size() + "곳을 지나셨어요 · 여기부터 찾아보세요", last.lat(), last.lng(), null, src));
+            inc.first(new First(f.title(), List.copyOf(items), f.chosen()));
+        }
+        return Result.of("마지막 위치 " + ago + " · 오늘 동선 " + trail.size() + "곳 · 가족 모두 같은 지도를 봐요",
+                new Finding("마지막 위치 " + ago + " · 동선 " + trail.size() + "곳 (지도에 표시)", src));
     }
 
     /** 실종경보 건수만. 이름·사진·주소는 쓰지 않는다 */

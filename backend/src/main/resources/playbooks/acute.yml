@@ -49,6 +49,7 @@ steps:
     when: DISCHARGE
     needs: [decide]
     tools: [durElderly, recoveryWatch, nextEntrance]
+    optional: [durElderly]                  # 상황을 보고 예방 에이전트(Gemini)가 뺄 수 있음. 못 고르면 전부
   # 예방 에이전트가 '아파요' 2일을 보면 (PAIN): 사람이 누르지 않아도 치료·회복과 중재가 다시 움직인다
   - id: care_pain
     agent: CARE

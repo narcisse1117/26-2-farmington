@@ -113,4 +113,26 @@ class PlaybookRunnerTest {
             assertThat(pb.stepsOn(Playbook.OPEN).get(1).needs()).containsExactly("detect");
         }
     }
+
+    @Test
+    void 선택_도구는_에이전트가_고르고_후보_밖_이름은_버리며_못_고르면_전부() throws Exception {
+        Incident inc = incident(IncidentType.FRACTURE);
+        Set<String> ran = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        Map<String, Tool> tools = new HashMap<>();
+        fakeTools(0, Set.of()).keySet().forEach(n -> tools.put(n, x -> { ran.add(n); return Tool.Result.of("가짜 결과"); }));
+        var runner = new PlaybookRunner(tools, null, null);
+        runner.picker((i, a, c) -> List.of(new PlaybookRunner.ToolPicker.Pick("durElderly", "약을 드셔서"), new PlaybookRunner.ToolPicker.Pick("rm -rf", "x")));
+        runner.run(inc, Playbook.load(IncidentType.FRACTURE), "DISCHARGE").get(20, TimeUnit.SECONDS);
+        assertThat(ran).contains("durElderly", "recoveryWatch", "nextEntrance").doesNotContain("homeHazards", "accidentSpots", "rm -rf");
+        assertThat(inc.trace()).anyMatch(t -> t.kind().equals("PICK") && t.text().equals("Gemini가 고름: 약 점검 (DUR) · 약을 드셔서"));
+        assertThat(inc.trace()).anyMatch(t -> t.kind().equals("PICK") && t.text().startsWith("이번엔 안 씀: 집 낙상 위험"));
+
+        // 못 고르면(null) 전부
+        Incident inc2 = incident(IncidentType.FRACTURE);
+        ran.clear();
+        runner.picker((i, a, c) -> null);
+        runner.run(inc2, Playbook.load(IncidentType.FRACTURE), "DISCHARGE").get(20, TimeUnit.SECONDS);
+        assertThat(ran).contains("homeHazards", "durElderly", "accidentSpots");
+        assertThat(inc2.trace()).anyMatch(t -> t.kind().equals("PICK") && t.text().startsWith("선택 도구 3개 모두 씀"));
+    }
 }

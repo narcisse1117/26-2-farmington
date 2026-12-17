@@ -9,7 +9,8 @@
 #   needs     먼저 끝나야(DONE/SKIPPED) 하는 단계. 없으면 바로 시작
 #   blocking  true면 이 단계가 끝나기 전엔 다른 단계를 시작하지 않는다 (첫 칸)
 #   skipIf    참이면 SKIPPED. 지원하는 식: !admitted · !consent.insurance · !consent.health · type == X
-#   when      이 이벤트 때만 돈다 (기본 OPEN). DISCHARGE = 퇴원 통보
+#   when      이 이벤트 때만 돈다 (기본 OPEN). DISCHARGE = 퇴원 통보 · FOUND 찾음 · HURT 찾았는데 다치심 · PAIN '아파요' 2일 (에이전트가 냄)
+#   optional  tools 가운데 에이전트(Gemini)가 상황을 보고 뺄 수 있는 것. 못 고르면(키 없음·실패) 전부 쓴다
 # replanOn  이 이벤트가 오면 when 이 그 이벤트인 단계 + 그 단계에 needs로 걸린 뒤 단계를 다시 돈다
 type: FRACTURE
 label: 외상골절
@@ -60,6 +61,7 @@ steps:
     when: DISCHARGE
     needs: [decide]
     tools: [homeHazards, durElderly, recoveryWatch, accidentSpots, nextEntrance]
+    optional: [homeHazards, durElderly, accidentSpots]                  # 상황을 보고 예방 에이전트(Gemini)가 뺄 수 있음. 못 고르면 전부
   # 예방 에이전트가 '아파요' 2일을 보면 (PAIN): 사람이 누르지 않아도 치료·회복과 중재가 다시 움직인다
   - id: care_pain
     agent: CARE

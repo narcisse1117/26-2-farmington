@@ -136,4 +136,16 @@ class AdminFormsTest {
                 "비용·분담 · 비용 에이전트", "가족 실부담", "가족 역할·결정 · 중재 에이전트");
         assertThat(report.path("note").asText()).contains("AI는 만들지 않았어요");
     }
+
+    @Test
+    void 신청서마다_복지로_근거_원문을_찾아_붙인다() throws Exception {
+        long id = incidents.open(1, 101, IncidentType.FRACTURE, "넘어지셨어요", null).incidentId();
+        incidents.await(id);
+        JsonNode f = null;
+        for (JsonNode x : forms(id)) if (x.path("formId").asText().equals("EMERGENCY_CARE")) f = x;
+        assertThat(f).isNotNull();
+        assertThat(f.path("basis")).isNotEmpty();
+        assertThat(f.path("basis").get(0).path("source").asText()).contains("한국사회보장정보원").contains("WLF00005442");
+        assertThat(f.path("basis").get(0).path("text").asText()).isNotBlank();
+    }
 }

@@ -138,4 +138,15 @@ class ExplainerHttpTest {
         assertThat(e.polish(null, AgentKind.CARE, "응급실 3곳을 찾았어요", List.<Finding>of())).isEqualTo("응급실 3곳을 찾았어요");
         assertThat(calls.get()).isZero();
     }
+
+    @Test
+    void 도구_고르기는_후보와_이유만_JSON으로_받는다() throws Exception {
+        Explainer e = start();
+        reply.set(answer("{\\\"tools\\\":[{\\\"name\\\":\\\"durElderly\\\",\\\"why\\\":\\\"약을 드셔서\\\"}]}"));
+        var picks = new com.meonjeobom.incident.llm.ToolPickerAI(e).pick(PlaybookRunnerTest.incident(Model.IncidentType.FRACTURE), AgentKind.PREVENT,
+                List.of("homeHazards", "durElderly"));
+        assertThat(picks).extracting(p -> p.tool() + "|" + p.why()).containsExactly("durElderly|약을 드셔서");
+        code.set(500);
+        assertThat(new com.meonjeobom.incident.llm.ToolPickerAI(e).pick(PlaybookRunnerTest.incident(Model.IncidentType.ACUTE), AgentKind.PREVENT, List.of("x"))).isNull();
+    }
 }

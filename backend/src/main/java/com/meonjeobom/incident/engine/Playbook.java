@@ -15,7 +15,12 @@ public record Playbook(IncidentType type, String label, boolean admitted, String
 
     public static final String OPEN = "OPEN";
 
-    public record Step(String id, AgentKind agent, List<String> tools, List<String> needs, boolean blocking, String skipIf, String on) {}
+    /** optional: tools 가운데 에이전트(Gemini)가 상황을 보고 뺄 수 있는 것. 고르지 못하면 전부 쓴다 */
+    public record Step(String id, AgentKind agent, List<String> tools, List<String> needs, boolean blocking, String skipIf, String on, List<String> optional) {
+        public Step(String id, AgentKind agent, List<String> tools, List<String> needs, boolean blocking, String skipIf, String on) {
+            this(id, agent, tools, needs, blocking, skipIf, on, List.of());
+        }
+    }
 
     public List<Step> stepsOn(String event) { return steps.stream().filter(s -> s.on().equals(event)).toList(); }
 
@@ -29,7 +34,7 @@ public record Playbook(IncidentType type, String label, boolean admitted, String
             for (Map<String, Object> s : (List<Map<String, Object>>) y.get("steps")) {
                 steps.add(new Step((String) s.get("id"), AgentKind.valueOf((String) s.get("agent")),
                         list(s.get("tools")), list(s.get("needs")), Boolean.TRUE.equals(s.get("blocking")),
-                        (String) s.get("skipIf"), s.get("when") == null ? OPEN : (String) s.get("when")));
+                        (String) s.get("skipIf"), s.get("when") == null ? OPEN : (String) s.get("when"), list(s.get("optional"))));
             }
             return new Playbook(IncidentType.valueOf((String) y.get("type")), (String) y.get("label"),
                     Boolean.TRUE.equals(y.get("admitted")), (String) y.get("first"), List.copyOf(steps), list(y.get("replanOn")));

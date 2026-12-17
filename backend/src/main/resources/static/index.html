@@ -310,7 +310,7 @@ function orchView(i) {
 }
 // 에이전트 생각 흐름: 들은 말 → 고른 사고 → 계획 → 부른 에이전트 → 쓴 도구·데이터 → 끝 (서버가 남긴 그대로, 증상·금액 없음)
 const TK = {HEARD: ['들음', '#ff8a7a'], START: ['시작', '#7cc4ff'], PLAN: ['계획', '#7cc4ff'], CALL: ['호출', '#ffd27a'], TOOL: ['도구', '#9be7c4'],
-  DONE: ['끝', '#cbd5e1'], SKIP: ['건너뜀', '#667085'], HANDOFF: ['넘겨줌', '#d6bbfb']};
+  DONE: ['끝', '#cbd5e1'], SKIP: ['건너뜀', '#667085'], HANDOFF: ['넘겨줌', '#d6bbfb'], PICK: ['도구 고름', '#f9a8d4']};
 function traceView(i) {
   const t = i.trace || [];
   if (!t.length) return '';

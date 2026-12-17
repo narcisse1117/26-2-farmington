@@ -39,4 +39,21 @@ class MissingFoundTest {
         assertThat(v.deadlines()).allMatch(d -> d.owner() != null);
         assertThatThrownBy(() -> incidents.found(id, 102, false)).isInstanceOf(CareException.class);
     }
+
+    @Test
+    void 사연4_첫_칸에_마지막_위치_가족만_그리고_경찰_진행을_모두에게() {
+        long id = incidents.open(1, 102, IncidentType.MISSING, "집에 안 계세요", null).incidentId();
+        incidents.await(id);
+        IncidentView v = incidents.view(id);
+        assertThat(v.first().items().get(0).name()).startsWith("마지막 위치 · ");
+        assertThat(v.first().items().get(0).lat()).isNotNull();
+        IncidentView ops = incidents.allForOps().stream().filter(o -> o.incidentId() == id).findFirst().orElseThrow();
+        assertThat(ops.first().items()).noneMatch(i -> i.name().startsWith("마지막 위치"));
+
+        v = incidents.policeUpdate(id, 101, "중부경찰서에서 CCTV 확인 중이래요");
+        assertThat(v.timeline()).anyMatch(t -> t.text().equals("경찰 진행: 중부경찰서에서 CCTV 확인 중이래요"));
+        ops = incidents.allForOps().stream().filter(o -> o.incidentId() == id).findFirst().orElseThrow();
+        assertThat(ops.timeline()).noneMatch(t -> t.text().contains("CCTV"));
+        assertThatThrownBy(() -> incidents.policeUpdate(id, 101, " ")).isInstanceOf(CareException.class);
+    }
 }

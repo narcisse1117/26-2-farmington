@@ -31,6 +31,18 @@ public class PlaybookRunner {
     /** 도구가 만든 한 줄을 자연스러운 문장으로 다듬는다 (Gemini). 숫자는 바꾸지 못한다. 없으면 그대로 */
     public interface Polisher { String polish(Incident incident, AgentKind agent, String headline, List<Finding> findings); }
 
+    /**
+     * 선택 도구 고르기 (에이전트가 상황을 보고 도구를 고른다). 필수 도구는 늘 돌고, step.optional 가운데 무엇을 쓸지만 고른다.
+     * null 을 돌려주면(키 없음·실패) 전부 쓴다. 후보 밖 이름은 버린다
+     */
+    public interface ToolPicker {
+        record Pick(String tool, String why) {}
+        List<Pick> pick(Incident incident, AgentKind agent, List<String> candidates);
+    }
+
+    private volatile ToolPicker picker = (i, a, c) -> null;
+    public void picker(ToolPicker p) { this.picker = p == null ? (i, a, c) -> null : p; }
+
     public PlaybookRunner(Map<String, Tool> tools, Consumer<Incident> onChange, Polisher polisher) {
         this.tools = tools;
         this.onChange = onChange == null ? i -> {} : onChange;
@@ -97,7 +109,7 @@ public class PlaybookRunner {
             Map.entry("draftForms", "신청서 초안"), Map.entry("detectSignal", "감지 보고 (무엇을 어디서 감지했나)"),
             Map.entry("erMedNote", "응급실에 알릴 약 (DUR)"), Map.entry("cognitiveNow", "지금 판단 (섬망·치매)"),
             Map.entry("caregiverPlan", "간병 길 (간호·간병통합·긴급돌봄·개인 간병인)"),
-            Map.entry("painRecheck", "'아파요' 다시 보기"), Map.entry("followUpRole", "역할 하나 더"));
+            Map.entry("painRecheck", "'아파요' 다시 보기"), Map.entry("lastLocation", "마지막 위치 (위치 공유, 가족만)"), Map.entry("followUpRole", "역할 하나 더"));
 
     private void exec(Incident inc, Step s, List<String> from) {
         if (inc.cancelled) return;
@@ -121,7 +133,8 @@ public class PlaybookRunner {
                 if (pause > 0) try { Thread.sleep(pause); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
                 String headline = null;
                 List<Finding> findings = new ArrayList<>(inc.lane(s.agent()).findings());
-                for (String name : s.tools()) {
+                List<String> use = choose(inc, s, who);
+                for (String name : use) {
                     Tool t = tools.get(name);
                     if (t == null) throw new IllegalStateException("도구 없음: " + name);
                     long t0 = System.nanoTime();
@@ -153,6 +166,27 @@ public class PlaybookRunner {
         inc.step(s.id(), result);
         inc.stepLog.add(new Incident.StepLog(s.id(), s.agent(), result, start, Instant.now()));
         onChange.accept(inc);
+    }
+
+    /** 필수 도구 + (에이전트가 고른) 선택 도구. 고른 이유는 생각 흐름에 PICK 으로 남긴다 */
+    private List<String> choose(Incident inc, Step s, String who) {
+        List<String> optional = s.optional().stream().filter(s.tools()::contains).toList();
+        if (optional.isEmpty()) return s.tools();
+        List<ToolPicker.Pick> picks;
+        try { picks = picker.pick(inc, s.agent(), optional); } catch (RuntimeException e) { picks = null; }
+        List<ToolPicker.Pick> valid = picks == null ? List.of() : picks.stream().filter(p -> p != null && optional.contains(p.tool())).toList();
+        if (valid.isEmpty()) {
+            inc.trace(who, "PICK", "선택 도구 " + optional.size() + "개 모두 씀 (AI 선택 없음)");
+            return s.tools();
+        }
+        Set<String> keep = new HashSet<>();
+        for (ToolPicker.Pick p : valid) {
+            keep.add(p.tool());
+            inc.trace(who, "PICK", "Gemini가 고름: " + TOOL_NAMES.getOrDefault(p.tool(), p.tool()) + (p.why() == null || p.why().isBlank() ? "" : " · " + p.why()));
+        }
+        List<String> dropped = optional.stream().filter(t -> !keep.contains(t)).map(t -> TOOL_NAMES.getOrDefault(t, t)).toList();
+        if (!dropped.isEmpty()) inc.trace(who, "PICK", "이번엔 안 씀: " + String.join(", ", dropped));
+        return s.tools().stream().filter(t -> !optional.contains(t) || keep.contains(t)).toList();
     }
 
     /** 지원하는 식: admitted · !admitted · !consent.insurance · !consent.health · type == X · type != X */

@@ -27,7 +27,10 @@ public class Welfare {
     private final GeoData geo;
     private volatile Map<String, Service> byId;
 
-    public Welfare(GeoData geo) { this.geo = geo; }
+    public Welfare(GeoData geo) {
+        this.geo = geo;
+        com.meonjeobom.incident.AdminForms.welfare(this); // 신청서 초안이 근거 원문을 찾을 수 있게
+    }
 
     public String source() { return geo.sourceOf("welfare"); }
 
@@ -46,6 +49,38 @@ public class Welfare {
         } catch (RuntimeException e) { /* 파일이 없으면 규칙표 출처만 쓴다 */ }
         byId = Collections.unmodifiableMap(out);
         return byId;
+    }
+
+    /** 근거 원문 한 문단 (어느 서비스의 어느 칸에서 왔는지) */
+    public record Passage(String text, String serviceId, String serviceName, String link, double score) {}
+
+    /**
+     * 검색 (RAG의 R): 질문과 원문 문단을 글자 두 개 단위(바이그램)로 겹치는 정도로 점수 매겨 상위 k개.
+     * serviceId 가 있으면 그 서비스 원문 안에서만 찾는다. 외부 LLM 없이 코드로 찾고, 찾은 원문은 그대로 인용한다.
+     */
+    public List<Passage> search(String query, String serviceId, int k) {
+        Set<String> q = grams(query);
+        if (q.isEmpty()) return List.of();
+        List<Passage> all = new ArrayList<>();
+        for (Service s : serviceId == null ? all().values() : find(serviceId).map(List::of).orElse(List.of())) {
+            for (String p : s.passages()) {
+                Set<String> g = grams(p);
+                if (g.isEmpty()) continue;
+                long hit = q.stream().filter(g::contains).count();
+                if (hit == 0) continue;
+                double score = hit / Math.sqrt((double) q.size() * g.size());
+                all.add(new Passage(p.length() > 220 ? p.substring(0, 220) + "…" : p, s.id(), s.name(), s.link(), score));
+            }
+        }
+        return all.stream().sorted(Comparator.comparingDouble(Passage::score).reversed()).limit(k).toList();
+    }
+
+    static Set<String> grams(String s) {
+        Set<String> out = new HashSet<>();
+        if (s == null) return out;
+        String t = s.replaceAll("[^가-힣A-Za-z0-9]", "");
+        for (int i = 0; i + 1 < t.length(); i++) out.add(t.substring(i, i + 2));
+        return out;
     }
 
     private static List<String> strings(JsonNode a) {

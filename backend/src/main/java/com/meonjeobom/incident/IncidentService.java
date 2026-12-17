@@ -48,6 +48,7 @@ public class IncidentService {
         this.classifier = classifier;
         this.tools = tools;
         this.runner = new PlaybookRunner(tools.all(), this::changed, explainer);
+        this.runner.picker(new com.meonjeobom.incident.llm.ToolPickerAI(explainer)); // 예방 단계의 선택 도구는 Gemini가 고른다 (없으면 전부)
     }
 
     private void changed(Incident inc) {
@@ -330,7 +331,7 @@ public class IncidentService {
     /** 관제(구청)용: 돈·보험·건강 정보·결정 카드는 뺀다. 무엇이 진행 중인지만 보인다 */
     public List<IncidentView> allForOps() {
         return all().stream().map(v -> new IncidentView(v.incidentId(), v.seniorId(), v.seniorName(), v.type(), v.typeLabel(), v.admitted(), v.stage(),
-                v.running(), v.openedAt(), v.openedBy(), null, v.hospital(), v.dischargeDate(), v.first(), opsLanes(v.agents()), null, v.roles(), List.of(),
+                v.running(), v.openedAt(), v.openedBy(), null, v.hospital(), v.dischargeDate(), opsFirst(v.first()), opsLanes(v.agents()), null, v.roles(), List.of(),
                 v.deadlines(), null, v.family(), v.timeline().stream().map(IncidentService::opsLine).toList(), v.orchestrator(),
                 IncidentViews.opsWarning(v.warning()), IncidentViews.opsRehab(v.rehab()), opsTrace(v.trace()))).toList();
     }
@@ -341,6 +342,31 @@ public class IncidentService {
 
     private static final String FAMILY_ONLY = "(가족에게만 보이는 내용)";
 
+    /** 관제에는 어머님 위치(위치 공유는 가족만)를 보내지 않는다 */
+    private static First opsFirst(First f) {
+        if (f == null) return null;
+        return new First(f.title(), f.items().stream().filter(i -> i.source() == null || !i.source().label().startsWith("위치 공유")).toList(), f.chosen());
+    }
+
+    /** 실종: 가족이 경찰에게 들은 진행 상황을 남기면 가족 모두에게 같은 내용이 간다 (계획서 사례 ④ "경찰 공조 상황 브리핑") */
+    public IncidentView policeUpdate(long incidentId, long guardianId, String text) {
+        Incident inc = inc(incidentId);
+        Guardian g = member(inc, guardianId);
+        if (inc.type() != IncidentType.MISSING) throw new CareException("경찰 진행 상황은 실종 사고에만 남겨요");
+        String t = text == null ? "" : text.strip();
+        if (t.isEmpty()) throw new CareException("들은 내용을 적어 주세요");
+        if (t.length() > 200) t = t.substring(0, 200);
+        inc.say(g.name(), "경찰 진행: " + t);
+        inc.say(AgentKind.MEDIATOR.name(), "경찰 진행 상황을 가족 모두에게 같은 내용으로 알렸어요");
+        if (notifier != null) {
+            List<Long> others = inc.family.stream().map(Guardian::id).filter(id -> id != guardianId).toList();
+            notifier.direct(others, inc.senior.name() + " · 실종 수색 소식", g.name() + ": " + (t.length() > 60 ? t.substring(0, 60) + "…" : t),
+                    "missing-" + inc.id, Map.of("kind", "INCIDENT", "incidentId", String.valueOf(inc.id)));
+        }
+        changed(inc);
+        return view(inc);
+    }
+
     /** 생각 흐름은 처음부터 증상·금액 없이 쓰지만, 혹시 섞이면 관제에는 가린다 */
     private static List<TraceItem> opsTrace(List<TraceItem> t) {
         return t.stream().map(x -> privateText(x.text(), null) || familyPrivate(x.text()) ? new TraceItem(x.at(), x.who(), x.kind(), FAMILY_ONLY) : x).toList();
@@ -348,7 +374,7 @@ public class IncidentService {
 
     /** 가족끼리 나누는 투표·분담·간병 기록과 몸 상태 이야기는 관제에 보내지 않는다 */
     static boolean familyPrivate(String text) {
-        return text.contains("투표") || text.contains("분담") || text.contains("간병") && text.contains("기록")
+        return text.startsWith("경찰 진행") || text.contains("투표") || text.contains("분담") || text.contains("간병") && text.contains("기록")
                 || text.contains("어눌") || text.contains("가슴이") || text.contains("목소리");
     }
 

@@ -25,7 +25,24 @@ public final class AdminForms {
      */
     public record FormView(String formId, String title, String office, String how, String deadline, List<Field> fields,
                            List<String> attachments, String reason, boolean aiWritten, String submittedBy, String submittedAt,
-                           String sentBy, String sentAt, String receipt) {}
+                           String sentBy, String sentAt, String receipt, List<Basis> basis) {}
+
+    /** 근거 원문 (복지로 · 한국사회보장정보원 중앙부처복지서비스에서 코드가 찾아 그대로 인용) */
+    public record Basis(String text, String source, String link) {}
+
+    /** 근거 찾기에 쓰는 원문 모음 (스프링이 넣어 준다. 없으면 근거 없이) */
+    static volatile com.meonjeobom.incident.data.Welfare welfare;
+    public static void welfare(com.meonjeobom.incident.data.Welfare w) { welfare = w; }
+
+    /** 신청서마다 근거 원문 2개: 규칙표에 복지로 ID가 있으면 그 서비스 안에서, 없으면 전체에서 */
+    static List<Basis> basis(Template t, Incident inc) {
+        var w = welfare;
+        if (w == null) return List.of();
+        String id = Rules.get().support().stream().filter(r -> r.id().equals(t.id())).map(Rules.SupportRule::welfare).filter(Objects::nonNull).findFirst().orElse(null);
+        String query = t.title() + " " + inc.type().label + " " + (inc.admitted() ? "입원 수술 부상 질병" : "") + " 대상 신청";
+        return w.search(query, id, 2).stream()
+                .map(p -> new Basis(p.text(), "복지로 · 한국사회보장정보원 중앙부처복지서비스 · " + p.serviceName() + " (" + p.serviceId() + ")", p.link())).toList();
+    }
 
     public record Template(String id, String title, String office, String how, String deadline, List<String> needs,
                     List<String> fields, List<String> attachments, String reason) {}
@@ -68,20 +85,21 @@ public final class AdminForms {
             List<Field> fields = new ArrayList<>();
             for (String key : t.fields()) fields.add(field(key, v));
             String template = fill(t.reason(), v);
+            List<Basis> basis = basis(t, inc);
             String reason = template;
             boolean ai = false;
             String cacheKey = "formReason:" + t.id() + ":" + Integer.toHexString(template.hashCode());
             String cached = inc.memoText(cacheKey);
             if (cached != null) { reason = cached; ai = true; }
             else if (explainer != null && explainer.enabled()) {
-                String polished = polish(explainer, template, inc.senior.name());
+                String polished = polish(explainer, template, inc.senior.name(), basis);
                 if (polished != null) { inc.memo(cacheKey, polished); reason = polished; ai = true; }
             }
             String done = inc.memoText("formDone:" + t.id());
             String[] sent = inc.memoText("formSent:" + t.id()) == null ? null : inc.memoText("formSent:" + t.id()).split("\\|");
             out.add(new FormView(t.id(), t.title(), t.office(), t.how(), t.deadline(), fields, t.attachments(), reason, ai,
                     done == null ? null : done.split("\\|")[0], done == null ? null : done.split("\\|")[1],
-                    sent == null ? null : sent[0], sent == null ? null : sent[1], sent == null ? null : sent[2]));
+                    sent == null ? null : sent[0], sent == null ? null : sent[1], sent == null ? null : sent[2], basis));
         }
         return out;
     }
@@ -109,9 +127,14 @@ public final class AdminForms {
         return t.title().replace(" 신청서", "");
     }
 
-    static String polish(Explainer explainer, String template, String seniorName) {
+    static String polish(Explainer explainer, String template, String seniorName) { return polish(explainer, template, seniorName, List.of()); }
+
+    /** 검색한 근거 원문(RAG)을 같이 주고, 그 제도의 지원 대상 표현에 맞춰 다듬게 한다. 숫자는 원문(template)에 있는 것만 허용 */
+    static String polish(Explainer explainer, String template, String seniorName, List<Basis> basis) {
+        String ctx = basis.isEmpty() ? "" : "\n제도 원문(복지로) — 이 표현에 맞추되 원문에 없는 자격·금액을 지어내지 마라:\n"
+                + String.join("\n", basis.stream().map(b -> "- " + b.text()).toList());
         String answer = explainer.ask("아래는 어르신 가족이 내는 복지 신청서의 '신청 사유'다. 공문서에 맞는 '~습니다' 문체로 두세 문장, 150자 이내로 다듬어라. "
-                + "사실과 숫자는 그대로 두고 새 사실·새 숫자·사람 이름을 넣지 마라. 따옴표 없이 문장만 답하라.\n원문: " + template);
+                + "사실과 숫자는 그대로 두고 새 사실·새 숫자·사람 이름을 넣지 마라. 따옴표 없이 문장만 답하라.\n원문: " + template + ctx);
         if (answer == null) return null;
         String s = answer.strip().replace("\n", " ");
         String bare = seniorName.split(" ")[0];

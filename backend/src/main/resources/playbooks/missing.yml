@@ -11,7 +11,7 @@ steps:
   - id: first
     agent: ADMIN
     needs: [detect]
-    tools: [nearestPolice, safe182Count]       # safe182는 건수만. 이름·사진·주소 X
+    tools: [nearestPolice, lastLocation, safe182Count]       # 마지막 위치는 위치 공유 동의 때만, 가족만 · safe182는 건수만. 이름·사진·주소 X
     blocking: true
   - id: mediate
     agent: MEDIATOR

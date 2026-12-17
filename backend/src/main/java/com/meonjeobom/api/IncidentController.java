@@ -172,6 +172,11 @@ public class IncidentController {
         return incidents.formSubmitted(id, b.guardianId(), formId);
     }
 
+    /** 실종: 경찰에게 들은 진행 상황 → 가족 모두에게 같은 내용 (푸시) */
+    @PostMapping("/guardian/incidents/{id}/police")
+    public IncidentView police(@PathVariable long id, @RequestBody PoliceBody b) { return incidents.policeUpdate(id, b.guardianId(), b.text()); }
+    public record PoliceBody(long guardianId, String text) {}
+
     /** 가족 승인 → 행정 에이전트가 대신 보냄 (시연: 실제 기관에는 안 나감) */
     @PostMapping("/guardian/incidents/{id}/forms/{formId}/approve")
     public List<com.meonjeobom.incident.AdminForms.FormView> formApprove(@PathVariable long id, @PathVariable String formId, @RequestBody Who b) {

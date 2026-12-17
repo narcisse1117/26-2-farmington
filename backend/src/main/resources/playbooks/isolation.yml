@@ -29,3 +29,4 @@ steps:
     agent: PREVENT
     needs: [mediate]
     tools: [coldShelter, nextEntrance]
+    optional: [coldShelter]                  # 상황을 보고 예방 에이전트(Gemini)가 뺄 수 있음. 못 고르면 전부
