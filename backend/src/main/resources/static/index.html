@@ -144,6 +144,8 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
 #mapwrap{position:relative}
 #mfocus{position:absolute;right:12px;top:12px;z-index:800;width:300px;max-width:calc(100% - 24px);background:rgba(20,24,29,.92);color:#e4e7ec;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;display:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #mfocus.on{display:block}
+#mfocus .w{margin:8px 0 0;padding:6px 8px;border-radius:8px;background:rgba(240,68,56,.18);color:#FDA29B;font-weight:700}#mfocus .w small{color:#FECDCA;font-weight:500}
+.mtip{background:rgba(20,24,29,.9);color:#fff;border:0;box-shadow:none;font-weight:600;font-size:12.5px}.mtip::before{display:none}
 #mfocus h4{margin:0 0 2px;font-size:15px;color:#fff}
 #mfocus .k{color:#98a2b3;font-size:12px;margin:8px 0 2px}
 #mfocus ol{margin:0;padding-left:18px}
@@ -173,6 +175,8 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
 .live div{background:var(--mute);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--dim)}
 .live b{display:block;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
 .src{font-size:11.5px;color:var(--dim);margin:0;line-height:1.5}
+.mlbl span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:#e4e7ec;font-weight:600;text-shadow:0 0 3px #14181d,0 0 6px #14181d,0 0 10px #14181d;pointer-events:none}
+.mlbl.gu span{font-size:14px;letter-spacing:.02em}.mlbl.dong span{font-size:12px;color:#cbd5e1;font-weight:500}
 .leaflet-popup-content{font:13px/1.5 "Pretendard Variable",Pretendard,system-ui,sans-serif;margin:10px 12px}
 .leaflet-popup-content b{font-size:14px}
 .leaflet-popup-content small{color:var(--dim)}
@@ -183,6 +187,7 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
 .login input{border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:15px}
 .login button{border:0;border-radius:10px;padding:11px;background:var(--pri);color:#fff;font-size:15px;font-weight:600;cursor:pointer}
 .login .err{color:var(--dan);font-size:13px;min-height:16px}
+details>summary{list-style:none}details>summary::-webkit-details-marker{display:none}
 .warnbar{background:#fff4e5;border:1px solid #f5c26b;color:#8a5300;border-radius:10px;padding:8px 12px;font-size:13.5px;margin-bottom:10px}
 </style>
 </head>
@@ -232,7 +237,8 @@ const hm = t => t ? t.slice(11, 16) : '';
 const hms = t => t ? t.slice(11, 19) : '';
 const ago = t => { const s = Math.max(0, Math.floor((Date.now() - new Date(String(t).slice(0, 23))) / 1000)); return Math.floor(s / 60) + '분 ' + String(s % 60).padStart(2, '0') + '초'; };
 
-let S = null, INC = [], CALLS = [], ST = {}, PUSH = [], view = 'incident', sel = 1, lastSync = 0;
+let S = null, INC = [], CALLS = [], ST = {}, PUSH = [], view = 'incident', sel = 1, lastSync = 0, devOpen = false;
+document.addEventListener('toggle', e => { if (e.target.id === 'dev') devOpen = e.target.open; }, true);
 
 // ---------- 데이터 ----------
 async function api(method, path, body) {
@@ -314,7 +320,8 @@ function incidentCard(i) {
   const tl = i.timeline.slice(-14).reverse().map(t => `<div><time>${ihm(t.at)}</time><em>${esc(i.agents.find(a => a.agent === t.who)?.label || t.who)}</em><span>${esc(t.text)}</span></div>`).join('');
   return `<section class="panel"><div class="ph"><h2>${esc(i.seniorName)}</h2><span class="badge s-${i.stage === 'CLOSED' ? 'NORMAL' : 'NEED_CHECK'}">${esc(i.typeLabel)} · ${i.stage === 'CARE' && !i.hospital ? '병원 확인 중' : (STAGE[i.stage] || i.stage)}</span>
       ${i.dischargeDate ? `<span class="badge s-CONCERN">통합돌봄 연계 필요 · 퇴원 예정 ${esc(i.dischargeDate.slice(5).replace('-', '/'))}</span>` : ''}
-      <small>${ihm(i.openedAt)} 신고 · ${esc(i.openedBy || '')}${i.hospital ? ' · ' + esc(i.hospital) : ''}${i.running ? ' · 에이전트 실행 중' : ''}</small></div>
+      <small>${ihm(i.openedAt)} 신고 · ${esc(i.openedBy || '')}${i.hospital ? ' · ' + esc(i.hospital) : ''}${i.running ? ' · 에이전트 실행 중' : ''}</small>
+      <button class="btn" style="margin-left:auto" data-focusinc="${i.incidentId}">지도에서 보기</button></div>
     ${first}${orchView(i)}<div class="lanes">${lanes}</div>
     <div class="igrid"><div><h3 style="margin:0 0 4px;font-size:15px">역할 (가족이 정함)</h3>${roles}<h3 style="margin:14px 0 4px;font-size:15px">마감</h3>${dl}</div>
       <div><h3 style="margin:0;font-size:15px">진행 기록</h3><div class="tl">${tl}</div></div></div>
@@ -324,15 +331,16 @@ function devPanel() {
   const on = (v, yes, no) => `<span class="badge ${v ? 'a-DONE' : 'a-WAITING'}">${v ? yes : no}</span>`;
   const rows = (CALLS || []).slice(0, 6).map(c => `<div class="irow"><b>${ihm(c.startedAt) || esc(c.startedAt)} · ${esc(c.statusLabel || c.status)}${c.retry ? ' (다시 건 전화)' : ''}${c.emergency ? ' · 위급 신호' : ''}</b>
       <span>${c.durationSec != null ? c.durationSec + '초 · ' : ''}${c.done ? '' : '진행 중 · '}${c.summary ? esc(c.summary.slice(0, 60)) : '내용은 통화 요약 동의가 켜져 있을 때만'}</span></div>`).join('') || '<div class="irow"><span>아직 통화 기록이 없습니다</span></div>';
-  return `<section class="panel"><div class="ph"><h2 style="font-size:16px">개발자 도구</h2><small>시연 가구(김순자 어머님) 기준 · 키는 채워졌는지만 표시</small>${ST.opsLocked ? '<button data-logout style="margin-left:auto">로그아웃</button>' : ''}</div>
-    ${ST.opsLocked === false ? '<div class="warnbar">관제 키(OPS_KEY)가 비어 있어 이 화면과 관제 API가 누구에게나 열려 있어요. 서버 .env 에 OPS_KEY 를 넣어 주세요.</div>' : ''}
+  // 발표 화면에 개발용 버튼이 보이지 않게 접어 둔다. 관제 키가 비어 있다는 경고만은 접어도 보인다
+  return `<section class="panel">${ST.opsLocked === false ? '<div class="warnbar">관제 키(OPS_KEY)가 비어 있어 이 화면과 관제 API가 누구에게나 열려 있어요. 서버 .env 에 OPS_KEY 를 넣어 주세요.</div>' : ''}
+    <details id="dev" ${devOpen ? 'open' : ''}><summary class="ph" style="cursor:pointer"><h2 style="font-size:16px">개발자 도구</h2><small>시연 가구(김순자 어머님) 기준 · 키는 채워졌는지만 표시 · 눌러서 펼치기</small>${ST.opsLocked ? '<button data-logout style="margin-left:auto">로그아웃</button>' : ''}</summary>
     <div class="chips" style="margin-bottom:8px">${ST.geminiLimited ? '<span class="badge a-FAILED">Gemini 한도 초과 · 10분간 템플릿 문장</span>' : on(ST.gemini, 'Gemini 켜짐', ST.demoMode ? 'Gemini 끔 (DEMO_MODE)' : 'Gemini 키 없음 · 템플릿 문장')} ${on(ST.call, '전화 발신 준비됨', ST.demoPhoneSet ? '한국AI통신 키 비어 있음' : '받는 번호(DEMO_PARENT_PHONE) 없음')} ${on(ST.push, '푸시 켜짐', '푸시 꺼짐 (Firebase 키 없음)')} ${on(ST.authRequired, '앱 로그인 필수', '앱 로그인 선택 (AUTH_REQUIRED=false)')}</div>
     <div class="chips"><button data-m="POST" data-p="/api/guardian/parents/1/calls" data-confirm="DEMO_PARENT_PHONE 번호로 실제 전화가 갑니다. 팀원 번호가 맞나요?"><span>AI 안부전화 실제로 걸기</span></button>
       <button data-m="POST" data-p="/api/calls/1/result" data-b='{"answered":false}'><span>안 받음 흉내 (전화 안 감)</span></button>
       <button data-m="POST" data-p="/api/senior/1/sos"><span>부모님 '도와주세요'</span></button>
 </div>
     <h3 style="margin:14px 0 4px;font-size:15px">최근 통화</h3>${rows}
-    <h3 style="margin:14px 0 4px;font-size:15px">최근 푸시 ${ST.push ? '' : '(키가 없어 보내지는 않음)'}</h3>${(PUSH || []).slice(0, 5).map(p => `<div class="irow"><b>${esc(p.push.title)}</b><span style="white-space:normal">${esc(p.push.body)} · 자녀 ${p.to.length}명</span></div>`).join('') || '<div class="irow"><span>아직 없음</span></div>'}</section>`;
+    <h3 style="margin:14px 0 4px;font-size:15px">최근 푸시 ${ST.push ? '' : '(키가 없어 보내지는 않음)'}</h3>${(PUSH || []).slice(0, 5).map(p => `<div class="irow"><b>${esc(p.push.title)}</b><span style="white-space:normal">${esc(p.push.body)} · 자녀 ${p.to.length}명</span></div>`).join('') || '<div class="irow"><span>아직 없음</span></div>'}</details></section>`;
 }
 function incidentView() {
   const open = INC.filter(i => i.stage !== 'CLOSED');
@@ -377,6 +385,8 @@ async function render() {
   $('dongs').innerHTML = Object.entries(byD).map(([d, a]) => {
     const top = a.reduce((m, h) => Math.max(m, rank[h.state] || 0), 0);
     const st = ['NORMAL', 'CONCERN', 'NEED_CHECK', 'EMERGENCY'][top];
+    const inc = INC.find(i => i.stage !== 'CLOSED' && a.some(h => h.id === i.seniorId));
+    if (inc) return `<button class="dong" data-focusinc="${inc.incidentId}"><b>${d}</b><span class="badge s-EMERGENCY">${esc(inc.typeLabel)}</span></button>`;
     return `<button class="dong" data-focus="${a[0].id}"><b>${d}</b><span class="badge s-${st}">${top ? {1: '살펴볼 점', 2: '확인 필요', 3: '119'}[top] : a.length + '가구'}</span></button>`;
   }).join('');
   $('view').style.display = view === 'map' ? 'none' : '';
@@ -384,7 +394,7 @@ async function render() {
   $('mapview').classList.toggle('on', withMap);
   $('mapview').classList.toggle('compact', false);
   if (withMap) MAP.show();
-  MAP.update(S);
+  MAP.update(S, INC);
   if (view === 'map') return;
   const html = view === 'calls' ? callsView() : incidentView();
   $('view').innerHTML = html;
@@ -399,6 +409,7 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button');
   if (!t) return;
   if (t.dataset.focus) { if (view !== 'map') go('map'); MAP.focus(+t.dataset.focus, true); scrollTo({top: 0, behavior: 'smooth'}); return; }
+  if (t.dataset.focusinc) { if (view !== 'map') go('map'); MAP.focusIncident(+t.dataset.focusinc, true); scrollTo({top: 0, behavior: 'smooth'}); return; }
   try {
     if ('logout' in t.dataset) { await api('POST', '/api/ops/logout'); if (es) es.close(); needLogin(); return; }
     if (t.dataset.confirm && !confirm(t.dataset.confirm)) return;
@@ -445,7 +456,7 @@ const MAP = (() => {
   const BLD_ZOOM = 15;
   let map, data = {}, groups = {}, dongLayer, fill = 'alone', live = null, liveTimer;
   let bldLayer, bldMode = 'floors', guBox = {}, bld = {}, bldLoading = {};
-  let ready = null, S = null, homeLayer, focusLayer, seen = null, focusedId = null;
+  let ready = null, S = null, INCS = [], homeLayer, focusLayer, seen = null, focusedId = null, pending = null;
   const STATE_COLOR = {EMERGENCY: '#F04438', NEED_CHECK: '#F79009', CONCERN: '#EAAA08', NORMAL: '#12B76A', OUTING: '#2E90FA', WAITING: '#667085'};
   const RANK = {EMERGENCY: 3, NEED_CHECK: 2, CONCERN: 1};
 
@@ -461,21 +472,24 @@ const MAP = (() => {
   function drawHomes() {
     if (!map || !S) return;
     homeLayer.clearLayers();
-    const open = new Set(S.openCases.map(c => c.householdId));
     for (const h of S.households) {
       if (h.lat == null) continue;
-      const col = STATE_COLOR[h.state] || '#667085';
+      const inc = INCS.find(i => i.seniorId === h.id);
+      const hot = h.state === 'EMERGENCY' || !!inc?.warning;
+      const col = inc ? '#F04438' : STATE_COLOR[h.state] || '#667085';
       const icon = window.L.divIcon({className: '', iconSize: [30, 30], iconAnchor: [15, 30],
-        html: `<div class="hm ${h.state === 'EMERGENCY' ? 'ring' : ''}" style="background:${col}"><b>⌂</b></div>`});
-      const m = window.L.marker([h.lat, h.lng], {icon, pane: 'home', zIndexOffset: (RANK[h.state] || 0) * 100});
-      m.bindTooltip(`<b>${esc(h.name)}</b> · ${esc(h.stateLabel)}<br><small>${esc(h.dong)} · 시연용 위치</small>`, {direction: 'top', offset: [0, -28]});
-      m.on('click', () => focus(h.id, true));
+        html: `<div class="hm ${hot ? 'ring' : ''}" style="background:${col}"><b>⌂</b></div>`});
+      const m = window.L.marker([h.lat, h.lng], {icon, pane: 'home', zIndexOffset: (inc ? 4 : RANK[h.state] || 0) * 100});
+      m.bindTooltip(`<b>${esc(h.name)}</b> · ${esc(inc ? inc.typeLabel + ' 대응 중' : h.stateLabel)}<br><small>${esc(h.dong)} · 시연용 위치</small>`, {direction: 'top', offset: [0, -28]});
+      m.on('click', () => inc ? focusIncident(inc.incidentId, true) : focus(h.id, true));
       homeLayer.addLayer(m);
     }
   }
 
   // 확인 건이 생기거나 119로 바뀐 가구로 지도를 옮기고, 가까운 응급실(병상 있는 곳)·치매안심센터·쉼터를 잇는다
   function focus(id, manual) {
+    const inc = INCS.find(i => i.seniorId === id);
+    if (inc) return focusIncident(inc.incidentId, manual);
     const h = S?.households.find(x => x.id === id);
     if (!map || !h || h.lat == null) return;
     focusedId = id;
@@ -492,7 +506,7 @@ const MAP = (() => {
     dem.forEach(p => line(p, '#B692F6'));
     shel.forEach(p => line(p, '#22CCEE'));
     const pts = [home, ...[...ers, ...dem, ...shel].map(p => [p.x.lat, p.x.lng])];
-    map.flyToBounds(window.L.latLngBounds(pts).pad(.25), {maxZoom: 16, duration: manual ? .8 : 1.4});
+    fly(pts, manual);
     const c = S.openCases.find(x => x.householdId === id);
     $('mfocus').innerHTML = `<button class="x" data-unfocus>×</button>
       <h4>${esc(h.name)}</h4><div>${esc(h.dong)} · ${esc(c ? c.kindLabel + ' · ' + c.stageLabel : h.stateLabel)}</div>
@@ -503,17 +517,59 @@ const MAP = (() => {
     $('mfocus').classList.add('on');
   }
 
-  async function update(snap) {
+  // 사고 화면의 '첫 칸'(응급실·지구대 등)을 그대로 지도에 잇는다. 병상 숫자도 사고 카드와 같은 값
+  const bedsIn = t => { const m = /병상 (\d+)/.exec(t || ''); return m ? +m[1] : null; };
+  function focusIncident(id, manual) {
+    const inc = INCS.find(i => i.incidentId === id);
+    const h = inc && S?.households.find(x => x.id === inc.seniorId);
+    if (!map || !h || h.lat == null) return;
+    focusedId = h.id;
+    const home = [h.lat, h.lng];
+    focusLayer.clearLayers();
+    const items = (inc.first?.items || []).filter(x => x.lat != null);
+    const police = inc.type === 'MISSING';
+    items.forEach((x, k) => {
+      const b = bedsIn(x.detail);
+      const col = police ? '#528BFF' : b == null ? '#98A2B3' : b >= 5 ? '#32D583' : b >= 1 ? '#FDB022' : '#F04438';
+      const chosen = inc.first.chosen && inc.first.chosen === x.name;
+      window.L.polyline([home, [x.lat, x.lng]], {pane: 'key', color: chosen || !k ? '#32D583' : '#6CE9A6', weight: chosen || !k ? 3 : 2, opacity: .9, dashArray: '6 6'}).addTo(focusLayer);
+      window.L.circleMarker([x.lat, x.lng], {pane: 'focus', radius: chosen ? 12 : 10, color: '#fff', weight: 2.5, fillColor: col, fillOpacity: 1}).addTo(focusLayer)
+        .bindTooltip(`${k + 1}. ${esc(x.name)}${b != null ? ' · 병상 ' + b : ''}`, {permanent: true, direction: 'right', offset: [12, 0], className: 'mtip'});
+    });
+    const pts = [home, ...items.map(x => [x.lat, x.lng])];
+    fly(pts, manual);
+    const src = items[0]?.source?.label;
+    $('mfocus').innerHTML = `<button class="x" data-unfocus>×</button>
+      <h4>${esc(inc.seniorName)}</h4><div>${esc(h.dong)} · ${esc(inc.typeLabel)} · ${inc.stage === 'CARE' && !inc.hospital ? '병원 확인 중' : esc(inc.hospital || '대응 중')}</div>
+      ${inc.warning ? `<div class="w">⚠ ${esc(inc.warning.title)}<br><small>${esc(inc.warning.action)}</small></div>` : ''}
+      <div class="k">${esc(inc.first?.title || '첫 칸')} · 사고 화면과 같은 목록</div>
+      <ol>${items.map(x => `<li>${esc(x.name)}${inc.first.chosen === x.name ? ' ✓' : ''} <span>${esc(x.detail || '')}</span></li>`).join('') || '<li>찾는 중…</li>'}</ol>
+      ${src ? `<div class="k">출처 · ${esc(src)}</div>` : ''}`;
+    $('mfocus').classList.add('on');
+  }
+  // 지도가 숨어 있을 때 날아가면 크기를 몰라 어긋난다 → 보일 때 다시 맞춘다
+  // 오른쪽 위 설명 칸(300px)에 점이 가리지 않게 오른쪽을 비우고 맞춘다
+  const FIT = {maxZoom: 16, paddingTopLeft: [60, 60], paddingBottomRight: [360, 60]};
+  function fly(pts, manual) {
+    const b = window.L.latLngBounds(pts);
+    if (!$('mapview').classList.contains('on')) { pending = b; return; }
+    map.flyToBounds(b, {...FIT, duration: manual ? .8 : 1.4});
+  }
+
+  async function update(snap, incs) {
     S = snap;
+    INCS = (incs || []).filter(i => i.stage !== 'CLOSED');
     if (!ready) return;
     await ready;
     drawHomes();
-    const keys = new Map(S.openCases.map(c => [c.id + ':' + (c.stage === 'EMERGENCY' ? 'E' : 'O'), c]));
+    // 새 사고, 또는 첫 칸(응급실 목록)이 막 채워진 사고로 지도를 옮긴다
+    const keys = new Map(INCS.map(i => ['I' + i.incidentId + ':' + (i.first?.items?.length || 0) + ':' + (i.first?.chosen || ''), i]));
+    S.openCases.forEach(c => keys.set('C' + c.id + ':' + (c.stage === 'EMERGENCY' ? 'E' : 'O'), c));
     if (seen) {
-      const fresh = [...keys].filter(([k]) => !seen.has(k)).map(([, c]) => c)
-        .sort((a, b) => (b.stage === 'EMERGENCY') - (a.stage === 'EMERGENCY'));
-      if (fresh.length) focus(fresh[0].householdId, false);
-    }
+      const fresh = [...keys].filter(([k]) => !seen.has(k)).map(([, x]) => x);
+      const inc = fresh.find(x => x.incidentId != null), c = fresh.find(x => x.householdId != null);
+      if (inc) focusIncident(inc.incidentId, false); else if (c) focus(c.householdId, false);
+    } else if (INCS.length && focusedId == null) focusIncident(INCS[0].incidentId, false);
     seen = new Set(keys.keys());
   }
 
@@ -553,6 +609,7 @@ const MAP = (() => {
     document.querySelectorAll('[data-zoomhint]').forEach(el => el.style.display = z >= +el.dataset.zoomhint ? 'none' : '');
     $('mbldhint').textContent = z >= BLD_ZOOM ? '' : `건물은 더 확대하면 보임`;
     dongLayer?.setStyle(dongStyle);
+    showNames();
     loadVisibleBuildings();
   }
 
@@ -582,11 +639,27 @@ const MAP = (() => {
       }}).addTo(map);
       // 구 범위 (건물 파일 고르는 데 씀)
       dongLayer.eachLayer(l => { const g = l.feature.properties.gu; guBox[g] = guBox[g] ? guBox[g].extend(l.getBounds()) : window.L.latLngBounds(l.getBounds().getSouthWest(), l.getBounds().getNorthEast()); });
+      drawNames();
     } else dongLayer.setStyle(dongStyle);
     $('mfill').innerHTML = FILLS.map(f => `<button data-fill="${f.id}" class="${f.id === fill ? 'on' : ''}">${f.name}</button>`).join('');
     const vals = feats.map(f => f.properties[fill]).filter(n => n != null);
     $('mlegend').innerHTML = fill === 'none' || !br.length ? '' :
       `<div class="ramp">${STEPS.map(o => `<i style="background:${FILL_COLOR};opacity:${Math.min(1, o * 2.2)}"></i>`).join('')}</div><div class="rampl"><span>${fmt(Math.min(...vals))}</span><span>행정동별 ${F.name} (${F.unit})</span><span>${fmt(br[br.length - 1])}</span></div>`;
+  }
+
+  // ---------- 한국어 지명 (멀리서는 구, 가까이서는 동) ----------
+  let guNames, dongNames;
+  const NAME_ZOOM = 14;
+  function nameIcon(text, cls) { return window.L.divIcon({className: 'mlbl ' + cls, iconSize: [0, 0], html: `<span>${esc(text)}</span>`}); }
+  function drawNames() {
+    guNames = window.L.layerGroup(); dongNames = window.L.layerGroup();
+    for (const [gu, b] of Object.entries(guBox)) guNames.addLayer(window.L.marker(b.getCenter(), {pane: 'labels', interactive: false, keyboard: false, icon: nameIcon(gu, 'gu')}));
+    dongLayer.eachLayer(l => dongNames.addLayer(window.L.marker(l.getBounds().getCenter(), {pane: 'labels', interactive: false, keyboard: false, icon: nameIcon(l.feature.properties.dong, 'dong')})));
+  }
+  function showNames() {
+    if (!guNames) return;
+    const close = map.getZoom() >= NAME_ZOOM;
+    close ? (guNames.remove(), dongNames.addTo(map)) : (dongNames.remove(), guNames.addTo(map));
   }
 
   // ---------- 건물 (구별 파일, 확대했을 때만) ----------
@@ -646,13 +719,18 @@ const MAP = (() => {
   });
 
   // ---------- 옆 패널 ----------
+  // 층수/노후 버튼을 눌러도 체크 상태가 처음으로 돌아가지 않게, 레이어 목록과 건물 칸을 따로 그린다
   function drawSide() {
-    $('mlayers').innerHTML = LAYERS.map(L => `<label class="lay"><input type="checkbox" data-lay="${L.id}" ${L.on ? 'checked' : ''}><i style="background:${L.color}"></i><span>${esc(data[L.id]?.title || L.id)}${L.minZoom ? `<small data-zoomhint="${L.minZoom}"> · 확대하면 보임</small>` : ''}</span><em>${fmt(data[L.id]?.items.length)}</em></label>`).join('') +
+    $('mlayers').innerHTML = LAYERS.map(L => `<label class="lay"><input type="checkbox" data-lay="${L.id}" ${wanted(L) ? 'checked' : ''}><i style="background:${L.color}"></i><span>${esc(data[L.id]?.title || L.id)}${L.minZoom ? `<small data-zoomhint="${L.minZoom}"> · 확대하면 보임</small>` : ''}</span><em>${fmt(data[L.id]?.items.length)}</em></label>`).join('') +
       `<p class="src" style="margin-top:6px">응급실 색: <b style="color:#32D583">●</b> 병상 5개 이상 <b style="color:#FDB022">●</b> 1~4개 <b style="color:#F04438">●</b> 없음 <b style="color:#98A2B3">●</b> 정보 없음</p>`;
-    $('mbld').innerHTML = `<label class="lay"><input type="checkbox" data-lay="bld" checked><i style="background:#38BDF8;border-radius:3px"></i><span>건물 64만 동</span><em id="mbldhint"></em></label>
-      <div class="chips" style="margin-top:6px"><button data-bmode="floors" class="${bldMode === 'floors' ? 'on' : ''}">층수</button><button data-bmode="old" class="${bldMode === 'old' ? 'on' : ''}">노후 (1996년 이전 사용승인)</button></div>
-      <p class="src" style="margin-top:6px">${bldMode === 'floors' ? '<b style="color:#38BDF8">■</b> 10층 이상 <b style="color:#64748B">■</b> 4~9층 <b style="color:#3B4A5E">■</b> 3층 이하' : '<b style="color:#E9D7A6">■</b> 30년 넘은 건물 <b style="color:#475467">■</b> 그 외'}</p>`;
+    drawBld();
     $('msrc').innerHTML = '출처: ' + [...LAYERS.map(L => data[L.id]?.source), data.dong?.source, '국가공간정보포털 GIS건물통합정보(서울)'].filter(Boolean).map(esc).join(' · ');
+  }
+  function drawBld() {
+    const on = document.querySelector('input[data-lay="bld"]')?.checked ?? true;
+    $('mbld').innerHTML = `<label class="lay"><input type="checkbox" data-lay="bld" ${on ? 'checked' : ''}><i style="background:#38BDF8;border-radius:3px"></i><span>건물 64만 동</span><em id="mbldhint"></em></label>
+      <div class="chips" style="margin-top:6px"><button data-bmode="floors" class="${bldMode === 'floors' ? 'on' : ''}">층수</button><button data-bmode="old" class="${bldMode === 'old' ? 'on' : ''}">노후 (1996년 이전 사용승인)</button></div>
+      <p class="src" style="margin-top:6px">${bldMode === 'floors' ? '<b style="color:#38BDF8">■</b> 10층 이상 <b style="color:#64748B">■</b> 4~9층 <b style="color:#3B4A5E">■</b> 3층 이하' : '<b style="color:#FEF0C7">■</b> 30년 넘은 건물 <b style="color:#475467">■</b> 그 외'}</p>`;
   }
 
   function drawLive() {
@@ -678,12 +756,13 @@ const MAP = (() => {
     map.createPane('bld').style.zIndex = 390;
     map.createPane('low').style.zIndex = 420;
     map.createPane('key').style.zIndex = 450;
+    map.createPane('focus').style.zIndex = 470; // 사고 카드의 응급실 (일반 응급실 점·지명 위)
     map.createPane('home').style.zIndex = 620;
     map.createPane('labels').style.zIndex = 460;
     map.getPane('labels').style.pointerEvents = 'none';
     const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
-    window.L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16, maxZoom: 18, attribution: 'Esri, HERE, Garmin, © OpenStreetMap'}).addTo(map);
-    window.L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16, maxZoom: 18, pane: 'labels', opacity: .8}).addTo(map);
+    window.L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16, maxZoom: 18, attribution: 'Esri, HERE, Garmin, © OpenStreetMap · 지명 vuski/admdongkor'}).addTo(map);
+    // 영어 지명 타일 대신 행정동 경계 데이터로 구·동 이름을 한국어로 직접 쓴다 (drawNames)
     const files = [...LAYERS.map(L => [L.id, L.file]), ['dong', 'dong']];
     const got = await Promise.allSettled(files.map(([, f]) => load(f)));
     got.forEach((g, i) => { if (g.status === 'fulfilled') data[files[i][0]] = g.value; });
@@ -697,6 +776,7 @@ const MAP = (() => {
     applyZoom();
     fetchLive();
     liveTimer = setInterval(fetchLive, 5 * 60 * 1000);
+    if (pending) { map.fitBounds(pending, FIT); pending = null; }
   }
 
   document.addEventListener('change', e => {
@@ -710,19 +790,20 @@ const MAP = (() => {
     if (b) { fill = b.dataset.fill; drawFill(); return; }
     if (e.target.closest('[data-unfocus]')) { $('mfocus').classList.remove('on'); focusLayer?.clearLayers(); focusedId = null; return; }
     const m = e.target.closest('[data-bmode]');
-    if (m) { bldMode = m.dataset.bmode; drawSide(); applyZoom(); bldLayer.redraw(); }
+    if (m) { bldMode = m.dataset.bmode; drawBld(); applyZoom(); bldLayer.redraw(); }
   });
 
   return {
     show() {
       if (!ready) {
         ready = init().catch(err => { $('mapbox').innerHTML = '<p style="padding:20px;color:#fff">지도를 불러오지 못함: ' + esc(err.message) + '</p>'; });
-        ready.then(() => S && update(S));
+        ready.then(() => S && update(S, INCS));
       }
-      else setTimeout(() => { if (map) { map.invalidateSize(); dongLayer?.setStyle(dongStyle); } }, 0);
+      else setTimeout(() => { if (map) { map.invalidateSize(); dongLayer?.setStyle(dongStyle); if (pending) { map.fitBounds(pending, FIT); pending = null; } } }, 0);
     },
     update,
-    focus: async (id, manual) => { if (ready) { await ready; focus(id, manual); } }
+    focus: async (id, manual) => { if (ready) { await ready; focus(id, manual); } },
+    focusIncident: async (id, manual) => { if (ready) { await ready; focusIncident(id, manual); } }
   };
 })();
 </script>
