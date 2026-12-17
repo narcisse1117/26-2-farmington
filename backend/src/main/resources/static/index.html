@@ -145,6 +145,7 @@ textarea,input[type=text]{width:100%;font:inherit;font-size:13.5px;border:1px so
 #mapwrap{position:relative}
 #mfocus{position:absolute;right:12px;top:12px;z-index:800;width:300px;max-width:calc(100% - 24px);background:rgba(20,24,29,.92);color:#e4e7ec;border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;display:none;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #mfocus.on{display:block}
+#mfocus .mtabs{display:flex;gap:6px;margin:8px 0 2px}#mfocus .mtabs button{flex:1;border:1px solid #475467;background:none;color:#cbd5e1;border-radius:8px;padding:4px 6px;font-size:12px}#mfocus .mtabs button.on{background:#9E77ED;border-color:#9E77ED;color:#fff}
 #mfocus .w{margin:8px 0 0;padding:6px 8px;border-radius:8px;background:rgba(240,68,56,.18);color:#FDA29B;font-weight:700}#mfocus .w small{color:#FECDCA;font-weight:500}
 .mtip{background:rgba(20,24,29,.9);color:#fff;border:0;box-shadow:none;font-weight:600;font-size:12.5px}.mtip::before{display:none}
 #mfocus h4{margin:0 0 2px;font-size:15px;color:#fff}
@@ -308,7 +309,7 @@ function orchView(i) {
 function rehabView(i) {
   const r = i.rehab;
   if (!r || !r.places.length) return '';
-  return `<div class="first rehab"><b>퇴원 뒤 재활 연결 · 치료·회복 에이전트</b> <button class="btn" style="margin-left:8px;padding:2px 10px" data-focusinc="${i.incidentId}">지도</button>
+  return `<div class="first rehab"><b>퇴원 뒤 재활 연결 · 치료·회복 에이전트</b> <button class="btn" style="margin-left:8px;padding:2px 10px" data-focusinc="${i.incidentId}" data-mph="rehab">지도</button>
     ${r.places.map(x => `<div class="irow" style="border-color:#ddd6fe"><b>${esc(x.name)}</b><span>${esc(x.detail || '')}${x.source ? ' · <em class="src">' + esc(x.source.label.split(' · ')[0]) + '</em>' : ''}</span></div>`).join('')}
     ${r.roadmap.length ? `<ol>${r.roadmap.map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : '<small style="color:var(--dim)">재활 장소와 일정은 가족이 정해요 (관제에는 기관만 보여요)</small>'}</div>`;
 }
@@ -330,7 +331,7 @@ function incidentCard(i) {
   return `<section class="panel"><div class="ph"><h2>${esc(i.seniorName)}</h2><span class="badge s-${i.stage === 'CLOSED' ? 'NORMAL' : 'NEED_CHECK'}">${esc(i.typeLabel)} · ${i.stage === 'CARE' && !i.hospital ? '병원 확인 중' : (STAGE[i.stage] || i.stage)}</span>
       ${i.dischargeDate ? `<span class="badge s-CONCERN">통합돌봄 연계 필요 · 퇴원 예정 ${esc(i.dischargeDate.slice(5).replace('-', '/'))}</span>` : ''}
       <small>${ihm(i.openedAt)} 신고 · ${esc(i.openedBy || '')}${i.hospital ? ' · ' + esc(i.hospital) : ''}${i.running ? ' · 에이전트 실행 중' : ''}</small>
-      <button class="btn" style="margin-left:auto" data-focusinc="${i.incidentId}">지도에서 보기</button></div>
+      <button class="btn" style="margin-left:auto" data-focusinc="${i.incidentId}" data-mph="first">지도에서 보기</button></div>
     ${first}${orchView(i)}${rehabView(i)}<div class="lanes">${lanes}</div>
     <div class="igrid"><div><h3 style="margin:0 0 4px;font-size:15px">역할 (가족이 정함)</h3>${roles}<h3 style="margin:14px 0 4px;font-size:15px">마감</h3>${dl}</div>
       <div><h3 style="margin:0;font-size:15px">진행 기록</h3><div class="tl">${tl}</div></div></div>
@@ -418,7 +419,7 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button');
   if (!t) return;
   if (t.dataset.focus) { if (view !== 'map') go('map'); MAP.focus(+t.dataset.focus, true); scrollTo({top: 0, behavior: 'smooth'}); return; }
-  if (t.dataset.focusinc) { if (view !== 'map') go('map'); MAP.focusIncident(+t.dataset.focusinc, true); scrollTo({top: 0, behavior: 'smooth'}); return; }
+  if (t.dataset.focusinc) { if (view !== 'map') go('map'); MAP.focusIncident(+t.dataset.focusinc, true, t.dataset.mph); scrollTo({top: 0, behavior: 'smooth'}); return; }
   try {
     if ('logout' in t.dataset) { await api('POST', '/api/ops/logout'); if (es) es.close(); needLogin(); return; }
     if (t.dataset.confirm && !confirm(t.dataset.confirm)) return;
@@ -528,7 +529,9 @@ const MAP = (() => {
 
   // 사고 화면의 '첫 칸'(응급실·지구대 등)을 그대로 지도에 잇는다. 병상 숫자도 사고 카드와 같은 값
   const bedsIn = t => { const m = /병상 (\d+)/.exec(t || ''); return m ? +m[1] : null; };
-  function focusIncident(id, manual) {
+  // 사고 단계에 맞는 것만 지도에 그린다: 사고 직후엔 응급실(첫 칸), 퇴원 통보 뒤엔 재활 기관. 설명 칸 탭으로 바꿔 볼 수 있다
+  const phaseOf = {};
+  function focusIncident(id, manual, phase) {
     const inc = INCS.find(i => i.incidentId === id);
     const h = inc && S?.households.find(x => x.id === inc.seniorId);
     if (!map || !h || h.lat == null) return;
@@ -536,32 +539,43 @@ const MAP = (() => {
     const home = [h.lat, h.lng];
     focusLayer.clearLayers();
     const items = (inc.first?.items || []).filter(x => x.lat != null);
-    const police = inc.type === 'MISSING';
-    items.forEach((x, k) => {
-      const b = bedsIn(x.detail);
-      const col = police ? '#528BFF' : b == null ? '#98A2B3' : b >= 5 ? '#32D583' : b >= 1 ? '#FDB022' : '#F04438';
-      const chosen = inc.first.chosen && inc.first.chosen === x.name;
-      window.L.polyline([home, [x.lat, x.lng]], {pane: 'key', color: chosen || !k ? '#32D583' : '#6CE9A6', weight: chosen || !k ? 3 : 2, opacity: .9, dashArray: '6 6'}).addTo(focusLayer);
-      window.L.circleMarker([x.lat, x.lng], {pane: 'focus', radius: chosen ? 12 : 10, color: '#fff', weight: 2.5, fillColor: col, fillOpacity: 1}).addTo(focusLayer)
-        .bindTooltip(`${k + 1}. ${esc(x.name)}${b != null ? ' · 병상 ' + b : ''}`, {permanent: true, direction: 'right', offset: [12, 0], className: 'mtip'});
-    });
-    // 퇴원 뒤 재활 기관 (보라 점선)
     const rehab = (inc.rehab?.places || []).filter(x => x.lat != null);
-    rehab.forEach((x, k) => {
-      window.L.polyline([home, [x.lat, x.lng]], {pane: 'key', color: '#B692F6', weight: 2.5, opacity: .9, dashArray: '2 6'}).addTo(focusLayer);
-      window.L.circleMarker([x.lat, x.lng], {pane: 'focus', radius: 9, color: '#fff', weight: 2.5, fillColor: '#9E77ED', fillOpacity: 1}).addTo(focusLayer)
-        .bindTooltip(`재활 · ${esc(x.name)}`, {permanent: true, direction: 'right', offset: [12, 0], className: 'mtip'});
-    });
-    const pts = [home, ...items.map(x => [x.lat, x.lng]), ...rehab.map(x => [x.lat, x.lng])];
+    phase = phase || phaseOf[id] || (rehab.length ? 'rehab' : 'first');
+    if (phase === 'rehab' && !rehab.length) phase = 'first';
+    phaseOf[id] = phase;
+    const police = inc.type === 'MISSING';
+    let pts = [home];
+    if (phase === 'first') {
+      items.forEach((x, k) => {
+        const b = bedsIn(x.detail);
+        const col = police ? '#528BFF' : b == null ? '#98A2B3' : b >= 5 ? '#32D583' : b >= 1 ? '#FDB022' : '#F04438';
+        const chosen = inc.first.chosen && inc.first.chosen === x.name;
+        window.L.polyline([home, [x.lat, x.lng]], {pane: 'key', color: chosen || !k ? '#32D583' : '#6CE9A6', weight: chosen || !k ? 3 : 2, opacity: .9, dashArray: '6 6'}).addTo(focusLayer);
+        window.L.circleMarker([x.lat, x.lng], {pane: 'focus', radius: chosen ? 12 : 10, color: '#fff', weight: 2.5, fillColor: col, fillOpacity: 1}).addTo(focusLayer)
+          .bindTooltip(`${k + 1}. ${esc(x.name)}${b != null ? ' · 병상 ' + b : ''}`, {permanent: true, direction: 'right', offset: [12, 0], className: 'mtip'});
+      });
+      pts = pts.concat(items.map(x => [x.lat, x.lng]));
+    } else {
+      rehab.forEach((x, k) => {
+        window.L.polyline([home, [x.lat, x.lng]], {pane: 'key', color: '#B692F6', weight: 2.5, opacity: .9, dashArray: '2 6'}).addTo(focusLayer);
+        window.L.circleMarker([x.lat, x.lng], {pane: 'focus', radius: 10, color: '#fff', weight: 2.5, fillColor: '#9E77ED', fillOpacity: 1}).addTo(focusLayer)
+          .bindTooltip(`${esc(x.name)} · ${esc((x.detail || '').split(' · ')[0])}`, {permanent: true, direction: k % 2 ? 'left' : 'right', offset: [k % 2 ? -12 : 12, 0], className: 'mtip'}); // 가까운 두 곳 이름이 겹치지 않게 번갈아
+      });
+      pts = pts.concat(rehab.map(x => [x.lat, x.lng]));
+    }
     fly(pts, manual);
-    const src = items[0]?.source?.label;
+    const src = (phase === 'first' ? items[0] : rehab[0])?.source?.label;
+    const tabs = rehab.length ? `<div class="mtabs"><button data-mphase="first" data-inc="${id}" class="${phase === 'first' ? 'on' : ''}">사고 직후 · 응급실</button><button data-mphase="rehab" data-inc="${id}" class="${phase === 'rehab' ? 'on' : ''}">퇴원 뒤 · 재활</button></div>` : '';
+    const list = phase === 'first'
+      ? `<div class="k">${esc(inc.first?.title || '첫 칸')} · 사고 화면과 같은 목록</div>
+         <ol>${items.map(x => `<li>${esc(x.name)}${inc.first.chosen === x.name ? ' ✓' : ''} <span>${esc(x.detail || '')}</span></li>`).join('') || '<li>찾는 중…</li>'}</ol>`
+      : `<div class="k">퇴원 뒤 재활 연결 · 치료·회복 에이전트</div>
+         <ol>${rehab.map(x => `<li>${esc(x.name)} <span>${esc(x.detail || '')}</span></li>`).join('')}</ol>`;
     $('mfocus').innerHTML = `<button class="x" data-unfocus>×</button>
       <h4>${esc(inc.seniorName)}</h4><div>${esc(h.dong)} · ${esc(inc.typeLabel)} · ${inc.stage === 'CARE' && !inc.hospital ? '병원 확인 중' : esc(inc.hospital || '대응 중')}</div>
-      ${inc.warning ? `<div class="w">⚠ ${esc(inc.warning.title)}<br><small>${esc(inc.warning.action)}</small></div>` : ''}
-      <div class="k">${esc(inc.first?.title || '첫 칸')} · 사고 화면과 같은 목록</div>
-      <ol>${items.map(x => `<li>${esc(x.name)}${inc.first.chosen === x.name ? ' ✓' : ''} <span>${esc(x.detail || '')}</span></li>`).join('') || '<li>찾는 중…</li>'}</ol>
-      ${src ? `<div class="k">출처 · ${esc(src)}</div>` : ''}
-      ${rehab.length ? `<div class="k">퇴원 뒤 재활 연결 · 치료·회복 에이전트</div><ol>${rehab.map(x => `<li>${esc(x.name)} <span>${esc(x.detail || '')}</span></li>`).join('')}</ol>` : ''}`;
+      ${inc.warning && phase === 'first' ? `<div class="w">⚠ ${esc(inc.warning.title)}<br><small>${esc(inc.warning.action)}</small></div>` : ''}
+      ${tabs}${list}
+      ${src ? `<div class="k">출처 · ${esc(src.split(' · 위치')[0])}</div>` : ''}`;
     $('mfocus').classList.add('on');
   }
   // 지도가 숨어 있을 때 날아가면 크기를 몰라 어긋난다 → 보일 때 다시 맞춘다
@@ -585,7 +599,7 @@ const MAP = (() => {
     if (seen) {
       const fresh = [...keys].filter(([k]) => !seen.has(k)).map(([, x]) => x);
       const inc = fresh.find(x => x.incidentId != null), c = fresh.find(x => x.householdId != null);
-      if (inc) focusIncident(inc.incidentId, false); else if (c) focus(c.householdId, false);
+      if (inc) { if (inc.rehab?.places?.length) delete phaseOf[inc.incidentId]; focusIncident(inc.incidentId, false); } else if (c) focus(c.householdId, false);
     } else if (INCS.length && focusedId == null) focusIncident(INCS[0].incidentId, false);
     seen = new Set(keys.keys());
   }
@@ -805,6 +819,8 @@ const MAP = (() => {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-fill]');
     if (b) { fill = b.dataset.fill; drawFill(); return; }
+    const ph = e.target.closest('[data-mphase]');
+    if (ph) { focusIncident(+ph.dataset.inc, true, ph.dataset.mphase); return; }
     if (e.target.closest('[data-unfocus]')) { $('mfocus').classList.remove('on'); focusLayer?.clearLayers(); focusedId = null; return; }
     const m = e.target.closest('[data-bmode]');
     if (m) { bldMode = m.dataset.bmode; drawBld(); applyZoom(); bldLayer.redraw(); }
@@ -820,7 +836,7 @@ const MAP = (() => {
     },
     update,
     focus: async (id, manual) => { if (ready) { await ready; focus(id, manual); } },
-    focusIncident: async (id, manual) => { if (ready) { await ready; focusIncident(id, manual); } }
+    focusIncident: async (id, manual, phase) => { if (ready) { await ready; focusIncident(id, manual, phase); } }
   };
 })();
 </script>

@@ -31,6 +31,8 @@ class DashboardPageTest {
         String p = page();
         assertThat(p).contains("function rehabView(i)").contains("${rehabView(i)}");
         assertThat(p).contains("inc.rehab?.places");
+        // 사고 직후엔 응급실, 퇴원 뒤엔 재활 기관만 (같이 그리지 않음)
+        assertThat(p).contains("function focusIncident(id, manual, phase)").contains("data-mphase=\"rehab\"");
     }
 
     @Test
