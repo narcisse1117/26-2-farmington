@@ -129,7 +129,7 @@ public class PlaybookRunner {
                 AgentLane before = inc.lane(s.agent());
                 inc.lane(new AgentLane(s.agent(), s.agent().label, RunState.RUNNING, before.headline(), before.findings()));
                 inc.step(s.id(), RunState.RUNNING);
-                inc.trace(who, "CALL", from.isEmpty() ? "총괄이 플레이북 순서대로 호출" : String.join("·", from) + " 결과를 받아 시작");
+                inc.trace(who, "CALL", from.isEmpty() ? "총괄이 대응 순서대로 호출" : String.join("·", from) + " 결과를 받아 시작");
                 onChange.accept(inc);
                 long pause = stepDelayMs;
                 if (pause > 0) try { Thread.sleep(pause); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }

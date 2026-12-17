@@ -26,6 +26,14 @@ class LlmGuardTest {
     }
 
     @Test
+    void 가족_이름이_든_문장은_외부_AI로_보내지_않는다() {
+        Incident inc = PlaybookRunnerTest.incident(IncidentType.ACUTE);
+        assertThat(Explainer.namesPerson(inc, "효도 알림 · 오늘은 민지님 차례")).isTrue();
+        assertThat(Explainer.namesPerson(inc, "김순자 어머님 기록")).isTrue();
+        assertThat(Explainer.namesPerson(inc, "실부담 180만원")).isFalse();
+    }
+
+    @Test
     void 키가_없으면_부르지_않고_코드_문장을_그대로_쓴다() {
         assertThat(explainer.enabled()).isFalse();
         assertThat(explainer.polish(null, Model.AgentKind.COST, "실부담 180만원", java.util.List.of())).isEqualTo("실부담 180만원");

@@ -101,7 +101,7 @@ public class IncidentService {
 
     public static final String CALL_WATCH = "안부전화 에이전트";
     /** 생각 흐름의 총괄: AI가 아니라 플레이북 순서를 따르는 코드 (심사·관제에서 오해 없게 그대로 적는다) */
-    public static final String ORCH = "총괄 (플레이북 · 코드)";
+    public static final String ORCH = "총괄 (대응 순서 · 코드)";
 
     /** 단계마다 '진행 중'으로 머무는 시간 (시연용, 평소 0). INCIDENT_STEP_DELAY_MS 로도 켤 수 있다 */
     private long baseStepDelay = 0;
@@ -148,7 +148,7 @@ public class IncidentService {
         Orchestrator.carry(old, inc);
         inc.memo("warning", w);
         Orchestrator.event(inc, "예방 에이전트: " + reason + " → " + old.type().label + "에서 " + Ko.ro(type.label) + " 사람 없이 다시 짬");
-        inc.trace("예방 에이전트", "HANDOFF", reason + " → " + old.type().label + " 대응을 멈추고 " + type.label + " 플레이북으로 처음부터 (가족이 되돌릴 수 있어요)");
+        inc.trace("예방 에이전트", "HANDOFF", reason + " → " + old.type().label + " 대응을 멈추고 " + type.label + " 대응 순서로 처음부터 (가족이 되돌릴 수 있어요)");
         inc.say(AgentKind.PREVENT.name(), reason + "를 들어 " + old.type().label + " 대응을 " + Ko.ro(type.label) + " 바꿨어요 · 가족이 되돌릴 수 있어요");
         start(inc, Playbook.OPEN);
         return inc;
@@ -264,7 +264,7 @@ public class IncidentService {
         var steps = pb.stepsOn(event);
         if (!steps.isEmpty()) Orchestrator.event(inc, Orchestrator.whenLabel(event) + " → " + pb.label() + " " + steps.size() + "단계 계획 · "
                 + String.join("·", steps.stream().map(s -> s.agent().label).distinct().toList()));
-        if (!steps.isEmpty()) inc.trace(ORCH, "PLAN", pb.label() + " 플레이북 · " + Orchestrator.whenLabel(event) + " " + steps.size() + "단계 · "
+        if (!steps.isEmpty()) inc.trace(ORCH, "PLAN", pb.label() + " 대응 순서 · " + Orchestrator.whenLabel(event) + " " + steps.size() + "단계 · "
                 + String.join(" → ", steps.stream().map(s -> s.agent().label).distinct().toList()));
         inc.memo("firstTitle", pb.first());
         if (event.equals(Playbook.OPEN)) inc.stage(Stage.FIRST);

@@ -78,12 +78,26 @@ public class Explainer implements PlaybookRunner.Polisher {
         if (!enabled || headline == null || !polishOn) return headline;
         StringBuilder facts = new StringBuilder(headline);
         for (Finding f : findings) facts.append("\n- ").append(f.text());
+        if (namesPerson(incident, facts.toString())) return headline; // 가족·어르신 이름이 든 문장은 외부 AI에 보내지 않고 템플릿 그대로
         String answer = ask("너는 어르신 사고 뒤 가족을 돕는 '" + agent.label + "' 담당이다. 아래 사실만 가지고 가족에게 보여 줄 한 문장(60자 이내, 해요체)을 써라. "
                 + "숫자는 아래에 있는 것만 그대로 쓰고 새 숫자·새 사실을 만들지 마라. 따옴표 없이 문장만 답하라.\n사실:\n" + facts);
         if (answer == null) return headline;
         String line = answer.strip().replace("\n", " ");
         if (line.isEmpty() || line.length() > 90 || !numbersWithin(line, facts.toString())) return headline;
         return line;
+    }
+
+    /** 사실 문장에 어르신이나 가족 이름이 들어 있는지 (이름은 외부 AI로 보내지 않는다) */
+    public static boolean namesPerson(Incident incident, String text) {
+        if (incident == null || text == null) return false;
+        java.util.List<String> names = new java.util.ArrayList<>();
+        if (incident.senior != null && incident.senior.name() != null) names.add(incident.senior.name());
+        if (incident.family != null) incident.family.forEach(g -> { if (g != null && g.name() != null) names.add(g.name()); });
+        for (String n : names) {
+            String t = n.strip().split("\\s+")[0]; // "김순자 어머님" → "김순자"
+            if (t.length() >= 2 && (text.contains(t) || (t.length() >= 3 && text.contains(t.substring(1))))) return true;
+        }
+        return false;
     }
 
     /** 답에 나온 숫자가 전부 원문에 있는지 */
