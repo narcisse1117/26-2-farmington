@@ -955,7 +955,7 @@ fun SplitScreen(onBack: () -> Unit) {
             GrayBtn("수정 요청", onBack)
         }
     }) {
-        if (i == null || s == null) { Empty("아직 분담안이 없어요. 비용 화면에서 요청해 주세요."); return@Page }
+        if (i == null || s == null) { Empty("아직 분담안이 없어요. 비용 화면에서 요청해 주세요."); GrayBtn("비용 화면으로 돌아가기", onBack); return@Page }
         SectionLabel("나누는 방식")
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.Card)) {
             listOf("EQUAL" to "균등", "INCOME" to "소득 비례", "CARE_WEIGHTED" to "간병 반영").forEach { (key, label) ->

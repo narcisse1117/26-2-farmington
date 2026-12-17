@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -290,7 +291,7 @@ fun CodeScreen(onClose: () -> Unit, onNext: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         RowGap {
             Field(Session.phone, {}, "입력한 휴대폰 번호", KeyboardType.Phone, Modifier.weight(1f), enabled = false)
-            Btn("다시 받기", { left = 180 }, Modifier.width(104.dp), bg = C.Bg, fg = C.Ink, border = C.Line, fontSize = 15)
+            Btn("다시 받기", { left = 180 }, Modifier.widthIn(min = 120.dp), bg = C.Bg, fg = C.Ink, border = C.Line, fontSize = 15)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Field(code, { code = digits(it, 6) }, "숫자 6자리", KeyboardType.Number, Modifier.weight(1f))
@@ -440,7 +441,7 @@ fun IntroScreen(onNext: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             H("이용 가능한 서비스", 18)
             listOf(
-                listOf(Triple("🚨", "사고 대응", "가까운 응급실·지구대를 찾고 할 일을 정리해요"), Triple("👥", "역할 나누기", "형제가 누가 무엇을 할지 함께 정해요")),
+                listOf(Triple("🚨", "사고 대응", "응급실을 찾고 할 일을 정리해요"), Triple("👥", "역할 나누기", "형제가 누가 무엇을 할지 함께 정해요")),
                 listOf(Triple("🧾", "비용·보험 계산", "걸리는 담보와 실제 부담을 알려 줘요"), Triple("📞", "AI 안부전화", "정한 시간에 안부를 묻고 결과를 알려요")),
             ).forEach { row ->
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -591,12 +592,12 @@ fun OnboardInsuranceScreen(onBack: () -> Unit, onNext: () -> Unit, edit: Boolean
                 }
             }
             if (message != null) P(message!!, 14, C.RedInk)
-            Text("시연용 보험 넣기", fontSize = 13.sp, color = C.Gray, modifier = Modifier.press(enabled = !reading) {
+            Text("시연용 보험 넣기", fontSize = 15.sp, color = C.Blue, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline, modifier = Modifier.press(enabled = !reading) {
                 scope.launch {
                     runCatching { IncidentStore.api.demoInsuranceByGuardian(Session.seniorId) }.onSuccess { policies = it; message = null }
                         .onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
                 }
-            }.padding(vertical = 4.dp))
+            }.padding(vertical = 12.dp))
         }
         if (policies.isNotEmpty()) Card(color = C.Bg, border = C.Blue) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -730,6 +731,6 @@ fun ParentConfirmScreen(onYes: () -> Unit, onNo: () -> Unit) {
                 }
             }
         }
-        P("맞으면 이 세 사람에게만 제 소식이 가요.", 18)
+        P("맞으면 이 세 사람에게만 소식이 가요.", 18)
     }
 }

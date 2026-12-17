@@ -245,7 +245,7 @@ private fun Entry(icon: String, iconBg: Color, iconFg: Color, title: String, sub
 @Composable
 fun ReportDetailScreen(type: String, onBack: () -> Unit, onOpened: () -> Unit) {
     var hospital by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf(if (type == "FRACTURE") "미끄러져 넘어지셨어요. 집에서 넘어지셔서 119로 가셨어요. 왼쪽 다리를 못 움직이세요." else "가슴이 아프다고 하시고 말이 어눌하세요.") }
+    var note by remember { mutableStateOf(if (type == "FRACTURE") "집에서 미끄러져 넘어지셨어요. 119로 병원에 가셨고 왼쪽 다리를 못 움직이세요." else "가슴이 아프다고 하시고 말이 어눌하세요.") }
     var cardSent by remember { mutableStateOf(false) }
     val message by IncidentStore.message.collectAsState()
     val busy by IncidentStore.busy.collectAsState()

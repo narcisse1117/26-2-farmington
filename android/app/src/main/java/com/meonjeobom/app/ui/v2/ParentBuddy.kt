@@ -114,7 +114,7 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
             Spacer(Modifier.size(12.dp))
             Column {
                 Text("말벗 봄이", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = C.Ink)
-                Text("매일 안부전화 드리는 봄이예요", fontSize = 15.sp, color = C.Gray)
+                Text("매일 안부전화 드리는 봄이예요", fontSize = 16.sp, color = C.Gray)
             }
         }
 

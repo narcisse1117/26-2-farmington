@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.TextUnit
  * 버전(API)과 상관없이 같은 결과. 한 어절이 한 줄보다 길면 안드로이드가 알아서 그 어절을 끊는다.
  */
 private val PAREN = Regex("""\([^()\n]{1,10}\)""")
+private val CAN = Regex("""(\S) (수|줄) (있|없)""")
 private val MONTH_DAY = Regex("""(\d+월) (\d+일)""")
 
 fun ko(raw: String): String {
@@ -30,6 +31,8 @@ fun ko(raw: String): String {
     val text = raw.replace(" · ", "\u00A0· ")
         .replace(PAREN) { it.value.replace(' ', '\u00A0') }   // (퇴원 전) 한 덩어리
         .replace(MONTH_DAY, "$1\u00A0$2")                       // 12월 22일
+        .replace(CAN, "$1\u00A0$2\u00A0$3")                    // 바꿀 수 있어요
+        .replace("할 일", "할\u00A0일").replace("아직 안 ", "아직\u00A0안\u00A0")
         .split('\n').joinToString("\n") { line ->
         val sp = line.lastIndexOf(' ')
         if (sp > 0 && line.count { it == ' ' } >= 2 && line.length - sp - 1 in 1..4) line.substring(0, sp) + '\u00A0' + line.substring(sp + 1) else line

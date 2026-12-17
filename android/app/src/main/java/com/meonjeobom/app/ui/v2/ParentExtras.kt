@@ -93,7 +93,7 @@ fun LockCardScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color(0xFF1A2233)).systemBarsPadding().press(onClick = onBack).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Spacer(Modifier.height(30.dp))
         Text("9:41", fontSize = 64.sp, color = Color.White)
-        Text("잠금화면 미리보기 · 눌러서 돌아가기", fontSize = 14.sp, color = Color(0xFFB8C0CC))
+        Text("잠금화면 미리보기 · 눌러서 돌아가기", fontSize = 16.sp, color = Color(0xFFB8C0CC))
         Spacer(Modifier.height(10.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White)) {
             Row(Modifier.fillMaxWidth().background(C.Red).padding(horizontal = 18.dp, vertical = 14.dp)) {
@@ -112,6 +112,6 @@ fun LockCardScreen(onBack: () -> Unit) {
                 KeyValue("보호자", "딸 김민지 010-0000-0000")
             }
         }
-        Text("주민번호와 상세 주소는 넣지 않아요", fontSize = 13.sp, color = Color(0xFFB8C0CC), textAlign = TextAlign.Center)
+        Text("주민번호와 상세 주소는 넣지 않아요", fontSize = 16.sp, color = Color(0xFFB8C0CC), textAlign = TextAlign.Center)
     }
 }

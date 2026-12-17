@@ -122,9 +122,9 @@ fun LocationShareCard() {
             }
             if (s.family.none { it.canSee }) P("아무에게도 보이지 않아요", 15, C.RedInk)
             if (!granted) {
-                P("휴대폰에서 위치 사용을 허락해야 가족이 볼 수 있어요", 15, C.RedInk)
+                P("휴대폰에서 위치 사용을 허락해야 가족이 볼 수 있어요", 16, C.Sub)
                 Btn("위치 사용 허락하기", { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
-                    height = 56.dp, fontSize = 18)
+                    bg = C.Bg, fg = C.Blue, border = C.Blue, height = 56.dp, fontSize = 18)
             }
         }
     }

@@ -170,7 +170,7 @@ fun MedListEditor(meds: List<String>, big: Boolean, onChange: (List<String>) -> 
             fun add() { val t = adding.trim(); if (t.isNotEmpty() && t !in meds) onChange(meds + t); adding = "" }
             OutlinedTextField(
                 adding, { adding = it }, Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(14.dp),
-                placeholder = { Text("직접 넣기 (예: 아스피린 100mg)", color = C.Dim, fontSize = 14.sp) },
+                placeholder = { Text("예: 아스피린 100mg", color = C.Dim, fontSize = 14.sp, maxLines = 1) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }),
             )
             Text("추가", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (adding.isBlank()) C.Dim else C.Blue,

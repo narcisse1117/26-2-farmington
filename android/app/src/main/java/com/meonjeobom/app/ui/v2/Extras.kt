@@ -404,10 +404,8 @@ fun FallScreen(onBack: () -> Unit, onConfirmed: () -> Unit) {
     val context = LocalContext.current
     Page(bottom = {
         Btn("119 전화", { dial(context, "119") }, bg = C.Red)
-        RowGap {
-            Btn("사고로 대응하기", { IncidentStore.report("FRACTURE", "워치가 넘어지신 것을 감지했고 응답이 없어요", null, onConfirmed) }, Modifier.weight(1f), bg = C.Ink)
-            GrayBtn("괜찮아요 (오경보)", onBack, Modifier.weight(1f))
-        }
+        Btn("사고로 대응하기", { IncidentStore.report("FRACTURE", "워치가 넘어지신 것을 감지했고 응답이 없어요", null, onConfirmed) }, bg = C.Ink)
+        GrayBtn("괜찮아요, 오경보예요", onBack)
         Text("어머니께 먼저 전화해 볼게요", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink, textDecoration = TextDecoration.Underline, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().press { dial(context, "01000000000") }.padding(6.dp))
         P("'사고로 대응하기'를 누르면 골절 대응이 시작돼요. 워치 연결 전이라 시각·위치는 예시예요.", 13, C.Sub)

@@ -106,7 +106,7 @@ fun ParentConsentScreen(onDone: () -> Unit) {
                 }.onSuccess { onDone() }.onFailure { error = "저장하지 못했어요. 다시 눌러 주세요" }
             }
         }, height = 62.dp)
-        Text("언제든 다시 바꿀 수 있어요", fontSize = 14.sp, color = C.Gray, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text("언제든 다시 바꿀 수 있어요", fontSize = 16.sp, color = C.Gray, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }) {
         Spacer(Modifier.height(16.dp))
         P("연결됐어요 · 이제 고를 차례예요", 15)
