@@ -444,6 +444,7 @@ fun ParentSosScreen(sent: Boolean, onBack: () -> Unit, onStatus: () -> Unit, onL
                 modifier = Modifier.fillMaxWidth().background(C.Red).padding(horizontal = 18.dp, vertical = 12.dp))
             Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp)) {
                 H("김순자 (79세, 여)", 24)
+                KeyValue("집 주소", "서울 중구 (등록 주소 · 시연 가구라 예시)")
                 val h = health
                 if (h != null) {
                     KeyValue("지병", h.conditions.orEmpty().joinToString(", "))

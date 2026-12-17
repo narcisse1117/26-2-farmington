@@ -109,6 +109,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
             inc.admitted && inc.dischargeDate != null && !dischargePast -> "어머니는 ${monthDay(inc.dischargeDate)}에\n퇴원하실 예정이에요"
             inc.admitted && inc.hospital != null -> "어머니는 ${inc.hospital}에\n입원해 계세요"
             chosen != null -> "${chosen}(으)로 정했어요"
+            now <= 1 && inc.type == "COGNITIVE" -> "어머니께 인지 변화 신호가 보여요"
             now <= 1 -> "어머니께 ${inc.typeLabel} 사고가 생겼어요"
             else -> "어머니 ${inc.typeLabel} 대응 중이에요"
         }, 23)
@@ -428,6 +429,8 @@ private fun FirstChoices(inc: Incident) {
             val src = first?.items?.firstOrNull()?.source
             if (!missing && src?.at != null && src.label.contains("병상"))
                 Text((if (src.label.contains("시연")) "시연 병상 값 · " else "응급의료포털 실시간 병상 · ") + "${hhmm(src.at)} 조회", fontSize = 13.sp, color = Color.White)
+            if (inc.type == "ACUTE" || inc.type == "FRACTURE")
+                Text("이송 병원은 구급대가 정해요 · 가족이 뒤따라갈 곳과 병상 확인용", fontSize = 13.sp, color = Color.White)
         }
         if (first != null && inc.type == "ISOLATION") {
             LadderCard(inc)
@@ -445,7 +448,7 @@ private fun FirstChoices(inc: Incident) {
                         if (item.lat != null || item.tel != null) {
                             Spacer(Modifier.height(4.dp))
                             RowGap {
-                                if (!picked && item.lat != null) SmallBtn(if (inc.admitted) "이 병원으로" else if (inc.type == "COGNITIVE") "여기에 예약" else "여기로", {
+                                if (!picked && item.lat != null) SmallBtn(if (inc.type == "COGNITIVE") "여기에 예약" else "가족이 갈 병원", {
                                     IncidentStore.act { api, me -> api.choose(inc.incidentId, body("guardianId" to me, "name" to item.name)) }
                                 }, Modifier.weight(1f))
                                 if (item.tel != null) SmallBtn("전화 연결", { dial(context, item.tel) }, Modifier.weight(1f), primary = false)
