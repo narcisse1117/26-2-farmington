@@ -847,7 +847,7 @@ fun DecisionScreen(onBack: () -> Unit) {
         if (i == null) { Empty("진행 중인 사고가 없어요"); return@Page }
         if (i.dischargeDate != null) Card(color = C.OrangeBg) {
             H("퇴원 통보 · ${monthDay(i.dischargeDate)} 퇴원 예정", 16, C.OrangeInk)
-            P(if (i.running) "총괄(플레이북 규칙)이 에이전트 일을 다시 나누는 중이에요…" else "총괄(플레이북 규칙)이 퇴원에 맞춰 에이전트 일을 다시 나눴어요", 14, C.OrangeInk)
+            P(if (i.running) "총괄(대응 순서 규칙)이 에이전트 일을 다시 나누는 중이에요…" else "총괄(대응 순서 규칙)이 퇴원에 맞춰 에이전트 일을 다시 나눴어요", 14, C.OrangeInk)
         }
         val d = i.decisions.firstOrNull()
         if (d == null) {
@@ -1161,12 +1161,7 @@ private fun WarningCard(w: com.meonjeobom.app.data.IncidentWarning, type: String
         if (quotes.isNotEmpty()) P(quotes.joinToString("  ") { "“$it”" }, 14)
         if (w.action != null) P(w.action, 15, C.Ink)
         Spacer(Modifier.height(4.dp))
-        // 사고 종류에 맞는 번호: 급성통증·외상골절 119, 길 잃음 112. 기억·고립은 전화 대신 가족 연락
-        when (type) {
-            "MISSING" -> RowGap { SmallBtn("112 전화", { dial(context, "112") }, Modifier.weight(1f)) }
-            "ACUTE", "FRACTURE" -> RowGap { SmallBtn("119 전화", { dial(context, "119") }, Modifier.weight(1f)) }
-            else -> if (w.action?.contains("109") == true) RowGap { SmallBtn("109 상담 전화", { dial(context, "109") }, Modifier.weight(1f)) }
-        }
+        // 전화 버튼은 사고 화면 아래 고정 줄(119·112·치매상담콜·109)에 있으므로 여기서는 두 번 두지 않는다
         if (w.note != null) P(w.note, 13)
         if (w.source != null) SourceChip("기준: ${w.source}")
     }
