@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -170,9 +171,13 @@ fun P(text: String, size: Int = 14, color: Color = C.Gray) = Text(text, fontSize
 /** 왼쪽 글 · 오른쪽 값 한 줄 */
 @Composable
 fun KeyValue(key: String, value: String, valueColor: Color = C.Ink, bold: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(key, fontSize = 15.sp, color = C.Ink, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 15.sp, color = valueColor, fontWeight = FontWeight.Bold)
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
+        // 왼쪽 이름은 자기 폭만큼(길면 150dp에서 줄바꿈), 값은 남은 폭에서 오른쪽 정렬로 줄바꿈.
+        // (예전엔 값이 길면 이름 칸이 0으로 눌려 글자가 겹쳤다: 복약표 '아침')
+        Text(key, fontSize = 15.sp, color = C.Ink, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            modifier = Modifier.widthIn(max = 150.dp).padding(end = 12.dp))
+        Text(value, fontSize = 15.sp, color = valueColor, fontWeight = FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
 

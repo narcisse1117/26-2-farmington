@@ -1,6 +1,9 @@
 package com.meonjeobom.app.ui.v2
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,15 +84,193 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
             return@Column
         }
         val missing = inc.type == "MISSING"
+        val me = Session.guardianId.value
+        val chosen = inc.first?.chosen
+        val (names, now) = stepsOf(inc)
+        val searching = missing && inc.lane("PREVENT")?.state == "WAITING"
+        val dischargePast = dischargePast(inc)
+        var sel by remember(inc.incidentId, now) { mutableStateOf(now) }
+
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${inc.typeLabel} · ${hhmm(inc.openedAt)} 신고 · ${inc.openedBy ?: ""}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Red, modifier = Modifier.weight(1f))
+            Text("${inc.typeLabel} · ${hhmm(inc.openedAt)} 신고", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Red, modifier = Modifier.weight(1f))
             Text("종류 바꾸기", fontSize = 13.sp, color = C.Gray, modifier = Modifier.clickable(onClick = nav.report))
         }
-        H(if (missing) "어머니를 찾고 있어요" else "어머니 사고 대응", 22)
+        H(when {
+            searching -> "어머니를 찾고 있어요"
+            inc.admitted && inc.dischargeDate != null && !dischargePast -> "어머니는 ${monthDay(inc.dischargeDate)}에\n퇴원하실 예정이에요"
+            inc.admitted && inc.hospital != null -> "어머니는 ${inc.hospital}에\n입원해 계세요"
+            chosen != null -> "${chosen}(으)로 정했어요"
+            else -> inc.first?.title ?: "어머니 사고 대응"
+        }, 23)
         Message()
-        inc.warning?.let { WarningCard(it) }
-        inc.rehab?.let { RehabCard(it) }
+        if (now <= 1) inc.warning?.let { WarningCard(it) }
+        StepBar(names, now, sel) { sel = it }
 
+        if (sel == now) {
+            if (now == 1 && !missing) FirstChoices(inc)
+            if (searching) RowGap {
+                Btn("찾았어요 · 무사하세요", { IncidentStore.act { api, m -> api.found(inc.incidentId, body("guardianId" to m, "hurt" to false)) } },
+                    Modifier.weight(1f), bg = C.Green, fontSize = 15)
+                Btn("찾았는데 다치셨어요", { IncidentStore.act { api, m -> api.found(inc.incidentId, body("guardianId" to m, "hurt" to true)) } },
+                    Modifier.weight(1f), bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE), fontSize = 15)
+            }
+            if (missing && !searching && inc.admitted)
+                Btn("다치신 것 대응하기 (외상골절로 이어서)", { IncidentStore.report("FRACTURE", "실종 뒤 찾았는데 다치셨어요", null) {} }, bg = C.Bg, fg = C.Blue, border = C.BlueLine)
+            MyTaskCard(inc, me)
+            AnswerCards(inc, me, nav)
+            // 퇴원 뒤 재활 (팀원 기능): 퇴원 준비·회복 단계에서 보인다
+            if (now >= names.size - 2) inc.rehab?.let { RehabCard(it) }
+            if (!missing && inc.admitted && inc.dischargeDate == null && !inc.running && chosen != null)
+                Btn("퇴원 통보 받았어요", {
+                    val date = LocalDate.now().plusDays(4).toString()
+                    IncidentStore.act(nav.decision) { api, m -> api.discharge(inc.incidentId, body("guardianId" to m, "date" to date)) }
+                }, bg = C.Bg, fg = C.Blue, border = C.BlueLine)
+            FamilyCard(inc, me, nav)
+            if (inc.money != null) Card(onClick = nav.money) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("예상 실제 부담", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Sub)
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(man(inc.money.facts.net), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = C.Ink)
+                            Text("  / 총 ${man(inc.money.facts.estimate)}", fontSize = 14.sp, color = C.Gray, modifier = Modifier.padding(bottom = 3.dp))
+                        }
+                    }
+                    Text("분담 ›", fontSize = 13.sp, color = C.Gray)
+                }
+            }
+        } else {
+            StepPanel(inc, names, now, sel, nav)
+            Btn("지금 단계로 돌아가기", { sel = now }, bg = C.Bg, fg = C.Blue, border = C.BlueLine, height = 50.dp, fontSize = 15)
+        }
+
+        Text("자세히 보기 (마감 · 신청서 · 에이전트 기록) ›", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Gray,
+            modifier = Modifier.fillMaxWidth().clickable { nav.open("detail") }.padding(vertical = 10.dp))
+        P("이름·금액·병원은 예시예요. 실제 신고와 문자는 보내지 않아요.", 12, C.Dim)
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** 진행 단계 이름과 지금 단계: 사고 종류마다 이름이 다르고, 지금은 서버 상태로 정한다 */
+fun stepsOf(inc: Incident): Pair<List<String>, Int> {
+    val missing = inc.type == "MISSING"
+    val names = when {
+        missing -> listOf("신고", "찾는 중", "찾음", "회복")
+        inc.type == "ISOLATION" -> listOf("신고", "연락", "돌봄 연결", "회복")
+        inc.type == "COGNITIVE" -> listOf("신고", "검사 예약", "진단·지원", "회복")
+        else -> listOf("신고", "병원 정함", "입원·역할", "퇴원 준비", "회복")
+    }
+    val chosen = inc.first?.chosen
+    val now = when {
+        inc.stage == "CLOSED" -> names.lastIndex
+        missing -> if (inc.lane("PREVENT")?.state == "WAITING") 1 else 2
+        names.size == 5 -> when { chosen == null -> 1; inc.dischargeDate == null -> 2; dischargePast(inc) -> 4; else -> 3 }
+        else -> if (chosen == null) 1 else 2
+    }
+    return names to now
+}
+
+private fun dischargePast(inc: Incident) =
+    inc.dischargeDate?.let { runCatching { !LocalDate.parse(it.take(10)).isAfter(LocalDate.now()) }.getOrDefault(false) } == true
+
+/** 자세히: 진행·마감 / 신청서 / 에이전트 기록 세 탭 */
+@Composable
+fun IncidentDetailScreen(onBack: () -> Unit, open: (String) -> Unit) {
+    val inc by IncidentStore.incident.collectAsState()
+    var tab by remember { mutableStateOf(0) }
+    var forms by remember { mutableStateOf<List<com.meonjeobom.app.data.FormDraft>?>(null) }
+    val id = inc?.incidentId
+    androidx.compose.runtime.LaunchedEffect(id) { if (id != null) runCatching { IncidentStore.api.forms(id) }.onSuccess { forms = it } }
+    Page("자세히", onBack) {
+        val i = inc
+        if (i == null) { Empty("진행 중인 사고가 없어요"); return@Page }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.ChipBg).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("진행·마감", "신청서", "에이전트 기록").forEachIndexed { n, label ->
+                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(9.dp)).background(if (tab == n) Color.White else Color.Transparent)
+                    .clickable { tab = n }, contentAlignment = Alignment.Center) {
+                    Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (tab == n) C.Ink else C.Gray)
+                }
+            }
+        }
+        when (tab) {
+            0 -> {
+                val (names, now) = stepsOf(i)
+                Card {
+                    names.forEachIndexed { n, name ->
+                        if (n > 0) Divider()
+                        val done = n < now; val cur = n == now
+                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
+                            Box(Modifier.size(24.dp).clip(RoundedCornerShape(50)).background(if (done || cur) C.Blue else C.Line), contentAlignment = Alignment.Center) {
+                                Text(if (done) "✓" else if (cur) "•" else "", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            }
+                            Gap(12.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(name + if (cur) " (지금)" else "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (done || cur) C.Ink else C.Gray)
+                                val sub = stepSub(i, names, n)
+                                if (sub.isNotBlank()) Text(sub, fontSize = 13.sp, color = C.Gray, lineHeight = 19.sp)
+                            }
+                        }
+                    }
+                }
+                Text("마감", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Sub, modifier = Modifier.padding(start = 2.dp, top = 4.dp))
+                Card {
+                    if (i.deadlines.isEmpty()) P("아직 마감이 없어요")
+                    i.deadlines.sortedBy { it.due ?: "9999" }.forEachIndexed { n, d ->
+                        if (n > 0) Divider()
+                        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                            Text(d.dueLabel ?: monthDay(d.due), fontSize = 14.sp, color = C.Gray, modifier = Modifier.width(96.dp))
+                            Text(d.title + (d.ownerName?.let { " · $it" } ?: ""), fontSize = 15.sp, lineHeight = 21.sp,
+                                color = if (d.done) C.Gray else C.Ink, textDecoration = if (d.done) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+            1 -> {
+                val list = forms
+                if (list == null) P("불러오는 중…")
+                else if (list.isEmpty()) P("이 사고에 맞는 신청서가 아직 없어요. 퇴원 날짜가 정해지면 더 생겨요.")
+                list.orEmpty().forEach { f ->
+                    Card {
+                        Text(f.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+                        Text("${f.office} · ${f.deadline}" + (f.submittedBy?.let { " · $it 냄" } ?: ""), fontSize = 14.sp, color = C.Gray, lineHeight = 20.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Btn("초안 열기", { open("forms") }, bg = C.BlueBg, fg = C.Blue, height = 44.dp, fontSize = 15)
+                    }
+                }
+                P("주민번호와 계좌는 앱에 저장하지 않아요. 제출할 때 가족이 직접 채워요.", 13)
+            }
+            else -> {
+                Card {
+                    i.agents.forEachIndexed { n, lane ->
+                        if (n > 0) Divider()
+                        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val at = i.timeline.lastOrNull { agentName(it.who) == lane.label || it.who == lane.agent }?.at
+                            Text("${lane.label} 에이전트" + (at?.let { " · ${hhmm(it)}" } ?: ""), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+                            Text(lane.headline ?: "기다리는 중", fontSize = 15.sp, color = C.Sub, lineHeight = 22.sp)
+                        }
+                    }
+                }
+                if (i.timeline.isNotEmpty()) GrayBtn("진행 기록 전체 (${i.timeline.size}건)", { open("timeline") })
+            }
+        }
+        Text("사고 대응 마치기 ›", fontSize = 14.sp, color = C.Dim, modifier = Modifier.clickable { open("close") }.padding(vertical = 10.dp))
+    }
+}
+
+private fun stepSub(i: Incident, names: List<String>, n: Int): String = when {
+    n == 0 -> "${hhmm(i.openedAt)} ${i.openedBy ?: ""} 신고 · 가족에게 알림"
+    names[n] == "병원 정함" -> i.first?.chosen ?: "갈 곳 고르는 중"
+    names[n] == "입원·역할" -> "입원 · 역할 ${i.roles.size}개 · 가족 결정 ${i.decisions.size}개"
+    names[n] == "퇴원 준비" -> i.dischargeDate?.let { "${monthDay(it)} 퇴원 예정" } ?: "퇴원 통보를 받으면 시작해요"
+    names[n] == "회복" -> i.lane("CARE")?.headline ?: "재활과 회복 리포트"
+    else -> ""
+}
+
+/** 첫 칸: 갈 곳(응급실·병원·센터) 고르기. 사고 홈의 '병원 정함' 단계에서 쓴다 */
+@Composable
+private fun FirstChoices(inc: Incident) {
+    val context = LocalContext.current
+    val missing = inc.type == "MISSING"
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 첫 칸
         val first = inc.first
         Card(color = C.Blue) {
@@ -138,69 +319,168 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
             }
         }
 
-        inc.orchestrator?.let { OrchestratorCard(it) }
+    }
+}
 
-        // 에이전트 레인
-        SectionLabel(if (inc.running) "에이전트 · 동시에 진행 중" else "에이전트 · 이번 사고에 맞춰 움직였어요")
-        Card {
-            inc.agents.forEachIndexed { i, lane ->
-                if (i > 0) Divider()
-                LaneRow(lane)
-            }
-        }
-
-        if (missing && inc.roles.isNotEmpty()) {
-            SectionLabel("역할 카드")
-            Card {
-                inc.roles.forEachIndexed { i, r ->
-                    if (i > 0) Divider()
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(r.assignee ?: r.suggested, r.assigneeName ?: r.suggestedName, 34.dp)
-                        Gap(12.dp)
-                        Text(r.title, fontSize = 16.sp, color = C.Ink, modifier = Modifier.weight(1f))
-                        RoleChip(r)
+/** 진행 단계 줄: 끝난 단계 ✓, 지금 단계 파란 테두리. 누르면 그 단계 내용을 아래에 보여 준다 */
+@Composable
+private fun StepBar(names: List<String>, now: Int, sel: Int, onPick: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Card).padding(horizontal = 6.dp, vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            names.forEachIndexed { i, label ->
+                val done = i < now; val cur = i == now; val on = i == sel
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) C.BlueBg else Color.Transparent)
+                    .clickable { onPick(i) }.padding(top = 6.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).height(2.dp).background(if (i == 0) Color.Transparent else if (i <= now) C.Blue else C.Line))
+                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(50)).background(if (done) C.Blue else if (cur) Color.White else C.ChipBg)
+                            .border(2.dp, if (done || cur) C.Blue else C.Line, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                            Text(if (done) "✓" else "${i + 1}", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = if (done) Color.White else if (cur) C.Blue else C.Gray)
+                        }
+                        Box(Modifier.weight(1f).height(2.dp).background(if (i == names.lastIndex) Color.Transparent else if (i < now) C.Blue else C.Line))
                     }
+                    Spacer(Modifier.height(6.dp))
+                    Text(label, fontSize = 12.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Medium,
+                        color = if (on || cur) C.Blue else if (done) C.Ink else C.Gray, textAlign = TextAlign.Center, lineHeight = 16.sp)
                 }
             }
         }
-
-        if (inc.roles.isNotEmpty()) GrayBtn("삼 남매 브리핑과 역할 보기", nav.roles)
-        if (inc.decisions.isNotEmpty()) {
-            val d = inc.decisions.first()
-            Card(color = C.OrangeBg, onClick = nav.decision) {
-                H(if (d.state == "DECIDED") "결정됨 · ${d.decided}안" else "결정이 필요해요", 16, C.OrangeInk)
-                P(d.question + " ›", 14, C.OrangeInk)
-            }
-        }
-        if (missing && inc.lane("PREVENT")?.state == "WAITING") {
-            RowGap {
-                Btn("찾았어요 · 무사하세요", { IncidentStore.act { api, me -> api.found(inc.incidentId, body("guardianId" to me, "hurt" to false)) } },
-                    Modifier.weight(1f), bg = C.Green, fontSize = 15)
-                Btn("찾았는데 다치셨어요", { IncidentStore.act { api, me -> api.found(inc.incidentId, body("guardianId" to me, "hurt" to true)) } },
-                    Modifier.weight(1f), bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE), fontSize = 15)
-            }
-        } else if (missing && inc.admitted) {
-            Btn("다치신 것 대응하기 (외상골절로 이어서)", { IncidentStore.report("FRACTURE", "실종 뒤 찾았는데 다치셨어요", null) {} }, bg = C.Bg, fg = C.Blue, border = C.BlueLine)
-        } else if (inc.admitted && inc.dischargeDate == null && !inc.running) {
-            Btn("퇴원 통보 받았어요", {
-                val date = LocalDate.now().plusDays(4).toString()
-                IncidentStore.act(nav.decision) { api, me -> api.discharge(inc.incidentId, body("guardianId" to me, "date" to date)) }
-            }, bg = C.Bg, fg = C.Blue, border = C.BlueLine)
-        }
-        Card {
-            if (inc.money != null) { LinkRow("비용과 분담", "실제 부담 ${man(inc.money.facts.net)}", nav.money); Divider() }
-            if (inc.deadlines.isNotEmpty()) { LinkRow("마감 타임라인", "${inc.deadlines.count { !it.done }}개 남음", nav.deadlines); Divider() }
-            val forms = inc.lane("ADMIN")?.headline?.let { Regex("신청서 초안 (\\d+)개").find(it)?.groupValues?.get(1) }
-            LinkRow("신청서 초안", if (forms != null) "${forms}개" else "보기", { nav.open("forms") })
-            Divider()
-            LinkRow("회복과 예방", "", nav.prevent)
-            Divider()
-            LinkRow("진행 기록", "${inc.timeline.size}건", nav.timeline)
-        }
-        Text("사고 대응 마치기 ›", fontSize = 14.sp, color = C.Dim, modifier = Modifier.clickable { nav.open("close") }.padding(vertical = 6.dp))
-        P("이름·금액·병원은 예시예요. 실제 신고와 문자는 보내지 않아요.", 12, C.Dim)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(when {
+            sel == now -> "지금 · ${names[now]}" + (names.getOrNull(now + 1)?.let { " → 다음은 $it" } ?: "")
+            sel < now -> "${names[sel]} · 끝났어요"
+            else -> "${names[sel]} · 아직이에요 (미리 보기)"
+        }, fontSize = 13.sp, color = C.Sub, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
+}
+
+/** 내가 할 일: 내가 맡은 역할 하나. 없으면 나에게 제안된 역할 */
+@Composable
+private fun MyTaskCard(inc: Incident, me: Long) {
+    val context = LocalContext.current
+    val mine = inc.roles.firstOrNull { it.assignee == me && it.state == "ACCEPTED" }
+    val offered = inc.roles.firstOrNull { it.suggested == me && it.state != "DONE" && it.state != "ACCEPTED" && it.declined.isNullOrEmpty() }
+    val tel = inc.first?.items?.firstOrNull { it.name == inc.first?.chosen }?.tel
+    val role = mine ?: offered ?: run {
+        if (inc.roles.any { it.assignee == me && it.state == "DONE" }) Card(color = C.GreenBg) { H("✓ 내가 맡은 일은 다 했어요", 17, C.GreenInk) }
+        return
+    }
+    Card(color = C.Blue) {
+        Text(if (mine != null) "내가 할 일" else "맡아 주실래요?", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(role.title, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 29.sp)
+        if (!role.detail.isNullOrBlank()) Text(role.detail, fontSize = 14.sp, color = Color.White, lineHeight = 20.sp)
+        Spacer(Modifier.height(4.dp))
+        RowGap {
+            if (mine != null) Btn("했어요", { IncidentStore.act { api, m -> api.role(inc.incidentId, role.roleId, "done", body("guardianId" to m)) } },
+                Modifier.weight(1f), bg = Color.White, fg = C.Blue, height = 48.dp, fontSize = 16)
+            else Btn("맡을게요", { IncidentStore.act { api, m -> api.role(inc.incidentId, role.roleId, "accept", body("guardianId" to m)) } },
+                Modifier.weight(1f), bg = Color.White, fg = C.Blue, height = 48.dp, fontSize = 16)
+            if (tel != null) Btn("병원 전화", { dial(context, tel) }, Modifier.weight(1f), bg = Color(0xFF1B64DA), height = 48.dp, fontSize = 16)
+        }
+    }
+}
+
+/** 답해 주세요: 가족 결정 투표, 아직 아무도 맡지 않은 역할 */
+@Composable
+private fun AnswerCards(inc: Incident, me: Long, nav: IncidentNav) {
+    inc.decisions.filter { it.state != "DECIDED" }.forEach { d ->
+        AnswerRow(if (d.votes.containsKey(me.toString())) "투표했어요 · 다른 가족 기다리는 중" else "답해 주세요", d.question, nav.decision)
+    }
+    inc.roles.filter { it.state != "DONE" && it.state != "ACCEPTED" && it.suggested != me }.take(2).forEach { r ->
+        AnswerRow("답해 주세요", "${r.title}, 아직 정해지지 않았어요", nav.roles)
+    }
+}
+
+@Composable
+private fun AnswerRow(label: String, text: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.OrangeBg).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.OrangeInk)
+            Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 22.sp)
+        }
+        Gap(8.dp)
+        Text("보기 ›", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.OrangeInk)
+    }
+}
+
+/** 가족은: 누가 무엇을 맡았는지 한 줄씩 */
+@Composable
+private fun FamilyCard(inc: Incident, me: Long, nav: IncidentNav) {
+    if (inc.family.isEmpty()) return
+    Card(onClick = nav.roles) {
+        Row { Text("가족은", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Sub, modifier = Modifier.weight(1f)); Text("›", fontSize = 13.sp, color = C.Gray) }
+        inc.family.forEachIndexed { i, f ->
+            if (i > 0) Divider()
+            val doing = inc.roles.filter { it.assignee == f.id && it.state != "DONE" }.map { it.title }
+            val asked = inc.roles.filter { it.assignee == null && it.suggested == f.id && it.state != "DONE" }.map { it.title }
+            val text = when {
+                doing.isNotEmpty() -> doing.joinToString(" · ")
+                asked.isNotEmpty() -> asked.first() + " 제안받음 · 답 기다리는 중"
+                inc.roles.any { it.assignee == f.id } -> "맡은 일 끝"
+                else -> "아직 맡은 일 없음"
+            } + if (f.id == me) " (나)" else ""
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Text(f.name.takeLast(2), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.width(52.dp))
+                Text(text, fontSize = 15.sp, color = if (doing.isEmpty() && asked.isNotEmpty()) C.OrangeInk else C.Sub, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** 지금이 아닌 단계를 눌렀을 때: 지난 단계는 한 일, 다음 단계는 할 일 */
+@Composable
+private fun StepPanel(inc: Incident, names: List<String>, now: Int, sel: Int, nav: IncidentNav) {
+    if (sel == 0) {
+        inc.warning?.let { WarningCard(it) }
+        Card {
+            Text("이 단계에서 한 일", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.GreenInk)
+            Done("${hhmm(inc.openedAt)} ${inc.openedBy ?: ""} 신고 · ${inc.typeLabel}")
+            Done("가족 모두에게 같은 알림을 보냈어요")
+        }
+        return
+    }
+    if (sel == 1 && inc.type != "MISSING") { FirstChoices(inc); return }
+    if (sel < now) {
+        Card {
+            Text("이 단계에서 한 일", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.GreenInk)
+            inc.decisions.filter { it.state == "DECIDED" }.forEach { Done("가족 결정 · ${it.decided}안") }
+            inc.roles.filter { it.state == "DONE" || it.state == "ACCEPTED" }.forEach { Done("${it.title} · ${it.assigneeName ?: ""}") }
+            inc.agents.filter { it.state == "DONE" && !it.headline.isNullOrBlank() }.take(3).forEach { Done("${it.label} · ${it.headline}") }
+        }
+        return
+    }
+    // 다음 단계: 남은 마감과 예방·회복 안내
+    val last = sel == names.lastIndex
+    Card(color = C.BlueBg2) {
+        Text("이 단계에서 할 일", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+        if (!last) inc.deadlines.filter { !it.done }.sortedBy { it.due ?: "9999" }.take(4).forEach { d ->
+            Upcoming(d.title + (d.ownerName?.let { " · $it" } ?: ""), d.dueLabel ?: "")
+        }
+        else {
+            inc.lane("CARE")?.headline?.let { Upcoming(it, "치료·회복 에이전트") }
+            inc.lane("PREVENT")?.headline?.let { Upcoming(it, "예방 에이전트") }
+            Upcoming("매주 회복 리포트", "어머님이 누른 약·몸 상태·재활 기록으로")
+        }
+    }
+    if (last || sel == names.size - 2) inc.rehab?.let { RehabCard(it) }
+    if (last) GrayBtn("회복과 예방 보기", nav.prevent)
+}
+
+@Composable
+private fun Upcoming(title: String, sub: String) = Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    Text("·", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Blue, modifier = Modifier.width(16.dp))
+    Column(Modifier.weight(1f)) {
+        Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 21.sp)
+        if (sub.isNotBlank()) Text(sub, fontSize = 13.sp, color = C.Gray, lineHeight = 19.sp)
+    }
+}
+
+@Composable
+private fun Done(text: String) = Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    Text("✓", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.GreenInk)
+    Gap(8.dp)
+    Text(text, fontSize = 15.sp, color = C.Sub, lineHeight = 21.sp, modifier = Modifier.weight(1f))
 }
 
 /** 인지장애: 센터에 전화로 예약한 뒤 날짜를 남긴다 → 검진 마감·동행 담당 */

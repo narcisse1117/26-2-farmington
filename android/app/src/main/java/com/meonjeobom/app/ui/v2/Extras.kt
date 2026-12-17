@@ -643,7 +643,7 @@ fun FormsScreen(onBack: () -> Unit) {
 }
 
 
-/** 복약표와 식약처 DUR 대조 (치료·회복 에이전트). 주의 문구는 자녀 화면에만 */
+/** 복약표와 식약처 DUR 병용금기 대조 (치료·회복 에이전트). 주의 문구는 자녀 화면에만. 노인주의는 서버에만 두고 화면엔 안 보임 */
 @Composable
 private fun MedicationCard() {
     var view by remember { mutableStateOf<com.meonjeobom.app.data.MedView?>(null) }
@@ -656,7 +656,9 @@ private fun MedicationCard() {
         val v = view
         if (v == null) { P(off ?: "불러오는 중…", 13); return@Card }
         v.schedule.filterValues { it.isNotEmpty() }.forEach { (slot, list) -> KeyValue(slot, list.joinToString(" · "), C.Gray) }
-        if (v.check.pairs.isEmpty() && v.check.elderly.isEmpty()) P("식약처 DUR 목록에 걸리는 약이 없어요", 13, C.GreenInk)
+        // 노인주의(약 하나)는 처방할 때 의사·약사가 이미 DUR로 확인한 것이라 보여 주지 않는다.
+        // 병원이 달라 서로 모를 수 있는 '함께 드시면 안 되는 조합'만 보여 준다.
+        if (v.check.pairs.isEmpty()) P("함께 드시면 안 되는 조합은 없어요", 13, C.GreenInk)
         v.check.pairs.forEach { p ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.RedBg).padding(10.dp)) {
                 Text("함께 드시면 안 되는 조합", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.RedInk)
@@ -664,13 +666,7 @@ private fun MedicationCard() {
                 if (p.why.isNotBlank()) Text(p.why, fontSize = 12.sp, color = C.Sub, lineHeight = 18.sp)
             }
         }
-        v.check.elderly.forEach { c ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(C.OrangeBg).padding(10.dp)) {
-                Text("노인주의 · ${c.med} (${c.ingredient})", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.OrangeInk)
-                Text(c.why.take(120), fontSize = 12.sp, color = C.Sub, lineHeight = 18.sp)
-            }
-        }
         P("어머니께는 보이지 않아요 · 진단이 아니라 다음 진료 때 의사·약사에게 여쭤볼 것이에요", 12, C.Dim)
-        SourceChip(if (v.check.live) "식약처 DUR (병용금기 실시간)" else "식약처 DUR 노인주의 목록")
+        SourceChip(if (v.check.live) "식약처 DUR 병용금기 (실시간)" else "식약처 DUR 병용금기")
     }
 }
