@@ -21,7 +21,7 @@ steps:
   - id: care
     agent: CARE
     needs: [first]
-    tools: [homecareCenters]
+    tools: [homecareCenters, brainPlan]          # 두뇌 체조 하루 3문제 + 점수 추세 (계획서 표 8 ① 치료·회복)
   - id: cost
     agent: COST
     needs: [first]

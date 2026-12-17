@@ -539,6 +539,7 @@ fun RecoveryTab(inc: Incident?, open: (String) -> Unit) {
         H("회복 관리", 20)
         P(if (inc?.dischargeDate != null) "퇴원 예정 ${monthDay(inc.dischargeDate)}" else if (inc != null) "${inc.typeLabel} · 대응 중" else "어머님 '오늘 할 일' 기록이 여기에 모여요")
         MedicationCard()
+        BrainReportCard()
         Card {
             H("회복 경과 리포트 · 최근 7일")
             val r = report
@@ -800,3 +801,31 @@ private fun MedicationCard() {
         SourceChip(if (v.check.live) "식약처 DUR 병용금기 (실시간)" else "식약처 DUR 병용금기")
     }
 }
+
+/** 자녀: 두뇌 체조 점수 추세 (코드 채점 · 진단 아님) */
+@Composable
+private fun BrainReportCard() {
+    var r by remember { mutableStateOf<com.meonjeobom.app.data.BrainReport?>(null) }
+    LaunchedEffect(Unit) { runCatching { IncidentStore.api.brainReport(Session.seniorId) }.onSuccess { r = it } }
+    val rep = r ?: return
+    if (rep.days.isEmpty()) return
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            H("두뇌 체조 · 최근 7일", 16)
+            Spacer(Modifier.weight(1f))
+            Chip("평균 ${rep.average}/3", if (rep.flag != null) Tone.ORANGE else Tone.BLUE)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
+            rep.days.forEach { d ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.fillMaxWidth().height((12 + d.score * 14).dp).clip(RoundedCornerShape(6.dp)).background(if (d.example) C.BlueLine else C.Blue))
+                    Text(java.time.LocalDate.parse(d.date).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.KOREAN), fontSize = 11.sp, color = C.Gray)
+                }
+            }
+        }
+        P(rep.trend, 14, C.Ink)
+        rep.flag?.let { P(it, 14, C.OrangeInk) }
+        rep.note?.let { P(it, 12, C.Dim) }
+    }
+}
+

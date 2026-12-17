@@ -48,6 +48,7 @@ public class ToolBox {
         tools.put("painRecheck", this::painRecheck);
         tools.put("lastLocation", this::lastLocation);
         tools.put("dementiaCost", this::dementiaCost);
+        tools.put("brainPlan", this::brainPlan);
         tools.put("voucherGuide", this::voucherGuide);
         tools.put("socialPrograms", this::socialPrograms);
         tools.put("afterFoundCare", this::afterFoundCare);
@@ -691,6 +692,23 @@ public class ToolBox {
         f.add(new Finding("치매로 진단받으면 치료관리비 월 " + man(monthly) + " 한도 → 1년이면 최대 " + man(year) + " (약값·진료비 본인부담분)", Source.of("국민건강보험공단 · 중앙치매센터")));
         f.add(new Finding("실제 검사비는 병원마다 달라요 · 영수증이 오면 지원 한도와 맞춰 다시 볼게요", Source.of("비용 규칙표")));
         return new Result("검사비 지원 최대 " + man(exam) + " · 진단 뒤 치료관리비 1년 최대 " + man(year) + " (소득 확인 필요)", f);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.recovery.BrainTraining brain;
+
+    /** 치료·회복 (인지장애): 두뇌 체조 하루 3문제를 켜고, 기록이 있으면 점수 추세를 (코드 채점, 진단 아님) */
+    Result brainPlan(Incident inc) {
+        List<Finding> f = new ArrayList<>();
+        Source src = Source.of("함께이음 두뇌 체조 (코드가 문제·채점)");
+        f.add(new Finding("두뇌 체조 하루 3문제 · 날짜 감각·셈·낱말 분류 · 부모님 앱 '두뇌 체조'에서 · 점수는 가족 회복 탭에", src));
+        if (brain == null) return new Result("두뇌 체조(하루 3문제)를 켰어요", f);
+        var r = brain.report(inc.senior.id(), 7);
+        if (!r.days().isEmpty()) {
+            f.add(new Finding("최근 7일 " + r.days().size() + "번 · 평균 " + r.average() + "/3점 · " + r.trend(), src));
+            if (r.flag() != null) f.add(new Finding(r.flag(), Source.of("중앙치매센터 · 치매안심센터")));
+        }
+        f.add(new Finding("점수는 진단이 아니에요 · 매일 하는 습관이 목적이에요", src));
+        return new Result("두뇌 체조(하루 3문제)를 켰어요" + (r.days().isEmpty() ? "" : " · " + r.trend()), f);
     }
 
     /** 비용 (심리고립): 고독사 예방·사회활동에 쓸 수 있는 정부 지원을 복지로 서비스로 (계획서 표 8 ⑤). 금액이 없는 서비스라 이름·대상만 */

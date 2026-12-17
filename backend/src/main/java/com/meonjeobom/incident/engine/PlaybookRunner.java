@@ -110,7 +110,7 @@ public class PlaybookRunner {
             Map.entry("erMedNote", "응급실에 알릴 약 (DUR)"), Map.entry("cognitiveNow", "지금 판단 (섬망·치매)"),
             Map.entry("caregiverPlan", "간병 길 (간호·간병통합·긴급돌봄·개인 간병인)"),
             Map.entry("painRecheck", "'아파요' 다시 보기"), Map.entry("lastLocation", "마지막 위치 (위치 공유, 가족만)"),
-            Map.entry("dementiaCost", "치매 검사비·치료관리비 지원"), Map.entry("voucherGuide", "고립 예방 정부 지원"), Map.entry("socialPrograms", "고립·안부·마음건강 프로그램"),
+            Map.entry("dementiaCost", "치매 검사비·치료관리비 지원"), Map.entry("brainPlan", "두뇌 체조 (점수 추세)"), Map.entry("voucherGuide", "고립 예방 정부 지원"), Map.entry("socialPrograms", "고립·안부·마음건강 프로그램"),
             Map.entry("afterFoundCare", "찾은 뒤 마음 돌보기"), Map.entry("shareGuide", "대처법 형제 공유"), Map.entry("hyodoPlan", "효도 알림"), Map.entry("followUpRole", "역할 하나 더"));
 
     private void exec(Incident inc, Step s, List<String> from) {

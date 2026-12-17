@@ -12,6 +12,24 @@ public class RecoveryController {
     private final RecoveryService recovery;
     private final com.meonjeobom.medication.Medications medications;
     private final com.meonjeobom.incident.data.Profiles profiles;
+    private final com.meonjeobom.recovery.BrainTraining brain;
+
+    /** 두뇌 체조 (부모님): 오늘 3문제 · 답하기. 채점은 코드 */
+    @GetMapping("/senior/{seniorId}/brain")
+    public com.meonjeobom.recovery.BrainTraining.Today brainToday(@PathVariable long seniorId) { return brain.today(seniorId); }
+
+    public record BrainAnswer(String questionId, String choice) {}
+
+    @PostMapping("/senior/{seniorId}/brain")
+    public com.meonjeobom.recovery.BrainTraining.Answer brainAnswer(@PathVariable long seniorId, @RequestBody BrainAnswer b) {
+        return brain.answer(seniorId, b.questionId(), b.choice());
+    }
+
+    /** 두뇌 체조 (자녀): 최근 점수와 추세 (진단 아님) */
+    @GetMapping("/guardian/parents/{seniorId}/brain")
+    public com.meonjeobom.recovery.BrainTraining.Report brainReport(@PathVariable long seniorId, @RequestParam(defaultValue = "7") int days) {
+        return brain.report(seniorId, Math.max(1, Math.min(days, 30)));
+    }
 
     public record MedView(java.util.Map<String, java.util.List<String>> schedule, com.meonjeobom.medication.Medications.Check check) {}
 

@@ -316,6 +316,8 @@ fun ParentTodayTab(onSos: () -> Unit) {
             }
         }
 
+        BrainCard()
+
         // 몸 상태 (서버 값: 좋아요·보통·아파요)
         val feel = now?.feel
         Card(color = C.Bg, border = C.Line) {
@@ -483,3 +485,37 @@ fun ParentStatusScreen(onBack: (() -> Unit)?) {
         }
     }
 }
+
+/** 부모님 '두뇌 체조': 하루 3문제, 세 가지 중 고르기. 맞았는지는 서버 코드가 알려 준다 */
+@Composable
+private fun BrainCard() {
+    val scope = rememberCoroutineScope()
+    var t by remember { mutableStateOf<com.meonjeobom.app.data.BrainToday?>(null) }
+    var say by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { runCatching { IncidentStore.api.brainToday(Session.seniorId) }.onSuccess { t = it } }
+    val today = t ?: return
+    Card(color = C.Bg, border = C.Line) {
+        Row {
+            Text("두뇌 체조", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Sub, modifier = Modifier.weight(1f))
+            Text(if (today.done) "오늘 ${today.correct.size}/3 맞힘" else "하루 3문제", fontSize = 15.sp, color = C.Gray)
+        }
+        val q = today.questions.firstOrNull { it.id !in today.answered.keys }
+        if (q == null) {
+            H("오늘 체조를 마쳤어요", 20)
+            P("내일 새 문제가 나와요", 16, C.Sub)
+        } else {
+            P(q.kind, 14, C.Gray)
+            H(q.text, 21)
+            q.options.forEach { o ->
+                Btn(o, {
+                    scope.launch {
+                        runCatching { IncidentStore.api.brainAnswer(Session.seniorId, body("questionId" to q.id, "choice" to o)) }
+                            .onSuccess { t = it.today; say = it.say }
+                    }
+                }, bg = C.Card, fg = C.Ink, border = C.Line, height = 56.dp, fontSize = 19)
+            }
+        }
+        say?.let { P(it, 16, C.GreenInk) }
+    }
+}
+

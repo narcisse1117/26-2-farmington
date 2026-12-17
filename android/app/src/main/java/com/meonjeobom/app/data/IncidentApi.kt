@@ -127,6 +127,12 @@ data class FormDraft(
     val basis: List<FormBasis>? = null,
 )
 data class FormBasis(val text: String, val source: String, val link: String?)
+/** 두뇌 체조: 문제·정답·채점은 서버 코드. 점수는 진단이 아니다 */
+data class BrainQuestion(val id: String, val kind: String, val text: String, val options: List<String>)
+data class BrainToday(val date: String, val questions: List<BrainQuestion>, val answered: Map<String, String>, val correct: Set<String>, val done: Boolean, val note: String?)
+data class BrainAnswerResult(val correct: Boolean, val right: String, val say: String, val today: BrainToday)
+data class BrainDayScore(val date: String, val score: Int, val example: Boolean)
+data class BrainReport(val days: List<BrainDayScore>, val average: Double, val trend: String, val flag: String?, val note: String?)
 /** 완료 보고서 (가족만): 다섯 에이전트가 한 일을 차례로 */
 data class ReportSection(val agent: String, val title: String, val lines: List<String>)
 data class IncidentReport(val incidentId: Long, val title: String, val createdAt: String?, val sections: List<ReportSection>, val note: String?)
@@ -261,6 +267,15 @@ interface IncidentService {
     /** 맡기기: 가족 승인 → 행정 에이전트가 대신 보냄 (시연) */
     @POST("api/guardian/incidents/{id}/forms/{formId}/approve")
     suspend fun formApprove(@Path("id") id: Long, @Path("formId") formId: String, @Body body: Json): List<FormDraft>
+
+    @GET("api/senior/{seniorId}/brain")
+    suspend fun brainToday(@Path("seniorId") seniorId: Long): BrainToday
+
+    @POST("api/senior/{seniorId}/brain")
+    suspend fun brainAnswer(@Path("seniorId") seniorId: Long, @Body body: Json): BrainAnswerResult
+
+    @GET("api/guardian/parents/{seniorId}/brain")
+    suspend fun brainReport(@Path("seniorId") seniorId: Long, @Query("days") days: Int = 7): BrainReport
 
     /** 완료 보고서 */
     @GET("api/guardian/incidents/{id}/report")
