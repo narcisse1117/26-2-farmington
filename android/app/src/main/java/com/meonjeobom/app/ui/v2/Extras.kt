@@ -407,7 +407,7 @@ private fun mark(on: Boolean) = if (on) "✓" else "✕"
 fun FallScreen(onBack: () -> Unit, onConfirmed: () -> Unit) {
     val context = LocalContext.current
     Page(bottom = {
-        Btn("119 연결", { dial(context, "119") }, bg = C.Red)
+        Btn("119 전화", { dial(context, "119") }, bg = C.Red)
         RowGap {
             Btn("확인됨 (사고)", { IncidentStore.report("FRACTURE", "워치가 넘어지신 것을 감지했고 응답이 없어요", null, onConfirmed) }, Modifier.weight(1f), bg = C.Ink)
             GrayBtn("오경보", onBack, Modifier.weight(1f))
@@ -537,7 +537,7 @@ fun RecoveryTab(inc: Incident?, open: (String) -> Unit) {
     }
     TabBody {
         H("회복 관리", 20)
-        P(if (inc?.dischargeDate != null) "퇴원 예정 ${monthDay(inc.dischargeDate)}" else if (inc != null) "${inc.typeLabel} · 대응 중" else "어머님 '오늘 할 일' 기록이 여기에 모여요")
+        P(if (inc?.dischargeDate != null) "퇴원 예정 ${monthDay(inc.dischargeDate)}" else if (inc != null) "${inc.typeLabel} · 대응 중" else "어머니 '오늘 할 일' 기록이 여기에 모여요")
         MedicationCard()
         BrainReportCard()
         Card {
@@ -618,7 +618,7 @@ fun HomeCheckScreen(onBack: () -> Unit) {
         runCatching { IncidentStore.api.saveHomeCheck(Session.seniorId, mapOf(id to yes)) }.onSuccess { r = it; message = null }
             .onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
     }
-    Page("집 낙상 위험 점검", onBack, "어머님 집을 떠올리며 그렇다·아니다만 눌러 주세요. 점수와 고칠 곳은 서버가 계산해요") {
+    Page("집 낙상 위험 점검", onBack, "어머니 집을 떠올리며 그렇다·아니다만 눌러 주세요. 점수와 고칠 곳은 서버가 계산해요") {
         if (message != null) P(message!!, 14, C.RedInk)
         val res = r ?: run { P("불러오는 중…"); return@Page }
         Card(color = if (res.level == "위험") C.RedBg else if (res.level == "주의") C.OrangeBg else C.BlueBg2) {
@@ -743,7 +743,7 @@ fun FormsScreen(onBack: () -> Unit) {
                     H(f.title, 16)
                     Spacer(Modifier.weight(1f))
                     when {
-                        f.sentBy != null -> Chip("${f.sentBy} 맡김 · 대행 전송", Tone.BLUE)
+                        f.sentBy != null -> Chip("${f.sentBy} 요청 · 대신 보냄(시연)", Tone.BLUE)
                         f.submittedBy != null -> Chip("${f.submittedBy} 냄", Tone.GREEN)
                         else -> Chip(f.deadline, Tone.ORANGE)
                     }
@@ -774,7 +774,7 @@ fun FormsScreen(onBack: () -> Unit) {
                     }
                 }
                 if (f.sentBy != null) P("행정 에이전트가 ${f.office.substringBefore(" ")} 앞으로 대신 보냈어요 · 접수번호 ${f.receipt ?: "-"} (시연: 실제 기관에는 안 나가요)", 13, C.Blue)
-                if (f.sentBy == null && f.submittedBy == null) SmallBtn("맡기기 (행정 에이전트가 대신 보내기 · 시연)", {
+                if (f.sentBy == null && f.submittedBy == null) SmallBtn("행정 에이전트에게 대신 보내기 (시연)", {
                     scope.launch {
                         runCatching { IncidentStore.api.formApprove(id!!, f.formId, body("guardianId" to me)) }
                             .onSuccess { forms = it; message = null }.onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
@@ -788,7 +788,7 @@ fun FormsScreen(onBack: () -> Unit) {
                 }, Modifier.fillMaxWidth(), primary = false)
             }
         }
-        P("'맡기기'는 시연이라 실제 기관에는 나가지 않아요. 실제 대리 신청은 기관 전자신청과 본인 인증이 있어야 해요.", 12, C.Dim)
+        P("'대신 보내기'는 시연이라 실제 기관에는 나가지 않아요. 실제 대리 신청은 기관 전자신청과 본인 인증이 있어야 해요.", 12, C.Dim)
     }
 }
 

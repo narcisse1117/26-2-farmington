@@ -42,6 +42,10 @@ interface MeonjeobomService {
     @POST("api/senior/{seniorId}/sos")
     suspend fun sos(@Path("seniorId") seniorId: Long): Map<String, Any>
 
+    /** '괜찮아요': 생존 신호로 남고 자녀 가족 피드에 한 줄 간다 */
+    @POST("api/senior/{seniorId}/ok")
+    suspend fun ok(@Path("seniorId") seniorId: Long): Map<String, Any>
+
     @GET("api/guardian/parents/{seniorId}/status")
     suspend fun parentStatus(@Path("seniorId") seniorId: Long): ParentStatus
 

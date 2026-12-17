@@ -106,6 +106,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
                 "forms" -> FormsScreen(onBack = back)
                 "report" -> IncidentReportScreen(onBack = back)
                 "detail" -> IncidentDetailScreen(onBack = back, open = { if (it == "timeline") go(Routes.TIMELINE) else incidentNav.open(it) })
+                "agents" -> IncidentDetailScreen(onBack = back, open = { if (it == "timeline") go(Routes.TIMELINE) else incidentNav.open(it) }, initialTab = 2)
                 "healthEdit" -> OnboardHealthScreen(onBack = back, onNext = back, edit = true)
                 "insuranceEdit" -> OnboardInsuranceScreen(onBack = back, onNext = back, edit = true)
                 "alerts" -> AlertsScreen(onBack = back)

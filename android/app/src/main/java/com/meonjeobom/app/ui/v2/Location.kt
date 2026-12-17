@@ -249,7 +249,7 @@ fun ParentMapScreen(onBack: () -> Unit) {
             m == null -> P("불러오는 중…", 15)
             !m.visible -> Card(color = C.ChipBg) {
                 H(m.message ?: "볼 수 없어요", 17)
-                P("위치 공유는 어머님 폰에서만 켜고, 보여 줄 자녀도 어머님이 골라요.", 15, C.Sub)
+                P("위치 공유는 어머니 폰에서만 켜고, 보여 줄 자녀도 어머니가 골라요.", 15, C.Sub)
             }
             else -> {
                 Box(Modifier.fillMaxWidth().height(380.dp).clip(RoundedCornerShape(20.dp))) { OsmMap(m) }
@@ -275,7 +275,7 @@ fun ParentMapScreen(onBack: () -> Unit) {
                 Card(color = C.BlueBg) {
                     H("같이 보는 가족", 16)
                     P(m.viewerNames.joinToString(" · ").ifEmpty { "없음" }, 15, C.Sub)
-                    P("어머님이 고른 자녀에게만 똑같이 보여요", 13)
+                    P("어머니가 고른 자녀에게만 똑같이 보여요", 13)
                 }
             }
         }

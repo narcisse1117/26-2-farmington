@@ -21,7 +21,7 @@ object SosSender {
         _result.value = "신고를 보내는 중…"
         scope.launch {
             _result.value = runCatching { Api.service.sos(seniorId); "신고를 보냈어요" }
-                .getOrElse { "서버 연결 실패 (TODO: 재전송)" }
+                .getOrElse { "보내지 못했어요 · 아래 '119 전화'를 눌러 주세요" }
         }
     }
 }

@@ -486,7 +486,7 @@ fun OnboardParentScreen(onBack: () -> Unit, onNext: () -> Unit) {
         P("목록에서 골라야 가까운 응급실·지구대·센터를 정확히 찾아요. 동·호수는 넣지 않아요.", 13)
         Label("어머니 전화번호")
         Field(phone, { phone = digits(it, 11) }, "010-1234-5678", keyboard = KeyboardType.Phone)
-        P("AI 안부전화를 이 번호로 걸어요. 시연에서는 등록된 시연 가구(김순자 어머님)로 이어져요.", 13)
+        P("AI 안부전화를 이 번호로 걸어요. 시연에서는 등록된 시연 가구(김순자 어머니)로 이어져요.", 13)
     }
 }
 
@@ -730,6 +730,6 @@ fun ParentConfirmScreen(onYes: () -> Unit, onNo: () -> Unit) {
                 }
             }
         }
-        P("맞으면 이 세 사람에게만 어머님 소식이 가요.", 16)
+        P("맞으면 이 세 사람에게만 어머니 소식이 가요.", 16)
     }
 }

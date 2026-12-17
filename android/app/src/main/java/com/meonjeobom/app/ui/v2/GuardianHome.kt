@@ -91,7 +91,8 @@ fun GuardianShell(startTab: Int, nav: IncidentNav, onAlarm: () -> Unit, onLogout
         Box(Modifier.fillMaxWidth().height(1.dp).background(C.Line))
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 8.dp)) {
             tabLabels.forEachIndexed { i, label ->
-                val color = if (tab == i) C.Blue else C.Gray
+                // 사고가 열려 있으면 '사고' 탭을 빨갛게 (다른 탭에 있어도 보이게)
+                val color = if (tab == i) C.Blue else if (i == 1 && inc != null) C.Red else C.Gray
                 Column(Modifier.weight(1f).clickable { tab = i }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(tabIcons[i], contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
                     Text(label, fontSize = 12.sp, color = color, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal)
@@ -192,7 +193,7 @@ fun AlarmScreen(onStart: () -> Unit, onBack: () -> Unit) {
     val me by Session.guardianId.collectAsState()
     Page(bottom = {
         Btn("어머니께 전화", { dial(context, "") })
-        Btn("119에 전화", { dial(context, "119") }, bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE))
+        Btn("119 전화", { dial(context, "119") }, bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE))
         GrayBtn("사고 대응 시작하기", onStart)
     }) {
         Card(color = C.Red, pad = 22.dp) {
@@ -299,7 +300,7 @@ private fun Checklist(title: String, items: List<String>) {
     }
 }
 
-/** 말벗 봄이가 전한 말: 어머님이 '전해 줘'라고 하신 말 · 긴급 · 7일 추세 관찰 (최근 3개) */
+/** 말벗 봄이가 전한 말: 어머니가 '전해 줘'라고 하신 말 · 긴급 · 7일 추세 관찰 (최근 3개) */
 @Composable
 private fun BuddyNotesCard() {
     var notes by remember { mutableStateOf<List<com.meonjeobom.app.data.BuddyRelay>>(emptyList()) }
@@ -313,7 +314,7 @@ private fun BuddyNotesCard() {
     Card(color = C.BlueBg) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("말벗 봄이가 전해요", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
-            Text("어머님이 전해 달라고 하신 말", fontSize = 12.sp, color = C.Gray)
+            Text("어머니가 전해 달라고 하신 말", fontSize = 12.sp, color = C.Gray)
         }
         notes.take(3).forEach { n ->
             Spacer(Modifier.height(4.dp))
