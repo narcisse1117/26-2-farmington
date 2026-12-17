@@ -10,7 +10,7 @@
 3. `google-services.json` 다운로드 → **앱 팀원에게만** 드라이브로 (`android/app/`에 두고 커밋하지 않음)
 4. Authentication → 시작하기 → 로그인 방법 → **전화** 사용 설정
    - 시연용: 전화 → "테스트용 전화번호"에 `+82 10-0000-0101` / `000000` 처럼 넣으면 문자가 안 가고 바로 된다
-5. 프로젝트 설정 → 서비스 계정 → **새 비공개 키 생성** → JSON 파일 (서버용. 채팅·단톡방에 올리지 않는다)
+5. 프로젝트 설정 → 서비스 계정 → **새 비공개 키 생성** → JSON 파일 (서버용. 채팅·단톡방에 올리지 않는다). 조직 정책으로 막혀 있으면 아래 '키 파일을 만들 수 없을 때'
 
 ## 2. 서버 (VM)
 
@@ -22,6 +22,22 @@ gcloud compute ssh meonjeobom --zone asia-northeast3-a --command "sudo mkdir -p 
 ```
 
 `.env`에 한 줄: `FIREBASE_CREDENTIALS=/opt/meonjeobom/secrets/firebase-admin.json` → 재시작. 대시보드 개발자 도구에 "푸시 켜짐"이 뜨면 된다.
+
+### 키 파일을 만들 수 없을 때 (조직 정책 `iam.disableServiceAccountKeyCreation`)
+
+키 파일 없이 VM에 붙은 서비스 계정으로 쓴다. 키가 새어 나갈 일이 없어 이쪽이 더 안전하다. Cloud Shell에서:
+
+```
+PROJECT=$(gcloud config get-value project)
+SA=$(gcloud compute instances describe meonjeobom --zone asia-northeast3-a --format='value(serviceAccounts[0].email)')
+gcloud services enable fcm.googleapis.com
+gcloud projects add-iam-policy-binding $PROJECT --member="serviceAccount:$SA" --role=roles/firebasecloudmessaging.admin
+gcloud compute instances stop meonjeobom --zone asia-northeast3-a
+gcloud compute instances set-service-account meonjeobom --zone asia-northeast3-a --service-account $SA --scopes cloud-platform
+gcloud compute instances start meonjeobom --zone asia-northeast3-a   # 고정 IP라 주소는 그대로
+```
+
+`.env`에 `FIREBASE_CREDENTIALS=adc` (Firebase 프로젝트가 VM 프로젝트와 다르면 `FIREBASE_PROJECT_ID=<Firebase 프로젝트 ID>`도, 이때 위 역할은 그 Firebase 프로젝트에 준다) → 재배포.
 
 ## 3. 앱 (팀원)
 

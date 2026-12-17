@@ -308,12 +308,14 @@ object Session {
         set(v) { prefs?.edit()?.putBoolean("notify", v)?.apply() }
 
     private var prefs: android.content.SharedPreferences? = null
+    private var appContext: android.content.Context? = null
 
 
     /** 앱을 다시 켜도 로그인한 역할로 바로 들어가게 폰에 적어 둔다 */
     fun init(context: android.content.Context) {
         val p = context.getSharedPreferences("session", android.content.Context.MODE_PRIVATE)
         prefs = p
+        appContext = context.applicationContext
         guardianId.value = p.getLong("guardianId", 101L)
         myName = p.getString("name", "김민지") ?: "김민지"
     }
@@ -321,7 +323,10 @@ object Session {
     /** "guardian" · "parent" · 아직 가입 전이면 null */
     fun role(): String? = prefs?.getString("role", null)
 
-    fun signIn(role: String) { prefs?.edit()?.putString("role", role)?.putString("name", myName)?.apply() }
+    fun signIn(role: String) {
+        prefs?.edit()?.putString("role", role)?.putString("name", myName)?.apply()
+        appContext?.let { Push.register(it) }
+    }
 
     fun setGuardian(id: Long) {
         guardianId.value = id

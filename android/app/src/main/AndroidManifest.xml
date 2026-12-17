@@ -23,6 +23,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 푸시(FCM): 토큰이 바뀌면 서버에 다시 등록, 앱을 켜 둔 동안 온 알림도 띄운다 -->
+        <service
+            android:name=".data.PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="incident" />
         <!-- 약 봉투 사진: 카메라 앱에 저장 자리를 빌려준다 -->
         <provider
             android:name="androidx.core.content.FileProvider"

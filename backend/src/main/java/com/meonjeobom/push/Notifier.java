@@ -80,6 +80,10 @@ public class Notifier {
         Guardian author = inc.family.stream().filter(g -> g != null && g.name().equals(item.who())).findFirst().orElse(null);
         List<Long> everyone = inc.family.stream().filter(Objects::nonNull).map(Guardian::id).toList();
         List<Long> others = author == null ? everyone : everyone.stream().filter(id -> id != author.id()).toList();
+        if (index == 0 && item.text().endsWith("사고 대응을 열었어요") && com.meonjeobom.incident.IncidentService.CALL_WATCH.equals(item.who()))
+            // 안부전화 에이전트가 연 사고: 119가 먼저. 들은 증상은 잠금 화면에 띄우지 않는다
+            return new Plan(everyone, new PushSender.Push(senior + " · 응급 신호",
+                    "AI 안부전화에서 위험 신호를 들었어요. 부모님께 119를 먼저 안내했어요 · 바로 연락해 보세요", tag, data));
         if (index == 0 && item.text().endsWith("사고 대응을 열었어요")) {
             String body = (author != null ? author.name() + "님이 " : item.who() + "에서 ") + inc.type().label + " 사고 대응을 열었어요. 할 일을 확인해 주세요";
             return new Plan(others, new PushSender.Push(senior + " · " + inc.type().label, body, tag, data));

@@ -23,7 +23,7 @@ import com.meonjeobom.app.data.Incident
  * 사고 알림: 새 사고가 열리면 (부모님 '도와주세요', 안부전화 무응답, 가족이 연 사고) 휴대폰 알림을 한 번 띄운다.
  * 앱 안의 긴급 화면(AlarmScreen)은 GuardianShell이 따로 띄운다. 이건 앱을 내려 둔 자녀도 알게 하려는 것.
  *
- * 아직 FCM이 없어서 IncidentStore가 2초마다 서버에 묻는 동안만 온다. 앱을 완전히 끄면 오지 않는다 (FCM을 붙이면 해결).
+ * 앱을 켜 둔 동안은 IncidentStore가 2초마다 서버에 묻고, 앱을 꺼 두면 서버 푸시(FCM, PushService)가 온다.
  */
 
 private const val CHANNEL_ID = "incident"
@@ -45,6 +45,7 @@ fun AskNotificationPermission() {
 /** 왜 알리는지 한 문장 */
 private fun reason(i: Incident): String = when {
     i.openedBy == "부모님 앱" -> "${i.seniorName}님이 '도와주세요'를 누르셨어요."
+    i.openedBy == "안부전화 에이전트" -> "AI 안부전화에서 위험 신호를 들었어요. ${i.seniorName}님께 119를 먼저 안내했어요."
     i.openedBy == "AI 안부전화" -> "${i.seniorName}님이 안부전화를 계속 받지 않으세요."
     else -> "${i.openedBy ?: "가족"}님이 사고 대응을 시작했어요 · ${i.typeLabel}"
 }

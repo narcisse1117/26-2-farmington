@@ -13,6 +13,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// 푸시(FCM): Firebase 콘솔에서 받은 google-services.json 을 app/ 에 둔 사람만 켠다 (커밋 안 됨).
+// 파일이 없으면 푸시 없이 그대로 빌드되고, 앱은 지금처럼 2초 폴링으로 사고를 알린다.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 android {
     namespace = "com.meonjeobom.app"
     compileSdk = 36
@@ -57,5 +61,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition-korean:16.0.1")
     // 자녀 앱 부모님 위치 지도 (OpenStreetMap 기반, 키 필요 없음)
     implementation("org.osmdroid:osmdroid-android:6.1.20")
+    // 푸시 알림 (앱을 꺼 둬도 사고 알림이 오게)
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-messaging")
     debugImplementation(libs.androidx.ui.tooling)
 }

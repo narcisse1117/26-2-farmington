@@ -21,7 +21,7 @@
 | 앱 다시 열 때 | GET | /api/auth/me | (토큰) → 위와 같은 모양에서 `token`만 빠짐. 401이면 로그인 화면으로 |
 | 로그아웃 | POST | /api/auth/logout | (토큰) `{"deviceToken"?}` → `{ok}`. 이 기기 푸시도 끊음 |
 | Firebase 전화 인증 | POST | /api/auth/firebase | `{"idToken"}` (앱이 Firebase SDK로 문자 인증 뒤 `user.getIdToken()`) → verify 와 같음. 서버에 Firebase 키가 없으면 503 |
-| 푸시 받을 기기 | PUT | /api/auth/device | (자녀·부모님 토큰) `{"token":"<FCM 등록 토큰>"}` → `{ok, push}`. 로그인 직후와 `onNewToken` 때마다 |
+| 푸시 받을 기기 | PUT | /api/auth/device | (자녀·부모님 토큰) `{"token":"<FCM 등록 토큰>"}` → `{ok, push}`. 로그인 직후와 `onNewToken` 때마다. 로그인 토큰을 아직 안 쓰는 시연(`AUTH_REQUIRED=false`)에서는 토큰 없이 `{"token", "guardianId"}` 또는 `{"token", "seniorId"}` (없는 번호면 400, 둘 다 없으면 401) |
 
 - `kind`: `GUARDIAN` 가입한 자녀 → 홈으로 · `PHONE` 인증만 함 → 이름 입력 후 `POST /api/accounts/guardians` (같은 토큰으로, **인증한 번호로만**. 가입하면 그 토큰이 자녀 토큰이 된다) · `SENIOR` 부모님 폰
 - 부모님 폰은 문자 인증 대신 자녀가 알려 준 **연결 번호 네 자리**로 들어온다: `POST /api/accounts/seniors/link` 응답의 `token`을 저장. 연결 번호는 **한 번만** 쓸 수 있다. 폰을 바꾸면 자녀 앱에서 `POST /api/accounts/guardians/{guardianId}/parents/{seniorId}/link-code`로 새 번호를 받는다
@@ -47,7 +47,7 @@
 
 서버가 사고 진행에 맞춰 자녀 기기로 보낸다. 앱은 알림 채널 `incident`(중요도 높음)를 만들어 둔다.
 
-- 보내는 때: 사고가 열림(연 사람 빼고) · 가족 조율 에이전트의 말(역할 나눔·다시 제안·결정 필요·확정·연락 사다리, 모두에게) · 가족이 한 일·쓴 말(그 사람 빼고)
+- 보내는 때: 사고가 열림(연 사람 빼고. 안부전화 에이전트가 열면 모두에게 `"… · 응급 신호"`, 본문은 119를 먼저 안내했다는 말만이고 들은 증상은 넣지 않음) · 가족 조율 에이전트의 말(역할 나눔·다시 제안·결정 필요·확정·연락 사다리, 모두에게) · 가족이 한 일·쓴 말(그 사람 빼고)
 - 안 보내는 것: 치료·비용·행정·예방 에이전트 결과 (금액·병명이 잠금 화면에 뜨지 않게, 앱에서 본다)
 - 모양: `notification {title:"김순자 어머님 · 가족 조율", body}` + `data {kind:"INCIDENT", incidentId, seniorId}`. 같은 사고는 Android `tag` `incident-{id}`로 앞 알림을 바꿔 쓴다. 누르면 `incidentId`의 사고 화면으로
 - 앱을 지운 기기 토큰은 서버가 알아서 지운다

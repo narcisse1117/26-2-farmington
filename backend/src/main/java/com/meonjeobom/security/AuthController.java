@@ -33,13 +33,15 @@ public class AuthController {
     private final com.meonjeobom.push.PhoneTokenVerifier firebase;
     private final com.meonjeobom.push.Devices devices;
     private final com.meonjeobom.push.PushSender push;
-    private final boolean showCode, demoLogin;
+    private final boolean showCode, demoLogin, authRequired;
     private final Throttle perPhone = new Throttle(5, 3600);   // 한 번호에 한 시간 5통
     private final Throttle perIp = new Throttle(30, 3600);     // 한 주소에서 한 시간 30통
 
     public AuthController(PhoneCodes codes, Sessions sessions, java.util.Optional<CodeSender> sender, AccountService accounts, Profiles profiles,
                           com.meonjeobom.push.PhoneTokenVerifier firebase, com.meonjeobom.push.Devices devices, com.meonjeobom.push.PushSender push,
-                          @Value("${auth.show-code:false}") boolean showCode, @Value("${demo.login:false}") boolean demoLogin) {
+                          @Value("${auth.show-code:false}") boolean showCode, @Value("${demo.login:false}") boolean demoLogin,
+                          @Value("${auth.required:false}") boolean authRequired) {
+        this.authRequired = authRequired;
         this.firebase = firebase;
         this.devices = devices;
         this.push = push;
@@ -58,7 +60,8 @@ public class AuthController {
 
     public record FirebaseRequest(String idToken) {}
 
-    public record DeviceRequest(String token) {}
+    /** guardianId·seniorId: 앱이 로그인 토큰을 아직 안 쓰는 시연(auth.required=false)에서만 본다 */
+    public record DeviceRequest(String token, Long guardianId, Long seniorId) {}
 
     public record LogoutRequest(String deviceToken) {}
 
@@ -78,10 +81,26 @@ public class AuthController {
     @PutMapping("/device")
     public ResponseEntity<Map<String, Object>> device(@RequestBody DeviceRequest req, HttpServletRequest http) {
         Sessions.Identity me = AppAuth.identity(http);
-        if (me == null || me.kind() == Sessions.Kind.PHONE) return ResponseEntity.status(401).body(Map.of("error", "로그인이 필요해요"));
         if (req.token() == null || req.token().isBlank() || req.token().length() > 400) throw new CareException("기기 토큰이 비었거나 너무 길어요");
+        if (me == null && !authRequired && (req.guardianId() != null || req.seniorId() != null)) {
+            // 로그인 전 시연: 앱이 고른 자녀·부모님 번호로 받는다. 실제 서버에서 AUTH_REQUIRED=true 면 이 길은 닫힌다
+            if (req.guardianId() != null) {
+                if (!knownGuardian(req.guardianId())) throw new CareException("없는 자녀 번호예요");
+                devices.save(req.token().strip(), Sessions.Kind.GUARDIAN.name(), req.guardianId());
+            } else {
+                profiles.senior(req.seniorId()); // 없는 부모님이면 여기서 오류
+                devices.save(req.token().strip(), Sessions.Kind.SENIOR.name(), req.seniorId());
+            }
+            return ResponseEntity.ok(Map.of("ok", true, "push", push.enabled()));
+        }
+        if (me == null || me.kind() == Sessions.Kind.PHONE) return ResponseEntity.status(401).body(Map.of("error", "로그인이 필요해요"));
         devices.save(req.token().strip(), me.kind().name(), me.kind() == Sessions.Kind.GUARDIAN ? me.guardianId() : me.seniorId());
         return ResponseEntity.ok(Map.of("ok", true, "push", push.enabled()));
+    }
+
+    private boolean knownGuardian(long id) {
+        if (profiles.family(profiles.demoSeniorId()).stream().anyMatch(g -> g != null && g.id() == id)) return true;
+        try { accounts.guardian(id); return true; } catch (RuntimeException e) { return false; }
     }
 
     @PostMapping("/code")

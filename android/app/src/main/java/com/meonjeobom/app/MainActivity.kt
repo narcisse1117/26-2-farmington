@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
         val light = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = light, navigationBarStyle = light)
         com.meonjeobom.app.data.Session.init(applicationContext)
+        com.meonjeobom.app.data.Push.register(applicationContext) // 푸시 기기 등록 (Firebase 설정이 있을 때만)
         setContent {
             // 폰마다 '화면 확대'·'글자 크기'가 달라도 같은 모양으로 보이게 한다.
             // 앱 글씨는 이미 크게 잡혀 있어서 글자 크기는 1배까지만 따르고,
