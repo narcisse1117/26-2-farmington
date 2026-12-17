@@ -58,7 +58,7 @@ fun ParentShell(startTab: Int = 0, onSos: () -> Unit, onMedical: () -> Unit, onL
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 6.dp)) {
             parentTabs.forEachIndexed { i, label ->
                 val color = if (tab == i) C.Blue else C.Gray
-                Column(Modifier.weight(1f).clickable { tab = i }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f).press { tab = i }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(parentIcons[i], contentDescription = null, tint = color, modifier = Modifier.size(28.dp))
                     Text(label, fontSize = 13.sp, color = color, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                 }

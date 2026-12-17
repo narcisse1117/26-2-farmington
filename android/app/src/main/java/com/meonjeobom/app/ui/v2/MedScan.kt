@@ -125,7 +125,7 @@ fun MedScan(big: Boolean, onRead: (List<String>) -> Unit) {
 @Composable
 private fun SheetItem(icon: String, label: String, big: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(if (big) 68.dp else 58.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp),
+        Modifier.fillMaxWidth().height(if (big) 68.dp else 58.dp).clip(RoundedCornerShape(14.dp)).press(onClick = onClick).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(if (big) 46.dp else 40.dp).clip(RoundedCornerShape(12.dp)).background(C.BlueBg), contentAlignment = Alignment.Center) {
@@ -162,7 +162,7 @@ fun MedListEditor(meds: List<String>, big: Boolean, onChange: (List<String>) -> 
                     if (rest.isNotBlank()) Text(rest, fontSize = if (big) 15.sp else 13.sp, color = C.Gray)
                 }
                 Text("✕", fontSize = if (big) 20.sp else 17.sp, color = C.Gray,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { onChange(meds.toMutableList().also { it.removeAt(i) }) }
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).press { onChange(meds.toMutableList().also { it.removeAt(i) }) }
                         .padding(horizontal = 14.dp, vertical = 10.dp))
             }
         }
@@ -176,7 +176,7 @@ fun MedListEditor(meds: List<String>, big: Boolean, onChange: (List<String>) -> 
             )
             Text("추가", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = if (adding.isBlank()) C.Dim else C.Blue,
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).border(1.dp, C.Line, RoundedCornerShape(12.dp))
-                    .clickable { add() }.padding(horizontal = 16.dp, vertical = 14.dp))
+                    .press { add() }.padding(horizontal = 16.dp, vertical = 14.dp))
         }
     }
 }

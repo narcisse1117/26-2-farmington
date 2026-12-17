@@ -49,7 +49,7 @@ fun BuddyScreen(onBack: () -> Unit) {
     fun say(mine: String, reply: String) { chat.add(true to mine); chat.add(false to reply); step++ }
     Column(Modifier.fillMaxSize().background(C.Bg).systemBarsPadding().padding(horizontal = 20.dp)) {
         Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", fontSize = 30.sp, color = C.Ink, modifier = Modifier.clickable(onClick = onBack).padding(end = 14.dp))
+            Text("‹", fontSize = 30.sp, color = C.Ink, modifier = Modifier.press(onClick = onBack).padding(end = 14.dp))
             Box(Modifier.size(44.dp).clip(CircleShape).background(C.BlueBg), contentAlignment = Alignment.Center) { Text("봄", color = C.Blue, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
             Gap(12.dp)
             Column { H("말벗 봄이", 20); P("안부전화 그 목소리예요", 15) }
@@ -83,7 +83,7 @@ fun BuddyScreen(onBack: () -> Unit) {
 @Composable
 private fun Reply(text: String, onClick: () -> Unit) {
     Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Blue,
-        modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(C.BlueBg2).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp))
+        modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(C.BlueBg2).press(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp))
 }
 
 /** 27 잠금화면 응급 카드 (미리보기) */
@@ -91,7 +91,7 @@ private fun Reply(text: String, onClick: () -> Unit) {
 fun LockCardScreen(onBack: () -> Unit) {
     var health by remember { mutableStateOf<Health?>(null) }
     LaunchedEffect(Unit) { runCatching { IncidentStore.api.health(Session.seniorId) }.onSuccess { health = it } }
-    Column(Modifier.fillMaxSize().background(Color(0xFF1A2233)).systemBarsPadding().clickable(onClick = onBack).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF1A2233)).systemBarsPadding().press(onClick = onBack).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Spacer(Modifier.height(30.dp))
         Text("9:41", fontSize = 64.sp, color = Color.White)
         Text("잠금화면 미리보기 · 눌러서 돌아가기", fontSize = 14.sp, color = Color(0xFFB8C0CC))

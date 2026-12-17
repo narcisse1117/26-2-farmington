@@ -61,12 +61,12 @@ private fun TabBody(content: @Composable () -> Unit) {
 
 @Composable
 private fun TextLink(text: String, onClick: () -> Unit) =
-    Text(text, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue, modifier = Modifier.clickable(onClick = onClick).padding(vertical = 4.dp))
+    Text(text, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue, modifier = Modifier.press(onClick = onClick).padding(vertical = 4.dp))
 
 @Composable
 private fun SettingRow(title: String, value: String, onClick: (() -> Unit)? = null) {
     var m = Modifier.fillMaxWidth()
-    if (onClick != null) m = m.clickable(onClick = onClick)
+    if (onClick != null) m = m.press(onClick = onClick)
     Row(m.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, fontSize = 15.sp, color = C.Ink, modifier = Modifier.weight(1f))
         // 누를 수 있는 줄에만 화살표
@@ -130,7 +130,7 @@ fun FeedTab(inc: Incident?, onCalls: () -> Unit) {
         Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("가족에게 남기기", color = C.Dim) }, singleLine = true, shape = RoundedCornerShape(24.dp))
             Gap(10.dp)
-            Box(Modifier.size(48.dp).clip(CircleShape).background(if (text.isBlank()) C.Line else C.Blue).clickable {
+            Box(Modifier.size(48.dp).clip(CircleShape).background(if (text.isBlank()) C.Line else C.Blue).press {
                 val t = text.trim()
                 if (t.isNotEmpty()) {
                     if (inc != null) IncidentStore.act { api, who -> api.message(inc.incidentId, body("guardianId" to who, "text" to t)) } else local.add(t)
@@ -153,7 +153,7 @@ private fun CallNotice(onCalls: () -> Unit) {
     val c = last
     val today = c != null && c.startedAt.take(10) == java.time.LocalDate.now().toString()
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (c?.emergency == true) C.RedBg else C.BlueBg)
-        .clickable(onClick = onCalls).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+        .press(onClick = onCalls).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
         Text("📌", fontSize = 15.sp)
         Gap(8.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -377,7 +377,7 @@ private fun Options(options: List<Pair<Int, String>>, selected: Int?, onPick: (I
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { (v, label) ->
             val on = v == selected
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) C.BlueBg else C.ChipBg).clickable { if (!on) onPick(v) }.padding(vertical = 10.dp),
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) C.BlueBg else C.ChipBg).press { if (!on) onPick(v) }.padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center) {
                 Text(label, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) C.Blue else C.Sub)
             }
@@ -388,13 +388,13 @@ private fun Options(options: List<Pair<Int, String>>, selected: Int?, onPick: (I
 @Composable
 private fun Arrow(text: String, enabled: Boolean, onClick: () -> Unit) {
     Text(text, fontSize = 14.sp, color = if (enabled) C.Blue else C.Line,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp))
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).press(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 6.dp))
 }
 
 /** 켜기·끄기 */
 @Composable
 private fun Switch(on: Boolean, onChange: (Boolean) -> Unit) {
-    Box(Modifier.size(width = 52.dp, height = 30.dp).clip(RoundedCornerShape(15.dp)).background(if (on) C.Blue else C.Line).clickable { onChange(!on) }.padding(3.dp),
+    Box(Modifier.size(width = 52.dp, height = 30.dp).clip(RoundedCornerShape(15.dp)).background(if (on) C.Blue else C.Line).press { onChange(!on) }.padding(3.dp),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
         Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White))
     }
@@ -413,7 +413,7 @@ fun FallScreen(onBack: () -> Unit, onConfirmed: () -> Unit) {
             GrayBtn("오경보", onBack, Modifier.weight(1f))
         }
         Text("어머니께 먼저 전화해 볼게요", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink, textDecoration = TextDecoration.Underline, textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().clickable { dial(context, "") }.padding(6.dp))
+            modifier = Modifier.fillMaxWidth().press { dial(context, "") }.padding(6.dp))
         P("'확인됨'을 누르면 외상골절 대응이 시작돼요. 워치 연동은 로드맵이라 이 화면의 값은 예시예요.", 12, C.Dim)
     }) {
         Spacer(Modifier.height(16.dp))
@@ -759,7 +759,7 @@ fun FormsScreen(onBack: () -> Unit) {
                 Text("신청 사유" + if (f.aiWritten) " · AI가 다듬음" else "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Sub)
                 Text(f.reason, fontSize = 14.sp, color = C.Ink, lineHeight = 21.sp)
                 Text("사유 복사", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue,
-                    modifier = Modifier.clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(f.reason)); message = "사유를 복사했어요" }.padding(vertical = 4.dp))
+                    modifier = Modifier.press { clipboard.setText(androidx.compose.ui.text.AnnotatedString(f.reason)); message = "사유를 복사했어요" }.padding(vertical = 4.dp))
                 Divider()
                 KeyValue("내는 곳", f.office, C.Gray)
                 KeyValue("방법", f.how, C.Gray)
@@ -768,7 +768,7 @@ fun FormsScreen(onBack: () -> Unit) {
                 if (basis.isNotEmpty()) {
                     var openBasis by remember(f.formId) { mutableStateOf(false) }
                     Text((if (openBasis) "▾" else "▸") + " 근거 원문 ${basis.size}개 (복지로)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue,
-                        modifier = Modifier.clickable { openBasis = !openBasis }.padding(vertical = 4.dp))
+                        modifier = Modifier.press { openBasis = !openBasis }.padding(vertical = 4.dp))
                     if (openBasis) basis.forEach { b ->
                         Text("“${b.text}”", fontSize = 13.sp, color = C.Sub, lineHeight = 19.sp)
                         SourceChip(b.source)

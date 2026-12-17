@@ -76,7 +76,7 @@ val demoFamily = listOf(
 private fun Title(text: String) = Text(text, fontSize = 27.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 38.sp)
 
 @Composable
-private fun Close(onClick: () -> Unit) = Text("✕", fontSize = 24.sp, color = C.Ink, modifier = Modifier.clickable(onClick = onClick).padding(top = 8.dp, bottom = 16.dp, end = 16.dp))
+private fun Close(onClick: () -> Unit) = Text("✕", fontSize = 24.sp, color = C.Ink, modifier = Modifier.press(onClick = onClick).padding(top = 8.dp, bottom = 16.dp, end = 16.dp))
 
 @Composable
 private fun Field(value: String, onChange: (String) -> Unit, placeholder: String = "", keyboard: KeyboardType = KeyboardType.Text, modifier: Modifier = Modifier.fillMaxWidth(), enabled: Boolean = true) {
@@ -102,7 +102,7 @@ private fun Segments(options: List<String>, selected: String, onSelect: (String)
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, C.Line, RoundedCornerShape(14.dp))) {
         options.forEach { o ->
             val on = o == selected
-            Box(Modifier.weight(1f).background(if (on) C.BlueBg else C.Bg).clickable { onSelect(o) }.padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).background(if (on) C.BlueBg else C.Bg).press { onSelect(o) }.padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                 Text(o, fontSize = 15.sp, color = if (on) C.Blue else C.Sub, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal)
             }
         }
@@ -129,7 +129,7 @@ fun StartScreen(onStart: () -> Unit, onInvited: () -> Unit) {
             Spacer(Modifier.weight(1f))
             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Btn("시작하기", onStart)
-                Text("가족에게 초대받았어요", fontSize = 15.sp, color = C.Sub, textDecoration = TextDecoration.Underline, modifier = Modifier.clickable(onClick = onInvited).padding(6.dp))
+                Text("가족에게 초대받았어요", fontSize = 15.sp, color = C.Sub, textDecoration = TextDecoration.Underline, modifier = Modifier.press(onClick = onInvited).padding(6.dp))
             }
         }
     }
@@ -311,7 +311,7 @@ fun TermsScreen(onNext: () -> Unit) {
         Spacer(Modifier.height(48.dp))
         H("서비스 이용 동의", 25)
         items.forEachIndexed { i, t ->
-            Row(Modifier.fillMaxWidth().clickable { checked = if (i in checked) checked - i else checked + i }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().press { checked = if (i in checked) checked - i else checked + i }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t, fontSize = 15.sp, color = C.Ink, modifier = Modifier.weight(1f))
                 Check(i in checked)
             }
@@ -371,7 +371,7 @@ fun MeScreen(onNext: () -> Unit) {
 fun ChoiceChip(text: String, on: Boolean, onClick: () -> Unit) {
     Text(text, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (on) C.Blue else C.ChipInk,
         modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) C.BlueBg else C.ChipBg)
-            .border(1.dp, if (on) C.Blue else C.ChipBg, RoundedCornerShape(20.dp)).clickable(onClick = onClick)
+            .border(1.dp, if (on) C.Blue else C.ChipBg, RoundedCornerShape(20.dp)).press(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp))
 }
 
@@ -397,14 +397,14 @@ fun AddressField(value: String, regionOnly: Boolean, placeholder: String, onPick
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, C.Line, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(value, fontSize = 16.sp, color = C.Ink, modifier = Modifier.weight(1f))
-            Text("바꾸기", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue, modifier = Modifier.clickable { editing = true; query = "" }.padding(4.dp))
+            Text("바꾸기", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue, modifier = Modifier.press { editing = true; query = "" }.padding(4.dp))
         }
         return
     }
     Field(query, { query = it.take(60) }, placeholder)
     hits.take(6).forEach { h ->
         val shown = if (regionOnly) h.region else h.label
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.Card).clickable { onPick(shown); editing = false; query = ""; hits = emptyList() }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.Card).press { onPick(shown); editing = false; query = ""; hits = emptyList() }
             .padding(horizontal = 14.dp, vertical = 11.dp)) {
             Text(shown, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink)
             if (!regionOnly && !h.jibun.isNullOrBlank() && h.jibun != h.label) Text(h.jibun, fontSize = 13.sp, color = C.Gray)
@@ -413,7 +413,7 @@ fun AddressField(value: String, regionOnly: Boolean, placeholder: String, onPick
     }
     if (note != null) P(note!!, 13, if (offline) C.Gray else C.Sub)
     if (offline && query.isNotBlank()) Text("'$query'(으)로 넣기", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.Blue,
-        modifier = Modifier.clickable { onPick(query.trim()); editing = false }.padding(vertical = 6.dp))
+        modifier = Modifier.press { onPick(query.trim()); editing = false }.padding(vertical = 6.dp))
 }
 
 /** 08 환영 */
@@ -478,7 +478,7 @@ fun OnboardParentScreen(onBack: () -> Unit, onNext: () -> Unit) {
             listOf("어머니", "아버지", "엄마", "아빠").forEach { c ->
                 val on = c == call
                 Text(c, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (on) C.GreenInk else C.ChipInk,
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) C.GreenBg else C.ChipBg).clickable { call = c }.padding(horizontal = 14.dp, vertical = 9.dp))
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) C.GreenBg else C.ChipBg).press { call = c }.padding(horizontal = 14.dp, vertical = 9.dp))
             }
         }
         Label("집 주소")
@@ -582,7 +582,7 @@ fun OnboardInsuranceScreen(onBack: () -> Unit, onNext: () -> Unit, edit: Boolean
         H("어머니 보험을\n한 번만 올려 두세요", 23)
         Card {
             P("보험 앱에서 보장내용 화면을 열고 길게 캡처(스크롤 캡처)해 주세요. 여러 장도 돼요.", 15, C.Sub)
-            Box(Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, C.Dim, RoundedCornerShape(14.dp)).clickable(enabled = !reading) {
+            Box(Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(14.dp)).border(1.5.dp, C.Dim, RoundedCornerShape(14.dp)).press(enabled = !reading) {
                 picker.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
             }, contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -591,7 +591,7 @@ fun OnboardInsuranceScreen(onBack: () -> Unit, onNext: () -> Unit, edit: Boolean
                 }
             }
             if (message != null) P(message!!, 14, C.RedInk)
-            Text("시연용 보험 넣기", fontSize = 13.sp, color = C.Gray, modifier = Modifier.clickable(enabled = !reading) {
+            Text("시연용 보험 넣기", fontSize = 13.sp, color = C.Gray, modifier = Modifier.press(enabled = !reading) {
                 scope.launch {
                     runCatching { IncidentStore.api.demoInsuranceByGuardian(Session.seniorId) }.onSuccess { policies = it; message = null }
                         .onFailure { message = com.meonjeobom.app.data.errorMessage(it) }
@@ -639,7 +639,7 @@ fun OnboardFamilyScreen(onBack: () -> Unit, onNext: () -> Unit) {
             Text(code, fontSize = 36.sp, fontWeight = FontWeight.Bold, color = C.Blue, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), letterSpacing = 5.sp)
             Text(if (copied) "복사했어요" else "코드 복사", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = C.ChipInk, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.ChipBg)
-                    .clickable { clipboard.setText(androidx.compose.ui.text.AnnotatedString(code)); copied = true }.padding(vertical = 10.dp))
+                    .press { clipboard.setText(androidx.compose.ui.text.AnnotatedString(code)); copied = true }.padding(vertical = 10.dp))
         }
         P("'초대 메시지 보내기'를 누르면 카카오톡·문자 중 보낼 앱과 받을 사람을 고를 수 있어요.", 13)
     }
@@ -698,7 +698,7 @@ fun ParentCodeScreen(onNext: () -> Unit) {
         listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("지우기", "0", "확인")).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { k ->
-                    Box(Modifier.weight(1f).height(66.dp).clickable {
+                    Box(Modifier.weight(1f).height(66.dp).press {
                         when (k) {
                             "지우기" -> code = code.dropLast(1)
                             "확인" -> if (code.length == 6) onNext()

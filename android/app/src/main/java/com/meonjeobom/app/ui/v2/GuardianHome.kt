@@ -80,12 +80,15 @@ fun GuardianShell(startTab: Int, nav: IncidentNav, onAlarm: () -> Unit, onLogout
     }
     Column(Modifier.fillMaxSize().background(C.Bg).statusBarsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (tab) {
-                0 -> HomeTab(inc, onReport = nav.report, onIncident = { tab = 1 }, open = nav.open)
-                1 -> IncidentTab(inc, nav)
-                2 -> RecoveryTab(inc, nav.open)
-                3 -> FeedTab(inc) { nav.open("calls") }
-                else -> SettingsTab(nav.open, onLogout)
+            // 탭을 바꾸면 짧게 겹쳐 사라지고 나타남 (Apple 탭 전환처럼 0.18초 디졸브)
+            androidx.compose.animation.Crossfade(tab, animationSpec = androidx.compose.animation.core.tween(180), label = "tab") { t ->
+                when (t) {
+                    0 -> HomeTab(inc, onReport = nav.report, onIncident = { tab = 1 }, open = nav.open)
+                    1 -> IncidentTab(inc, nav)
+                    2 -> RecoveryTab(inc, nav.open)
+                    3 -> FeedTab(inc) { nav.open("calls") }
+                    else -> SettingsTab(nav.open, onLogout)
+                }
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(C.Line))
@@ -93,7 +96,7 @@ fun GuardianShell(startTab: Int, nav: IncidentNav, onAlarm: () -> Unit, onLogout
             tabLabels.forEachIndexed { i, label ->
                 // 사고가 열려 있으면 '사고' 탭을 빨갛게 (다른 탭에 있어도 보이게)
                 val color = if (tab == i) C.Blue else if (i == 1 && inc != null) C.Red else C.Gray
-                Column(Modifier.weight(1f).clickable { tab = i }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f).press { tab = i }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(tabIcons[i], contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
                     Text(label, fontSize = 12.sp, color = color, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal)
                 }
@@ -119,8 +122,8 @@ private fun TabColumn(content: @Composable () -> Unit) {
 private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit, open: (String) -> Unit) {
     TabColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("어머니 (김순자 님) ›", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f).clickable { open("parentInfo") })
-            Text("🔔 알림", fontSize = 14.sp, color = C.Gray, modifier = Modifier.clickable { open("alerts") }.padding(4.dp))
+            Text("어머니 (김순자 님) ›", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f).press { open("parentInfo") })
+            Text("🔔 알림", fontSize = 14.sp, color = C.Gray, modifier = Modifier.press { open("alerts") }.padding(4.dp))
         }
         if (inc != null) {
             Card(color = C.Red, onClick = onIncident) {
@@ -214,7 +217,7 @@ fun AlarmScreen(onStart: () -> Unit, onBack: () -> Unit) {
             }
         }
         P("어머니께 먼저 전화해 보세요. 받지 않으시면 119에 신고하고, 사고 대응을 시작하세요.", 15)
-        Text("나중에 볼게요", fontSize = 14.sp, color = C.Dim, modifier = Modifier.clickable(onClick = onBack).padding(vertical = 4.dp))
+        Text("나중에 볼게요", fontSize = 14.sp, color = C.Dim, modifier = Modifier.press(onClick = onBack).padding(vertical = 4.dp))
     }
 }
 

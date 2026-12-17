@@ -108,7 +108,7 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.Bg).systemBarsPadding()) {
         // 머리
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", fontSize = 30.sp, color = C.Ink, modifier = Modifier.clickable(onClick = onBack).padding(end = 14.dp, bottom = 4.dp))
+            Text("‹", fontSize = 30.sp, color = C.Ink, modifier = Modifier.press(onClick = onBack).padding(end = 14.dp, bottom = 4.dp))
             Box(Modifier.size(48.dp).clip(CircleShape).background(C.BlueBg), contentAlignment = Alignment.Center) {
                 Text("봄", color = C.Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
@@ -171,7 +171,7 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
                 }
             } else {
                 Surface(
-                    modifier = Modifier.size(84.dp).clip(CircleShape).clickable { listen() },
+                    modifier = Modifier.size(84.dp).clip(CircleShape).press { listen() },
                     shape = CircleShape, color = C.Blue,
                 ) {
                     Box(contentAlignment = Alignment.Center) { Text("🎤", fontSize = 34.sp) }
@@ -181,7 +181,7 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
                 Text(if (typing) "글자로 쓰는 중 · " else "누르고 말씀하세요 · ", fontSize = 16.sp, color = C.Gray)
                 Text(
                     if (typing) "말로 하기" else "글자로 쓰기", fontSize = 16.sp, color = C.Gray,
-                    textDecoration = TextDecoration.Underline, modifier = Modifier.clickable { typing = !typing },
+                    textDecoration = TextDecoration.Underline, modifier = Modifier.press { typing = !typing },
                 )
             }
             Text("자녀에게는 '전해 줘'라고 하신 말만 가요", fontSize = 13.sp, color = C.Dim, textAlign = TextAlign.Center)
@@ -205,7 +205,7 @@ private fun Bubble(text: String, mine: Boolean) {
 @Composable
 private fun QuickReply(text: String, primary: Boolean, onClick: () -> Unit) {
     Surface(
-        modifier = Modifier.height(52.dp).clip(RoundedCornerShape(26.dp)).clickable(onClick = onClick),
+        modifier = Modifier.height(52.dp).clip(RoundedCornerShape(26.dp)).press(onClick = onClick),
         shape = RoundedCornerShape(26.dp),
         color = if (primary) C.Bg else C.ChipBg,
         border = if (primary) BorderStroke(1.5.dp, C.Blue) else null,
@@ -220,7 +220,7 @@ private fun QuickReply(text: String, primary: Boolean, onClick: () -> Unit) {
 private fun Topic(text: String, onClick: () -> Unit) {
     Text(
         text, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.ChipInk,
-        modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(C.ChipBg).clickable(onClick = onClick)
+        modifier = Modifier.clip(RoundedCornerShape(22.dp)).background(C.ChipBg).press(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     )
 }

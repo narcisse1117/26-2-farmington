@@ -101,7 +101,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
             verticalAlignment = Alignment.CenterVertically) {
             Text("${inc.typeLabel} · ${hhmm(inc.openedAt)} · ${inc.openedBy ?: "가족"} 알림", fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 color = C.RedInk, modifier = Modifier.weight(1f))
-            Text("종류 바꾸기", fontSize = 14.sp, color = C.Sub, modifier = Modifier.clickable(onClick = nav.report).padding(start = 8.dp))
+            Text("종류 바꾸기", fontSize = 14.sp, color = C.Sub, modifier = Modifier.press(onClick = nav.report).padding(start = 8.dp))
         }
         H(when {
             searching -> "어머니를 찾고 있어요"
@@ -161,7 +161,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
         }
 
         Text("자세히 보기 (단계 · 마감 · 신청서 · 에이전트 기록) ›", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Gray,
-            modifier = Modifier.fillMaxWidth().clickable { nav.open("detail") }.padding(vertical = 10.dp))
+            modifier = Modifier.fillMaxWidth().press { nav.open("detail") }.padding(vertical = 10.dp))
         P("시연 화면이에요. 이름·금액·병원은 예시이고 실제 신고·문자는 보내지 않아요.", 12, C.Dim)
         Spacer(Modifier.height(8.dp))
     }
@@ -204,7 +204,7 @@ private fun AgentStrip(inc: Incident, onOpen: () -> Unit) {
     val busy = inc.agents.firstOrNull { it.state == "RUNNING" }
     val line = busy?.let { "${it.label} 에이전트가 ${it.headline ?: "일하는 중"}" }
         ?: inc.timeline.lastOrNull { agentName(it.who) != it.who }?.let { "${agentName(it.who)} · ${it.text}" }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, C.Line, RoundedCornerShape(14.dp)).clickable(onClick = onOpen)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, C.Line, RoundedCornerShape(14.dp)).press(onClick = onOpen)
         .padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -231,14 +231,7 @@ private fun MoreTabs(inc: Incident, me: Long, nav: IncidentNav, roles: Boolean) 
         (if (roles) inc.roles.count { it.state != "DONE" && it.state != "ACCEPTED" && it.suggested != me }.coerceAtMost(2) else 0)
     var tab by remember(inc.incidentId) { mutableStateOf(if (open > 0) 0 else 1) }
     val labels = listOf(if (open > 0) "결정·역할 $open" else "결정·역할", "돈·서류", "기록")
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.ChipBg).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        labels.forEachIndexed { n, label ->
-            Box(Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(9.dp)).background(if (tab == n) Color.White else Color.Transparent)
-                .clickable { tab = n }, contentAlignment = Alignment.Center) {
-                Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (tab == n) (if (n == 0 && open > 0) C.OrangeInk else C.Ink) else C.Gray)
-            }
-        }
-    }
+    Segmented(labels, tab, { tab = it }, accent = { if (it == 0 && open > 0) C.OrangeInk else C.Ink })
     when (tab) {
         0 -> {
             if (open == 0) P("지금 답할 것이 없어요. 새 결정이 생기면 여기에 떠요.", 14)
@@ -335,14 +328,7 @@ fun IncidentDetailScreen(onBack: () -> Unit, open: (String) -> Unit, initialTab:
     Page("자세히", onBack) {
         val i = inc
         if (i == null) { Empty("진행 중인 사고가 없어요"); return@Page }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.ChipBg).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("진행·마감", "신청서", "에이전트 기록").forEachIndexed { n, label ->
-                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(9.dp)).background(if (tab == n) Color.White else Color.Transparent)
-                    .clickable { tab = n }, contentAlignment = Alignment.Center) {
-                    Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (tab == n) C.Ink else C.Gray)
-                }
-            }
-        }
+        Segmented(listOf("진행·마감", "신청서", "에이전트 기록"), tab, { tab = it }, height = 40.dp)
         when (tab) {
             0 -> {
                 val (names, now) = stepsOf(i)
@@ -402,7 +388,7 @@ fun IncidentDetailScreen(onBack: () -> Unit, open: (String) -> Unit, initialTab:
                 if (i.timeline.isNotEmpty()) GrayBtn("진행 기록 전체 (${i.timeline.size}건)", { open("timeline") })
             }
         }
-        Text("사고 대응 마치기 ›", fontSize = 14.sp, color = C.Dim, modifier = Modifier.clickable { open("close") }.padding(vertical = 10.dp))
+        Text("사고 대응 마치기 ›", fontSize = 14.sp, color = C.Dim, modifier = Modifier.press { open("close") }.padding(vertical = 10.dp))
     }
 }
 
@@ -460,7 +446,7 @@ private fun FirstChoices(inc: Incident) {
                 } else {
                     // 위치가 없고 전화만 있는 칸(인지장애 '지금 판단'의 119·치매상담콜센터)은 누르면 전화
                     val callOnly = item.lat == null && item.tel != null
-                    Row(Modifier.fillMaxWidth().clickable {
+                    Row(Modifier.fillMaxWidth().press {
                         if (callOnly) dial(context, item.tel!!)
                         else IncidentStore.act { api, me -> api.choose(inc.incidentId, body("guardianId" to me, "name" to item.name)) }
                     }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -483,7 +469,7 @@ private fun StepBar(names: List<String>, now: Int, sel: Int, onPick: (Int) -> Un
             names.forEachIndexed { i, label ->
                 val done = i < now; val cur = i == now; val on = i == sel
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) C.BlueBg else Color.Transparent)
-                    .clickable { onPick(i) }.padding(top = 6.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    .press { onPick(i) }.padding(top = 6.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f).height(2.dp).background(if (i == 0) Color.Transparent else if (i <= now) C.Blue else C.Line))
                         Box(Modifier.size(28.dp).clip(RoundedCornerShape(50)).background(if (done) C.Blue else if (cur) Color.White else C.ChipBg)
@@ -518,15 +504,16 @@ private fun MyTaskCard(inc: Incident, me: Long, offer: Boolean = true) {
         if (inc.roles.any { it.assignee == me && it.state == "DONE" }) Card(color = C.GreenBg) { H("✓ 내가 맡은 일은 다 했어요", 17, C.GreenInk) }
         return
     }
+    val haptic = rememberHaptic()
     Card(color = C.Blue) {
         Text(if (mine != null) "내가 할 일" else "맡아 주실래요?", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
         Text(role.title, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, lineHeight = 29.sp)
         if (!role.detail.isNullOrBlank()) Text(role.detail, fontSize = 14.sp, color = Color.White, lineHeight = 20.sp)
         Spacer(Modifier.height(4.dp))
         RowGap {
-            if (mine != null) Btn("했어요", { IncidentStore.act { api, m -> api.role(inc.incidentId, role.roleId, "done", body("guardianId" to m)) } },
+            if (mine != null) Btn("했어요", { haptic(true); IncidentStore.act { api, m -> api.role(inc.incidentId, role.roleId, "done", body("guardianId" to m)) } },
                 Modifier.weight(1f), bg = Color.White, fg = C.Blue, height = 48.dp, fontSize = 16)
-            else Btn("맡을게요", { IncidentStore.act { api, m -> api.role(inc.incidentId, role.roleId, "accept", body("guardianId" to m)) } },
+            else Btn("맡을게요", { haptic(true); IncidentStore.act { api, m -> api.role(inc.incidentId, role.roleId, "accept", body("guardianId" to m)) } },
                 Modifier.weight(1f), bg = Color.White, fg = C.Blue, height = 48.dp, fontSize = 16)
             if (tel != null) Btn("병원 전화", { dial(context, tel) }, Modifier.weight(1f), bg = Color(0xFF1B64DA), height = 48.dp, fontSize = 16)
         }
@@ -546,7 +533,7 @@ private fun AnswerCards(inc: Incident, me: Long, nav: IncidentNav, roles: Boolea
 
 @Composable
 private fun AnswerRow(label: String, text: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.OrangeBg).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(C.OrangeBg).press(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.OrangeInk)
@@ -664,7 +651,7 @@ private fun GuideCards(inc: Incident) {
             val title = rest.substringBefore(" · ")
             val body = rest.substringAfter(" · ")
             if (n > 0) Divider()
-            Column(Modifier.fillMaxWidth().clickable { open = if (open == n) null else n }.padding(vertical = 8.dp)) {
+            Column(Modifier.fillMaxWidth().press { open = if (open == n) null else n }.padding(vertical = 8.dp)) {
                 Text((if (open == n) "▾ " else "▸ ") + title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink)
                 if (open == n) body.split(" · ").forEach { line -> Text("· $line", fontSize = 15.sp, color = C.Sub, lineHeight = 22.sp) }
             }
@@ -734,7 +721,7 @@ private fun LadderCard(inc: Incident) {
 @Composable
 private fun LaneRow(lane: AgentLane) {
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().press { open = !open }.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(lane.label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink)
             Gap(6.dp)
@@ -752,7 +739,7 @@ private fun LaneRow(lane: AgentLane) {
 
 @Composable
 private fun LinkRow(title: String, value: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().press(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
         Text("$value ›", fontSize = 14.sp, color = C.Gray)
     }
@@ -875,9 +862,11 @@ fun DecisionScreen(onBack: () -> Unit) {
                 val voted = d.votes.values.count { it != null }
                 P("투표 ${voted}/${i.family.size}")
                 Message()
+                val voteHaptic = rememberHaptic()
                 val mine = d.votes[me.toString()]
                 if (mine != null && mine == sel) Btn("${sel}안에 투표했어요", {}, bg = C.ChipBg, fg = C.Gray)
                 else Btn("${sel ?: ""}안에 투표하기", {
+                    if (sel != null) { voteHaptic(true) }
                     if (sel != null) IncidentStore.act { api, who -> api.vote(i.incidentId, d.decisionId, body("guardianId" to who, "option" to sel)) }
                 })
             }
@@ -972,7 +961,7 @@ fun SplitScreen(onBack: () -> Unit) {
             listOf("EQUAL" to "균등", "INCOME" to "소득 비례", "CARE_WEIGHTED" to "간병 반영").forEach { (key, label) ->
                 val on = s.method == key
                 Box(
-                    Modifier.weight(1f).background(if (on) C.BlueBg else C.Card).clickable(enabled = key != "INCOME") {
+                    Modifier.weight(1f).background(if (on) C.BlueBg else C.Card).press(enabled = key != "INCOME") {
                         IncidentStore.act { api, who -> api.split(i.incidentId, body("guardianId" to who, "method" to key)) }
                     }.padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center,

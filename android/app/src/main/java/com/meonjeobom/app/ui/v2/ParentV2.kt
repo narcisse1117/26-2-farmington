@@ -162,6 +162,7 @@ fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> U
     val inc = seniorIncident()
     var okSaid by remember { mutableStateOf<Boolean?>(null) } // null: 아직 · true: 서버에 남김 · false: 실패
     val okScope = rememberCoroutineScope()
+    val okHaptic = rememberHaptic()
     Column(Modifier.fillMaxSize().background(C.Bg).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
             P(today(), 18)
@@ -179,7 +180,7 @@ fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> U
             }
         }
         Surface(
-            modifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 150.dp).clip(RoundedCornerShape(24.dp)).clickable { onSos() },
+            modifier = Modifier.fillMaxWidth().weight(1f).heightIn(min = 150.dp).clip(RoundedCornerShape(24.dp)).press { onSos() },
             shape = RoundedCornerShape(24.dp), color = C.Red,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -190,7 +191,7 @@ fun ParentHomeScreen(onSos: () -> Unit, onMedical: () -> Unit, onStatus: () -> U
             }
         }
         Btn(when (okSaid) { true -> "✓ 자녀에게 전했어요"; false -> "전하지 못했어요 · 다시 누르기"; null -> "✓ 괜찮아요" }, {
-            okScope.launch { okSaid = runCatching { com.meonjeobom.app.data.Api.service.ok(Session.seniorId) }.isSuccess }
+            okScope.launch { okSaid = runCatching { com.meonjeobom.app.data.Api.service.ok(Session.seniorId) }.isSuccess; okHaptic(okSaid == true) }
         }, bg = if (okSaid == false) C.Red else C.Green, height = 72.dp, fontSize = 24)
         RowGap {
             GrayBtn("내 의료 정보", onMedical, Modifier.weight(1f), height = 60.dp)
@@ -341,7 +342,7 @@ fun ParentTodayTab(onSos: () -> Unit) {
         }
 
         // 퇴원 안내문 (시연용 예시)
-        Box(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(18.dp)).clickable { notice = !notice }
+        Box(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(18.dp)).press { notice = !notice }
             .drawBehind {
                 drawRoundRect(C.Dim, cornerRadius = CornerRadius(18.dp.toPx()),
                     style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))))
@@ -402,10 +403,11 @@ fun ParentSosScreen(sent: Boolean, onBack: () -> Unit, onStatus: () -> Unit, onL
     // 잘못 누름 방지: 5초 세는 동안 크게 '취소'. 다 세면 그때 보낸다 (서버 /sos 는 취소 시간이 지난 뒤 호출)
     var left by remember { mutableStateOf(if (sent) 5 else 0) }
     var fired by remember { mutableStateOf(!sent) }
+    val sosHaptic = rememberHaptic()
     LaunchedEffect(sent) {
         if (!sent) return@LaunchedEffect
         while (left > 0) { kotlinx.coroutines.delay(1000); left-- }
-        SosSender.send(Session.seniorId); fired = true
+        SosSender.send(Session.seniorId); fired = true; sosHaptic(true)
     }
     if (sent && !fired) {
         Page(bottom = {

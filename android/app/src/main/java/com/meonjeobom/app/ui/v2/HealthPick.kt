@@ -69,7 +69,7 @@ fun TagSearch(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items.forEach { name ->
                 Row(
-                    Modifier.clip(RoundedCornerShape(10.dp)).background(tone.bg).clickable { onChange(items - name) }
+                    Modifier.clip(RoundedCornerShape(10.dp)).background(tone.bg).press { onChange(items - name) }
                         .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -88,7 +88,7 @@ fun TagSearch(
             Column(Modifier.fillMaxWidth()) {
                 found.filter { it.name !in items }.take(6).forEach { it ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { add(it.name) }.padding(horizontal = 6.dp, vertical = 12.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).press { add(it.name) }.padding(horizontal = 6.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(it.name, fontSize = if (big) 17.sp else 15.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
@@ -97,7 +97,7 @@ fun TagSearch(
                 }
                 if (found.none { it.name == q.trim() }) {
                     Text("'${q.trim()}' 그대로 넣기", fontSize = if (big) 16.sp else 14.sp, color = C.Blue, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { add(q) }.padding(horizontal = 6.dp, vertical = 12.dp))
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).press { add(q) }.padding(horizontal = 6.dp, vertical = 12.dp))
                 }
             }
         }
