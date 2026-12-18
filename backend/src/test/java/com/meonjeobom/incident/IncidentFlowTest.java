@@ -168,6 +168,16 @@ class IncidentFlowTest {
     }
 
     @Test
+    void 사고_초기화를_누르면_돌고_있던_시연_재생도_멈춘다() throws InterruptedException {
+        replay.start("fracture", 1, null);          // 0초 SOS → 5초 외상골절로 바꿈
+        Thread.sleep(1500);
+        replay.stop();
+        incidents.reset();
+        Thread.sleep(6000);
+        assertThat(incidents.openOf(1)).isEmpty();   // 멈추지 않으면 5초 대본이 새 사고를 연다
+    }
+
+    @Test
     void 실종_시연_대본은_찾은_뒤_비용이_배회감지기를_계산하고_역할을_마친다() {
         IncidentView v = replay.runNow("missing");
         assertThat(lane(v, AgentKind.COST).state()).isEqualTo(RunState.DONE);

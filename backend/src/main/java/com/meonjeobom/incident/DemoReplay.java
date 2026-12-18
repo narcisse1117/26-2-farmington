@@ -56,6 +56,12 @@ public class DemoReplay {
         });
     }
 
+    /** 돌고 있는 재생을 멈춘다 (대시보드 '사고 초기화'). 안 멈추면 남은 대본이 새 사고에 섞여 들어간다 */
+    public void stop() {
+        gen.incrementAndGet();
+        incidents.stepDelayReset();
+    }
+
     /** 테스트용: 같은 대본을 기다림 없이 끝까지 */
     public IncidentView runNow(String scenario) { return runNow(scenario, null); }
 
@@ -82,6 +88,7 @@ public class DemoReplay {
             int at = s.path("at").asInt();
             if (until != null && at > until) break;
             if (speed > 0) sleep((long) ((at - last) * 1000 / speed));
+            if (gen.get() != my) return;   // 기다리는 사이에 초기화·새 재생이 들어왔으면 이 단계는 하지 않는다
             last = at;
             long by = s.path("by").asLong();
             String what = s.path("do").asText();
