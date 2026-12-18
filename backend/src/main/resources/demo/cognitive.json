@@ -1,0 +1,73 @@
+{
+  "_note": "인지장애 시연. 지어낸 예시. 같은 말을 자꾸 하시고 약을 두 번 드신 일 → 검진·등급·돌발 행동 대처를 형제가 나눈다",
+  "scenario": "cognitive",
+  "seniorRef": "fracture.json 과 같은 어머님·가족",
+  "openedBy": 103,
+  "expected": {
+    "roles": [
+      {
+        "title": "치매안심센터 검진 모시고 가기",
+        "suggested": 101
+      },
+      {
+        "title": "장기요양 등급 신청",
+        "suggested": 102
+      },
+      {
+        "title": "평소와 달라진 점 적어 두기",
+        "suggested": 103
+      }
+    ]
+  },
+  "script": [
+    {
+      "at": 0,
+      "do": "OPEN_INCIDENT",
+      "by": 103,
+      "type": "COGNITIVE",
+      "note": "같은 말을 자꾸 하시고 약을 두 번 드셨어요"
+    },
+    {
+      "at": 10,
+      "do": "ROLE_ACCEPT",
+      "by": 101,
+      "role": 1
+    },
+    {
+      "at": 12,
+      "do": "ROLE_ACCEPT",
+      "by": 102,
+      "role": 2
+    },
+    {
+      "at": 14,
+      "do": "ROLE_ACCEPT",
+      "by": 103,
+      "role": 3
+    },
+    {
+      "at": 18,
+      "do": "MESSAGE",
+      "by": 103,
+      "text": "어제 저녁에 약통 보니 아침 약이 비어 있었어요. 적어 둘게요"
+    },
+    {
+      "at": 26,
+      "do": "ROLE_DONE",
+      "by": 103,
+      "role": 3
+    },
+    {
+      "at": 32,
+      "do": "ROLE_DONE",
+      "by": 101,
+      "role": 1
+    },
+    {
+      "at": 36,
+      "do": "ROLE_DONE",
+      "by": 102,
+      "role": 2
+    }
+  ]
+}

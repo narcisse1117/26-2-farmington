@@ -380,12 +380,12 @@ function devPanel() {
 function incidentView() {
   const open = INC.filter(i => i.stage !== 'CLOSED');
   return `<section class="panel"><div class="ph"><h2>사고 대응</h2><small>사고 종류에 맞는 대응 순서가 에이전트 5명(치료·회복 · 비용 · 행정 · 중재 · 예방)의 순서를 정함 · 숫자는 서버 코드가 계산</small></div>
-      <div class="chips"><button data-m="POST" data-p="/api/ops/demo/replay?scenario=acute&speed=2&manual=101"><span>급성통증 시연 · 민지는 앱에서 직접 (민수·민서만 자동)</span></button>
-      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=fracture&speed=2&manual=101"><span>외상골절 시연 · 민지 직접</span></button>
-      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=missing&speed=2&manual=101"><span>실종 시연 · 민지 직접</span></button></div>
-      <div class="chips"><button data-m="POST" data-p="/api/ops/demo/replay?scenario=acute&speed=5"><span>급성통증 시연 재생 (발표 · 가족 행동까지 자동)</span></button>
-      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=fracture&speed=5"><span>외상골절 시연 재생</span></button>
-      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=missing&speed=5"><span>실종 시연 재생</span></button>
+      <div class="chips"><button data-m="POST" data-p="/api/ops/demo/replay?scenario=acute&speed=2&manual=101"><span>급성통증 시연 · 민지는 앱에서 직접 (민수·민서만 자동)</span></button></div>
+      <div class="chips"><button data-m="POST" data-p="/api/ops/demo/replay?scenario=fracture&speed=5"><span>외상골절 시연 재생</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=acute&speed=5"><span>급성통증 시연 재생</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=missing&speed=5"><span>안전실종 시연 재생</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=cognitive&speed=5"><span>인지장애 시연 재생</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=isolation&speed=5"><span>심리고립 시연 재생</span></button>
       <button data-m="POST" data-p="/api/ops/incidents/reset"><span>사고 초기화</span></button></div></section>
     ${open.length ? open.map(incidentCard).join('') : '<section class="panel"><div class="ph"><h2>진행 중인 사고가 없습니다</h2><small>부모님 앱 \'도와주세요\' · 자녀 앱 \'상황 알리기\' · 안부전화 무응답으로 열립니다</small></div></section>'}
     ${devPanel()}

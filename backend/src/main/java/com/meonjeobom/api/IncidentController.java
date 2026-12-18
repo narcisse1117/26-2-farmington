@@ -249,7 +249,7 @@ public class IncidentController {
     @GetMapping("/ops/incidents/{id}/agents")
     public java.util.Map<String, Object> agents(@PathVariable long id) { return incidents.agentsForOps(id); }
 
-    /** 시연 재생. scenario: fracture · missing. speed: 대본 1초를 몇 배 빠르게 (기본 5). until: 대본의 이 초까지만 */
+    /** 시연 재생. scenario: fracture · acute · missing · cognitive · isolation. speed: 대본 1초를 몇 배 빠르게 (기본 5). until: 대본의 이 초까지만 */
     @PostMapping("/ops/demo/replay")
     public java.util.Map<String, Object> replay(@RequestParam(defaultValue = "fracture") String scenario,
                                                 @RequestParam(defaultValue = "5") double speed,

@@ -143,7 +143,7 @@ class IncidentFlowTest {
 
     @Test
     void 실종은_112가_첫_칸이고_비용과_치료를_건너뛴다() {
-        IncidentView v = replay.runNow("missing");
+        IncidentView v = replay.runNow("missing", 20);   // 찾기 전까지
         assertThat(v.type()).isEqualTo("MISSING");
         assertThat(v.first().title()).contains("112");
         assertThat(v.first().items()).isNotEmpty();
@@ -165,6 +165,33 @@ class IncidentFlowTest {
         assertThat(v.money().split().plan()).extracting(SplitShare::amount).containsExactly(750_000L, 300_000L, 750_000L);
         assertThat(v.money().split().agreed()).containsExactly(101L, 102L);
         assertThat(v.roles().get(1).assignee()).isEqualTo(103L);
+    }
+
+    @Test
+    void 실종_시연_대본은_찾은_뒤_비용이_배회감지기를_계산하고_역할을_마친다() {
+        IncidentView v = replay.runNow("missing");
+        assertThat(lane(v, AgentKind.COST).state()).isEqualTo(RunState.DONE);
+        assertThat(v.roles()).extracting(RoleCard::state).containsOnly("DONE");
+    }
+
+    @Test
+    void 인지장애_시연_대본은_세_역할을_모두_맡는다() {
+        IncidentView v = replay.runNow("cognitive");
+        assertThat(v.type()).isEqualTo("COGNITIVE");
+        assertThat(v.roles()).extracting(RoleCard::title).containsExactly("치매안심센터 검진 모시고 가기", "장기요양 등급 신청", "평소와 달라진 점 적어 두기");
+        assertThat(v.roles()).extracting(RoleCard::assignee).containsExactly(101L, 102L, 103L);
+        assertThat(lane(v, AgentKind.PREVENT).state()).isEqualTo(RunState.DONE);
+        assertThat(v.roles()).extracting(RoleCard::state).containsOnly("DONE");
+    }
+
+    @Test
+    void 심리고립_시연_대본은_연락이_닿은_뒤_역할을_나눈다() {
+        IncidentView v = replay.runNow("isolation");
+        assertThat(v.type()).isEqualTo("ISOLATION");
+        assertThat(v.roles()).extracting(RoleCard::title).containsExactly("이번 주 찾아뵙기", "매일 안부 전화 당번", CustomCare.OFFICE_ROLE);
+        assertThat(v.roles()).extracting(RoleCard::assignee).containsExactly(101L, 102L, 103L);
+        assertThat(lane(v, AgentKind.PREVENT).headline()).startsWith("다음엔 먼저 알아챌게요");
+        assertThat(v.roles()).extracting(RoleCard::state).containsOnly("DONE");
     }
 
     @Test

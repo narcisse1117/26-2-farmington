@@ -57,9 +57,12 @@ public class DemoReplay {
     }
 
     /** 테스트용: 같은 대본을 기다림 없이 끝까지 */
-    public IncidentView runNow(String scenario) {
+    public IncidentView runNow(String scenario) { return runNow(scenario, null); }
+
+    /** 테스트용: 대본의 until 초까지만 */
+    public IncidentView runNow(String scenario, Integer until) {
         incidents.reset();
-        play(load(scenario).path("script"), 0, null, null, gen.get());
+        play(load(scenario).path("script"), 0, until, null, gen.get());
         return incidents.openView(profiles.demoSeniorId()).orElseThrow();
     }
 
@@ -106,7 +109,8 @@ public class DemoReplay {
 
     private void act(JsonNode s, long sid, long by) {
         Long id = incidents.openOf(sid).map(i -> i.id).orElse(null);
-        if (id != null) incidents.await(id);
+        // 종류 바꾸기는 기다리지 않는다: 실제 앱처럼 앞 종류의 에이전트가 도는 중에 바꾸면 남은 단계를 멈추고 새 순서로 (기다리면 중재까지 다 돈 뒤 처음부터 다시 도는 것처럼 보임)
+        if (id != null && !"OPEN_INCIDENT".equals(s.path("do").asText())) incidents.await(id);
         switch (s.path("do").asText()) {
             case "SOS" -> incidents.openFromSos(sid);
             case "CALL" -> { if (watch != null) watch.hear(sid, s.path("text").asText()); }
@@ -120,6 +124,8 @@ public class DemoReplay {
                 if (first != null && !first.items().isEmpty()) incidents.chooseFirst(id, by, first.items().get(0).name());
             }
             case "ROLE_ACCEPT" -> incidents.acceptRole(id, roleId(id, s), by);
+            case "REACHED" -> incidents.reached(id, by);
+            case "FOUND" -> incidents.found(id, by, s.path("hurt").asBoolean(false));   // 실종: 찾았어요 → 예방 에이전트   // 심리고립: 연락 사다리에서 이 가족이 어머님과 연락이 닿음
             case "MESSAGE" -> incidents.say(id, by, s.path("text").asText());
             case "ROLE_DECLINE" -> {
                 incidents.declineRole(id, roleId(id, s), by, s.path("reason").asText(null));
