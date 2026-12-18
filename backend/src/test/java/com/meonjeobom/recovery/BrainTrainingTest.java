@@ -56,7 +56,7 @@ class BrainTrainingTest {
         IncidentView v = incidents.view(id);
         var care = v.agents().stream().filter(a -> a.agent() == AgentKind.CARE).findFirst().orElseThrow();
         assertThat(care.findings()).anyMatch(f -> f.text().startsWith("두뇌 체조 하루 3문제"))
-                .anyMatch(f -> f.text().startsWith("최근 7일 6번 · 평균 2.5/3점"));
+                .anyMatch(f -> f.text().startsWith("사고 전 기록 · 최근 7일 6번 · 평균 2.5/3점"));
         assertThat(v.timeline()).anyMatch(t -> t.text().startsWith("두뇌 체조(하루 3문제)를 켰어요"));
     }
 }

@@ -775,11 +775,12 @@ public class ToolBox {
         if (brain == null) return new Result("두뇌 체조(하루 3문제)를 켰어요", f);
         var r = brain.report(inc.senior.id(), 7);
         if (!r.days().isEmpty()) {
-            f.add(new Finding("최근 7일 " + r.days().size() + "번 · 평균 " + r.average() + "/3점 · " + r.trend(), src));
+            // 사고를 열기 전 기록이다 (사고 칸 제목에 추세를 쓰면 막 연 사고에 결과가 있는 것처럼 읽힘)
+            f.add(new Finding("사고 전 기록 · 최근 7일 " + r.days().size() + "번 · 평균 " + r.average() + "/3점 · " + r.trend(), src));
             if (r.flag() != null) f.add(new Finding(r.flag(), Source.of("중앙치매센터 · 치매안심센터")));
         }
         f.add(new Finding("점수는 진단이 아니에요 · 매일 하는 습관이 목적이에요", src));
-        return new Result("두뇌 체조(하루 3문제)를 켰어요" + (r.days().isEmpty() ? "" : " · " + r.trend()), f);
+        return new Result("두뇌 체조(하루 3문제)를 켰어요 · 점수 추세는 회복 탭에서 매주 볼 수 있어요", f);
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.IsolationSupport isolationSupport;

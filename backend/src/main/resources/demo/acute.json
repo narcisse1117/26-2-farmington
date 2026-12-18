@@ -38,6 +38,12 @@
       "role": 2
     },
     {
+      "at": 30,
+      "do": "ROLE_ACCEPT",
+      "by": 102,
+      "role": 3
+    },
+    {
       "at": 36,
       "do": "DISCHARGE",
       "by": 101,

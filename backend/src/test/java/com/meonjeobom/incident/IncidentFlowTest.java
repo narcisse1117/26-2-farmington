@@ -165,6 +165,9 @@ class IncidentFlowTest {
         assertThat(v.money().split().plan()).extracting(SplitShare::amount).containsExactly(1_070_000L, 620_000L, 1_070_000L);
         assertThat(v.money().split().agreed()).containsExactly(101L, 102L);
         assertThat(v.roles().get(1).assignee()).isEqualTo(103L);
+        // 민수가 '주말 간병은 할 수 있어요' → 이번 주 간병 일정을 맡음 (역할 3개 모두 주인이 있음)
+        assertThat(v.roles()).extracting(RoleCard::assignee).containsExactly(101L, 103L, 102L);
+        assertThat(lane(v, AgentKind.MEDIATOR).headline()).doesNotContain("답 기다림");
     }
 
     @Test
@@ -200,6 +203,8 @@ class IncidentFlowTest {
         assertThat(v.roles()).extracting(RoleCard::assignee).containsExactly(101L, 102L, 103L);
         assertThat(lane(v, AgentKind.PREVENT).state()).isEqualTo(RunState.DONE);
         assertThat(v.roles()).extracting(RoleCard::state).containsOnly("DONE");
+        // 막 켠 두뇌 체조 칸에 추세(유지돼요 등)를 쓰지 않는다 · 사고 전 기록은 '사고 전 기록'으로
+        assertThat(lane(v, AgentKind.CARE).headline()).doesNotContain("유지돼요").doesNotContain("좋아지고").doesNotContain("떨어졌어요");
     }
 
     @Test
@@ -225,6 +230,9 @@ class IncidentFlowTest {
         assertThat(v.hospital()).isNotNull();
         assertThat(v.timeline()).anyMatch(t -> t.text().contains("혈압약"));
         assertThat(v.roles().get(1).assignee()).isEqualTo(103L);
+        // 민수가 '주말 간병은 할 수 있어요' → 이번 주 간병 일정을 맡음 (역할 3개 모두 주인이 있음)
+        assertThat(v.roles()).extracting(RoleCard::assignee).containsExactly(101L, 103L, 102L);
+        assertThat(lane(v, AgentKind.MEDIATOR).headline()).doesNotContain("답 기다림");
         assertThat(v.decisions().get(0).decided()).isEqualTo("B");
         assertThat(v.money().split().agreed()).containsExactly(101L, 102L);
     }
