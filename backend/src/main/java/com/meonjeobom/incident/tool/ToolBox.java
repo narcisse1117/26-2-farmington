@@ -172,7 +172,8 @@ public class ToolBox {
             String detail = (bed == null ? "병상 확인 필요" : "응급실 병상 " + Math.max(bed, 0))
                     + (surgeryFirst && surgery != null ? " · 수술실 " + (surgery > 0 ? "빈 곳 있음" : "지금 없음") : "")
                     + (surgeryFirst && ward != null ? " · 입원실 " + Math.max(ward, 0) : "")
-                    + " · " + p.km() + "km · 차로 " + minutes + "분";
+                    + " · " + p.km() + "km · 차로 " + minutes + "분"
+                    + (inc.type().admitted && nursingOf(p.name()).isPresent() ? " · 간호·간병통합 병동 있음" : "");
             Source src = liveOk ? Source.now("응급의료포털 실시간 병상" + (surgeryFirst ? "·수술실" : ""))
                     : demoMode ? Source.now("응급의료포털 실시간 병상 (시연 값)") : Source.of(geo.sourceOf("er"));
             rows.add(new Row(new FirstItem(com.meonjeobom.incident.Ko.shortName(p.name()), detail, p.lat(), p.lng(), p.tel(), src), surgery, p.km()));
@@ -458,12 +459,49 @@ public class ToolBox {
      * 1) 입원한 병원에 간호·간병통합서비스 병동 요청 2) 돌봄 공백이면 긴급돌봄 지원사업 3) 그래도 필요하면 개인 간병인 (요청 조건은 초안으로, 이름·연락처 없이).
      * 간병비 분담은 비용·중재 에이전트가 이어서 한다.
      */
+    // ---------- 간호·간병통합서비스 운영 병원 (계획서 표 8 ③ 행정) ----------
+
+    private static String nurseNorm(String s) {
+        return s == null ? "" : s.replaceAll("\\(.*?\\)", "").replaceAll("의료법인|재단법인|학교법인|사단법인|사회복지법인|\\s", "");
+    }
+
+    /** 공단 운영기관 현황(서울)에서 이 병원을 찾는다. 이름 표기가 달라도(법인명·띄어쓰기) 맞춘다 */
+    public Optional<com.fasterxml.jackson.databind.JsonNode> nursingOf(String hospital) {
+        String h = nurseNorm(hospital);
+        if (h.length() < 3) return Optional.empty();
+        try {
+            for (var it : geo.file("nursing").path("items")) {
+                String n = nurseNorm(it.path("name").asText());
+                if (n.equals(h) || n.contains(h) || h.contains(n)) return Optional.of(it);
+            }
+        } catch (IllegalStateException e) { return Optional.empty(); }
+        return Optional.empty();
+    }
+
+    String nursingSource() {
+        try { return geo.sourceOf("nursing"); } catch (IllegalStateException e) { return "국민건강보험공단 간호·간병통합서비스"; }
+    }
+
+    /** 정한 병원이 운영 병원이면 병동·병상, 아니면(또는 아직 안 정했으면) 가까운 운영 병원 3곳 */
+    public String nursingLine(Incident inc, String hospital) {
+        if (hospital != null) {
+            var hit = nursingOf(hospital);
+            if (hit.isPresent()) return com.meonjeobom.incident.Ko.eunNeun(hospital) + " 간호·간병통합서비스 운영 병원 (병동 " + hit.get().path("wards").asInt()
+                    + "개 · " + hit.get().path("beds").asInt() + "병상) → 입원할 때 통합 병동을 요청하세요";
+        }
+        List<Place> near;
+        try { near = geo.nearest("nursing", inc.senior.lat(), inc.senior.lng(), 3); } catch (IllegalStateException e) { near = List.of(); }
+        String list = near.stream().map(p -> com.meonjeobom.incident.Ko.shortName(p.name()) + " " + p.km() + "km·" + p.raw().path("beds").asInt() + "병상")
+                .reduce((a, b) -> a + ", " + b).orElse("공단 누리집 '간호·간병통합서비스 병원'에서 찾기");
+        return (hospital == null ? "" : com.meonjeobom.incident.Ko.eunNeun(hospital) + " 운영 목록에 없어요 · ") + "가까운 운영 병원 " + list;
+    }
+
     Result caregiverPlan(Incident inc) {
         if (!inc.admitted()) return Result.none();
         String hospital = inc.first() != null && inc.first().chosen() != null ? inc.first().chosen() : inc.hospital();
         List<Finding> f = new ArrayList<>();
-        f.add(new Finding("① 간호·간병통합서비스 병동 · 보호자·개인 간병인 없이 간호 인력이 간병까지 · " + (hospital == null ? "입원한 병원" : hospital)
-                + "에 의사 의견서와 동의서로 요청 (신청서 초안 있음)", Source.of("국민건강보험공단 간호·간병통합서비스")));
+        f.add(new Finding("① 간호·간병통합서비스 병동 · 보호자·개인 간병인 없이 간호 인력이 간병까지 · " + nursingLine(inc, hospital)
+                + " · 의사 의견서와 동의서로 요청 (신청서 초안 있음)", Source.of(nursingSource())));
         var svc = welfare == null ? Optional.<com.meonjeobom.incident.data.Welfare.Service>empty() : welfare.find("WLF00005442");
         f.add(new Finding("② 긴급돌봄 지원사업 · 갑작스러운 입원·부상으로 돌봄 공백이 생기면 · 소득 제한 없이 본인부담 차등 · 지역마다 시행 여부가 달라 행정복지센터에 먼저 문의",
                 svc.map(x -> Source.of("복지로 · 한국사회보장정보원 중앙부처복지서비스 · " + x.name() + " (" + x.id() + ")")).orElse(Source.of("보건복지부 긴급돌봄 지원사업"))));

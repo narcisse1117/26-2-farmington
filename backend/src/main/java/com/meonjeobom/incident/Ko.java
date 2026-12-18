@@ -23,6 +23,14 @@ public final class Ko {
         return word + ((c - 0xAC00) % 28 == 0 ? "가" : "이");
     }
 
+    /** 받침 보고 '은/는'을 붙인다. 한글로 끝나지 않으면 '은' */
+    public static String eunNeun(String word) {
+        if (word == null || word.isEmpty()) return "";
+        char c = word.charAt(word.length() - 1);
+        if (c < 0xAC00 || c > 0xD7A3) return word + "은";
+        return word + ((c - 0xAC00) % 28 == 0 ? "는" : "은");
+    }
+
     /** 응급실 이름: '재단법인○○재단' 같은 법인 이름을 떼고 병원 이름만 */
     public static String shortName(String name) {
         if (name == null) return null;

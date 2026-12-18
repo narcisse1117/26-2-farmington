@@ -545,6 +545,8 @@ public class IncidentService {
             tools.all().get("makeDeadlines").run(inc);
         } else if (inc.type() == IncidentType.COGNITIVE) inc.say(g.name(), name + "에 바로 전화할게요");
         else inc.say(g.name(), Ko.ro(name) + " 정했어요");
+        // 입원하는 사고: 정한 병원에 간호·간병통합 병동이 있는지 (계획서 표 8 ③ 행정)
+        if (inc.type().admitted) inc.say(AgentKind.ADMIN.name(), tools.nursingLine(inc, name));
         // 병원(검진처)이 정해지면 형제 모두에게 같은 브리핑 (계획서 표 8 ② 중재)
         var brief = tools.all().get("briefFamily").run(inc);
         if (brief.headline() != null) inc.say(AgentKind.MEDIATOR.name(), brief.headline());
