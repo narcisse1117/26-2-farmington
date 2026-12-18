@@ -85,7 +85,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         // 자녀
         composable(Routes.GUARDIAN) { GuardianShell(startTab = 0, nav = incidentNav, onAlarm = { nav.navigate(Routes.ALARM) }, onLogout = { toStart() }) }
         composable(Routes.GUARDIAN_INCIDENT) { GuardianShell(startTab = 1, nav = incidentNav, onAlarm = { nav.navigate(Routes.ALARM) }, onLogout = { toStart() }) }
-        composable(Routes.ALARM) { AlarmScreen(onStart = { go(Routes.REPORT) }, onBack = back) }
+        composable(Routes.ALARM) { AlarmScreen(onStart = { toIncident() }, onBack = back) }   // 사고는 이미 열려 있으므로 사고 화면으로
         composable(Routes.REPORT) {
             ReportScreen(onBack = back, onDetail = { type -> go(Routes.REPORT_DETAIL + "/" + type) }, onOpened = { toIncident() })
         }

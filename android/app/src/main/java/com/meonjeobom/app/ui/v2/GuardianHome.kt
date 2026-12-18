@@ -69,11 +69,12 @@ fun GuardianShell(startTab: Int, nav: IncidentNav, onAlarm: () -> Unit, onLogout
     LaunchedEffect(Unit) { IncidentStore.start() }
     AskNotificationPermission()
     val context = LocalContext.current
-    // 부모님이 '도와주세요'를 누르면 긴급 알림 화면을 한 번 띄운다
+    // 부모님이 '도와주세요'를 누르거나, AI 안부전화·봄이가 급성 위험 신호를 들으면 긴급 알림 화면을 한 번 띄운다
     LaunchedEffect(inc?.incidentId) {
         val i = inc
         if (i != null) notifyIncidentOnce(context, i) // 앱을 내려 둔 자녀에게도 휴대폰 알림
-        if (i != null && i.openedBy == "부모님 앱" && i.type == "ACUTE" && Session.alarmShownFor != i.incidentId) {
+        val urgent = i != null && i.type == "ACUTE" && (i.openedBy == "부모님 앱" || (i.openedBy == "안부전화 에이전트" && i.warning != null))
+        if (i != null && urgent && Session.alarmShownFor != i.incidentId) {
             Session.alarmShownFor = i.incidentId
             onAlarm()
         }
@@ -194,22 +195,36 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
     }
 }
 
-/** 29 긴급 알림: 부모님이 '도와주세요'를 누름 */
+/** 29 긴급 알림: 부모님이 '도와주세요'를 누름 · AI 안부전화(봄이)가 급성 위험 신호를 들음 */
 @Composable
 fun AlarmScreen(onStart: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val inc by IncidentStore.incident.collectAsState()
     val me by Session.guardianId.collectAsState()
+    val w = inc?.warning
+    val heard = inc?.openedBy == "안부전화 에이전트" && w != null
     Page(bottom = {
         Btn("어머니께 전화", { dial(context, "01000000000") })
         Btn("119 전화", { dial(context, "119") }, bg = C.Bg, fg = C.Red, border = Color(0xFFFFC9CE))
-        GrayBtn("사고 대응 시작하기", onStart)
+        GrayBtn("사고 화면 보기", onStart)
         Text("나중에 볼게요", fontSize = 16.sp, color = C.Sub, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().press(onClick = onBack).padding(vertical = 12.dp))
     }) {
         Card(color = C.Red, pad = 22.dp) {
             Text("긴급 · ${hhmm(inc?.openedAt)}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("어머니가 '도와주세요'를\n누르셨어요", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 35.sp)
-            Text("집 · 서울 중구", fontSize = 15.sp, color = Color.White)
+            if (heard && w != null) {
+                Text(if (w.via?.contains("봄이") == true) "봄이가 대화에서\n위험 신호를 들었어요" else "AI 안부전화에서\n위험 신호를 들었어요",
+                    fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 35.sp)
+                Text(w.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 24.sp)
+            } else {
+                Text("어머니가 '도와주세요'를\n누르셨어요", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Color.White, lineHeight = 35.sp)
+                Text("집 · 서울 중구", fontSize = 15.sp, color = Color.White)
+            }
+        }
+        if (heard && w != null) Card(color = C.RedBg) {
+            w.signs.orEmpty().takeIf { it.isNotEmpty() }?.let { P("들은 말 · " + it.joinToString(" · "), 16, C.Ink) }
+            w.quotes.orEmpty().takeIf { it.isNotEmpty() }?.let { P(it.joinToString("  ") { q -> "“$q”" }, 15) }
+            if (w.action != null) P(w.action, 15, C.RedInk)
+            if (w.note != null) P(w.note, 13)
         }
         Card {
             val family = inc?.family.orEmpty()

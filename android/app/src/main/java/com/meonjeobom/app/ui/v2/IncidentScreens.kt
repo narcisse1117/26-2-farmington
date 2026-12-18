@@ -115,7 +115,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
             else -> "어머니 ${inc.typeLabel} 대응 중이에요"
         }, 23)
         Message()
-        if (now <= 1) inc.warning?.let { WarningCard(it, inc.type) }
+        if (now <= 1) inc.warning?.let { WarningCard(it, inc.type, startOpen = true) }   // 첫 단계: 들은 말까지 펼친 채로
         // 2. 단계 + 에이전트 한 줄
         StepBar(names, now, sel) { sel = it }
         AgentStrip(inc) { nav.open("agents") }
@@ -1179,10 +1179,10 @@ private fun RehabCard(r: com.meonjeobom.app.data.Rehab) {
 }
 
 @Composable
-private fun WarningCard(w: com.meonjeobom.app.data.IncidentWarning, type: String = "ACUTE") {
+private fun WarningCard(w: com.meonjeobom.app.data.IncidentWarning, type: String = "ACUTE", startOpen: Boolean = false) {
     val context = LocalContext.current
-    // 접어 둔 채로 시작: 제목과 할 일만. 들은 말·근거는 눌러서
-    var open by remember(w.title) { mutableStateOf(false) }
+    // 사고 첫 단계에서는 들은 말·근거까지 펼쳐 두고, 그 밖에서는 제목과 할 일만 (눌러서 펼침)
+    var open by remember(w.title) { mutableStateOf(startOpen) }
     Card(color = C.RedBg, onClick = { open = !open }) {
         Text((if (w.via?.contains("봄이") == true) "봄이가 대화에서" else "${w.via ?: "AI 안부전화"}가") + " 들은 위험 신호", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.RedInk)
         Text(w.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = C.RedInk, lineHeight = 27.sp)
