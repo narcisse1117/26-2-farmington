@@ -35,6 +35,7 @@ public class ToolBox {
     @org.springframework.beans.factory.annotation.Autowired private com.meonjeobom.medication.Medications medications;
     @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.data.Welfare welfare;
     @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.MissingKit missingKit;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) @org.springframework.context.annotation.Lazy private com.meonjeobom.incident.MissingSearch missingSearch;
     private final Map<String, Tool> tools = new LinkedHashMap<>();
 
     public ToolBox(GeoData geo, MapLive live, Profiles profiles, @Value("${demo.mode:false}") boolean demoMode) {
@@ -49,6 +50,7 @@ public class ToolBox {
         tools.put("caregiverPlan", this::caregiverPlan);
         tools.put("painRecheck", this::painRecheck);
         tools.put("lastLocation", this::lastLocation);
+        tools.put("searchSummary", inc -> missingSearch == null ? Result.none() : missingSearch.summary(inc.id)); // 찾은 뒤 중재: 수색 현황 브리핑 요약
         tools.put("missingSheet", inc -> missingKit == null ? Result.none() : missingKit.sheetTool(inc)); // 실종 신고 정보 한 장 (MissingKit)
         tools.put("dementiaCost", this::dementiaCost);
         tools.put("brainPlan", this::brainPlan);
@@ -997,7 +999,7 @@ public class ToolBox {
     Result nextEntrance(Incident inc) {
         String text = switch (inc.type()) {
             case FRACTURE, ACUTE -> "회복 중 같은 말을 반복하시는 등 변화가 보이면 '기억이나 행동이 이상해요'로 바로 넘어가요";
-            case MISSING -> "찾은 뒤 지문 사전등록을 안내해요 · 배회가 반복되면 '기억이나 행동이 이상해요'로 이어져요";
+            case MISSING -> "배회가 반복되면 '기억이나 행동이 이상해요'로 이어져요 (치매안심센터 검진)";   // 지문 사전등록은 missingPrevent가 등록 여부를 보고 말한다
             case COGNITIVE -> "길을 잃으신 적이 있다면 지문 사전등록을 해 두세요 · 연락이 안 되면 '어디 계신지 몰라요'로 넘어가요";
             case ISOLATION -> "연락이 다시 끊기면 연락 사다리가 다시 돌아요 · 노인맞춤돌봄 신청으로 정기 안부를 늘려요";
         };
@@ -1036,8 +1038,18 @@ public class ToolBox {
         Place center = geo.nearest("dementia", inc.senior.lat(), inc.senior.lng(), 1).stream().findFirst().orElse(null);
         if (police != null) inc.memo("nearPolice", police.name());
         if (center != null) inc.memo("nearDementia", center.name());
-        f.add(new Finding("지문 등 사전등록: 지문·사진·보호자 연락처를 경찰에 미리 등록해 두면 다시 길을 잃으셨을 때 빨리 찾아요"
+        boolean fpDone = missingKit != null && missingKit.fingerprint(inc.senior.id());
+        if (fpDone) f.add(new Finding("지문 등 사전등록은 돼 있어요 · 사진이 오래됐거나 연락처가 바뀌었으면 안전Dream 앱이나 지구대에서 고쳐 두세요",
+                Source.of("경찰청 안전드림")));
+        else f.add(new Finding("지문 등 사전등록: 지문·사진·보호자 연락처를 경찰에 미리 등록해 두면 다시 길을 잃으셨을 때 빨리 찾아요"
                 + (police == null ? "" : " · 가까운 " + police.name() + " " + police.km() + "km"), Source.of("경찰청 안전드림 · 보건복지부 치매정책 사업안내")));
+        // 평소 범위 (계획서 표 5 ④ 예방: 평소 배회 동선으로 이탈 징후 실시간 감지) · 위치 공유에 동의했을 때만
+        if (location != null) {
+            var r = location.usual(inc.senior.id());
+            if (r.days() > 0)
+                f.add(new Finding("평소 범위 · 지난 " + r.days() + "일 위치 기록으로 집에서 " + String.format("%.1f", r.km()) + "km 안 · 이 범위를 벗어나면 낮엔 가족에게 알리고, 밤엔 실종 대응을 먼저 열어요 (예측 AI가 아니라 규칙)",
+                        Source.of("위치 공유 기록 (가족만) · " + r.basis())));
+        }
         // 연도별 치매환자 사전등록 접수 (경찰청) → 마지막 해와 첫 해 비교
         JsonNode fp = geo.file("missing").path("fingerprint");
         if (fp.size() >= 2) {
@@ -1115,6 +1127,16 @@ public class ToolBox {
         List<Deadline> list = new ArrayList<>();
         String st = inc.memoText("cc:stage");
         var s = st == null ? null : com.meonjeobom.incident.CustomCare.Stage.valueOf(st);
+        if (s == null || s == com.meonjeobom.incident.CustomCare.Stage.PREP) {
+            // 아직 신청 전: 주민센터·복지관 담당(제안받은 사람 포함)에게 일주일 안 방문 신청
+            var owner = com.meonjeobom.incident.CustomCare.owner(inc);
+            String office = inc.memoText("cc:office");
+            if (office != null) {
+                String t0 = "노인맞춤돌봄 신청 · " + office + " 방문";
+                list.add(deadline(inc, t0, LocalDate.now().plusDays(7), null, owner == null ? null : owner.id(), Map.of(t0, false),
+                        Source.of("보건복지부 노인맞춤돌봄서비스 (읍면동 신청 → 30일 안 결정)")));
+            }
+        }
         if (s != null && s != com.meonjeobom.incident.CustomCare.Stage.PREP && s != com.meonjeobom.incident.CustomCare.Stage.USING) {
             Long by = inc.memoText("cc:by") == null ? null : Long.valueOf(inc.memoText("cc:by"));
             String office = inc.memoText("cc:office");
@@ -1147,7 +1169,8 @@ public class ToolBox {
         LocalDate today = LocalDate.now();
         List<Deadline> list = new ArrayList<>();
         String police = inc.memoText("nearPolice"), center = inc.memoText("nearDementia");
-        list.add(deadline(inc, "지문 등 사전등록" + (police == null ? "" : " · " + police), today.plusDays(7), null, nearest, wasDone, Source.of("경찰청 안전드림")));
+        if (missingKit == null || !missingKit.fingerprint(inc.senior.id()))   // 이미 돼 있으면 마감으로 내지 않는다
+            list.add(deadline(inc, "지문 등 사전등록" + (police == null ? "" : " · " + police), today.plusDays(7), null, nearest, wasDone, Source.of("경찰청 안전드림")));
         list.add(deadline(inc, "배회감지기 신청 문의" + (center == null ? "" : " · " + center), today.plusDays(14), null, farthest, wasDone, Source.of("국민건강보험공단 노인장기요양보험")));
         list.add(deadline(inc, "치매 선별검사 예약 (배회가 처음이면)", today.plusDays(14), null, nearest, wasDone, Source.of("중앙치매센터 · 치매안심센터")));
         inc.deadlines(list);

@@ -134,6 +134,9 @@ public class MissingKit {
     }
 
     /** 수색 현황판이 쓰는 '자주 가시던 곳' (없으면 null) */
+    /** 가족이 표시한 지문 등 사전등록 여부 (예방 에이전트·마감이 같은 값을 본다) */
+    public boolean fingerprint(long seniorId) { return cards.getOrDefault(seniorId, Card.empty()).fingerprint(); }
+
     public String places(long seniorId) { return cards.getOrDefault(seniorId, Card.empty()).places(); }
 
     // ---------- 실종경보 발령 확인 ----------

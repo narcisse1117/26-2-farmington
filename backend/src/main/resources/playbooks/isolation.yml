@@ -29,7 +29,7 @@ steps:
   - id: mediate
     agent: MEDIATOR
     needs: [admin, care, cost]
-    tools: [makeRoles, hyodoPlan]              # 주기적 안부 당번 + 효도 알림 (매일 저녁 당번에게 푸시)
+    tools: [makeRoles, makeDeadlines, hyodoPlan]   # 마감 (노인맞춤돌봄 신청 · 복지관) · 칸 제목은 효도 알림              # 주기적 안부 당번 + 효도 알림 (매일 저녁 당번에게 푸시)
   - id: prevent
     agent: PREVENT
     needs: [mediate]

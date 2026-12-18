@@ -46,7 +46,7 @@ steps:
     agent: MEDIATOR
     when: FOUND
     needs: [prevent, care_found]
-    tools: [makeDeadlines]
+    tools: [makeDeadlines, searchSummary]      # 마감 + 수색 현황 브리핑 요약 (누가 어디를 찾아봤는지) · 칸 제목은 마지막 도구
   # 찾았는데 다치셨으면 (HURT, 중재 에이전트가 냄): 종류를 바꾸지 않아도 치료·비용·행정이 다시 돈다
   - id: care_hurt
     agent: CARE

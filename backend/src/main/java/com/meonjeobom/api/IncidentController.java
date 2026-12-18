@@ -279,6 +279,7 @@ public class IncidentController {
     @PostMapping("/ops/incidents/reset")
     public java.util.Map<String, Object> reset() {
         replay.stop();   // 돌고 있는 시연 재생도 멈춘다
+        replay.clearDemoState();   // 모의 위기정보 · 안부 주의 · 생활 신호
         incidents.reset();
         if (missingKit != null) missingKit.reset(); // 실종 신고 정보·경보 확인도 처음 값으로
         if (missingSearch != null) missingSearch.reset(); // 수색 위치·찾아본 곳

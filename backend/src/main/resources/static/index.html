@@ -284,6 +284,8 @@ function stream() {
 // ---------- 사고 대응 (함께이음 v2) ----------
 const A_LABEL = {DONE: '완료', RUNNING: '진행 중', WAITING: '대기', SKIPPED: '건너뜀', FAILED: '확인 못 함'};
 const STAGE = {FIRST: '첫 칸', PLANNING: '에이전트 실행 중', DECIDING: '가족 대응 중', CARE: '입원 중', DISCHARGE: '퇴원 준비', CLOSED: '마침'};
+// 입원형만 '입원 중' · 실종·인지·고립은 역할을 다 마치면 CARE = 돌봄·회복
+const stageLabel = i => i.stage === 'CARE' && !i.admitted ? '돌봄·회복 중' : i.stage === 'CARE' && !i.hospital ? '병원 확인 중' : (STAGE[i.stage] || i.stage);
 const ihm = t => String(t || '').slice(11, 16);
 // 종합 에이전트: 단계를 의존 깊이별 열로 그린다 (needs 가 있는 단계는 오른쪽 열)
 function orchView(i) {
@@ -341,7 +343,7 @@ function incidentCard(i) {
   const roles = i.roles.map(r => `<div class="irow"><b>${esc(r.title)}</b><span>${esc(r.assigneeName || (r.suggestedName ? r.suggestedName + ' 제안' : '미정'))} · ${{OPEN: '제안', ACCEPTED: '수락', DONE: '완료'}[r.state] || r.state}</span></div>`).join('') || '<div class="irow"><span>아직 없음</span></div>';
   const dl = i.deadlines.map(d => `<div class="irow"><b>${esc(d.title)}</b><span>${esc(d.dueLabel || '')} · ${esc(d.ownerName || '미정')}${d.done ? ' · 완료' : ''}</span></div>`).join('') || '<div class="irow"><span>아직 없음</span></div>';
   const tl = i.timeline.slice(-14).reverse().map(t => `<div><time>${ihm(t.at)}</time><em>${esc(i.agents.find(a => a.agent === t.who)?.label || t.who)}</em><span>${esc(t.text)}</span></div>`).join('');
-  return `<section class="panel"><div class="ph"><h2>${esc(i.seniorName)}</h2><span class="badge s-${i.stage === 'CLOSED' ? 'NORMAL' : 'NEED_CHECK'}">${esc(i.typeLabel)} · ${i.stage === 'CARE' && !i.hospital ? '병원 확인 중' : (STAGE[i.stage] || i.stage)}</span>
+  return `<section class="panel"><div class="ph"><h2>${esc(i.seniorName)}</h2><span class="badge s-${i.stage === 'CLOSED' ? 'NORMAL' : 'NEED_CHECK'}">${esc(i.typeLabel)} · ${stageLabel(i)}</span>
       ${i.dischargeDate ? `<span class="badge s-CONCERN">통합돌봄 연계 필요 · 퇴원 예정 ${esc(i.dischargeDate.slice(5).replace('-', '/'))}</span>` : ''}
       <small>${ihm(i.openedAt)} 신고 · ${esc(i.openedBy || '')}${i.hospital ? ' · ' + esc(i.hospital) : ''}${i.running ? ' · 에이전트 실행 중' : ''}</small>
       <button class="btn" style="margin-left:auto" data-focusinc="${i.incidentId}" data-mph="first">지도에서 보기</button></div>
@@ -602,7 +604,7 @@ const MAP = (() => {
       : `<div class="k">퇴원 뒤 재활 연결 · 치료·회복 에이전트</div>
          <ol>${rehab.map(x => `<li>${esc(x.name)} <span>${esc(x.detail || '')}</span></li>`).join('')}</ol>`;
     $('mfocus').innerHTML = `<button class="x" data-unfocus>×</button>
-      <h4>${esc(inc.seniorName)}</h4><div>${esc(h.dong)} · ${esc(inc.typeLabel)} · ${inc.stage === 'CARE' && !inc.hospital ? '병원 확인 중' : esc(inc.hospital || '대응 중')}</div>
+      <h4>${esc(inc.seniorName)}</h4><div>${esc(h.dong)} · ${esc(inc.typeLabel)} · ${inc.stage === 'CARE' && !inc.admitted ? '돌봄·회복 중' : inc.stage === 'CARE' && !inc.hospital ? '병원 확인 중' : esc(inc.hospital || '대응 중')}</div>
       ${inc.warning && phase === 'first' ? `<div class="w">⚠ ${esc(inc.warning.title)}<br><small>${esc(inc.warning.action)}</small></div>` : ''}
       ${tabs}${list}
       ${src ? `<div class="k">출처 · ${esc(src.split(' · 위치')[0])}</div>` : ''}`;

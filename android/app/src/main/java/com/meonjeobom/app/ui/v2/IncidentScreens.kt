@@ -108,6 +108,7 @@ fun IncidentTab(inc: Incident?, nav: IncidentNav) {
             !missing && names.size == 5 && now == 4 && dischargePast -> "어머니는 퇴원하고\n회복 중이세요"
             inc.admitted && inc.dischargeDate != null && !dischargePast -> "어머니는 ${monthDay(inc.dischargeDate)}에\n퇴원하실 예정이에요"
             inc.admitted && inc.hospital != null -> "어머니는 ${inc.hospital}에\n입원해 계세요"
+            chosen == "연락됨" -> "어머니와 연락이 닿았어요\n다음 안부를 준비해요"   // 심리고립: 연락 사다리 1단계에서 확인
             chosen != null -> "${chosen}(으)로 정했어요"
             now <= 1 && inc.type == "COGNITIVE" -> "어머니께 인지 변화 신호가 보여요"
             now <= 1 -> "어머니께 ${inc.typeLabel} 사고가 생겼어요"

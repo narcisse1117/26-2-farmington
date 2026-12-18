@@ -39,6 +39,20 @@ public class DemoReplay {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setWatch(CallWatchAgent watch) { this.watch = watch; }
 
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.beans.factory.ObjectProvider<MissingSearch> search;
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.beans.factory.ObjectProvider<com.meonjeobom.care.CareService> care;
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.beans.factory.ObjectProvider<IsolationWatch> isoWatch;
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.beans.factory.ObjectProvider<LifeSignals> signals;
+
+    /** 시연 처음 상태: 모의 위기정보 · 안부 주의 · 생활 신호를 지운다 (다른 사고 시연에 '위기정보'가 섞이지 않게) */
+    public void clearDemoState() {
+        long sid = profiles.demoSeniorId();
+        var c = care.getIfAvailable();
+        try { if (c != null && !c.household(sid).crisis().isEmpty()) c.demoCrisis(sid, java.util.List.of()); } catch (RuntimeException ignored) { }
+        var w = isoWatch.getIfAvailable(); if (w != null) w.reset();
+        var s = signals.getIfAvailable(); if (s != null) s.reset();
+    }
+
     /** speed: 대본의 1초를 몇 배 빠르게 (0 이면 기다리지 않고 끝까지). until: 이 초까지만 재생 (null 이면 끝까지) */
     public void start(String scenario, double speed, Integer until) { start(scenario, speed, until, null); }
 
@@ -131,8 +145,18 @@ public class DemoReplay {
                 if (first != null && !first.items().isEmpty()) incidents.chooseFirst(id, by, first.items().get(0).name());
             }
             case "ROLE_ACCEPT" -> incidents.acceptRole(id, roleId(id, s), by);
-            case "REACHED" -> incidents.reached(id, by);
-            case "FOUND" -> incidents.found(id, by, s.path("hurt").asBoolean(false));   // 실종: 찾았어요 → 예방 에이전트   // 심리고립: 연락 사다리에서 이 가족이 어머님과 연락이 닿음
+            case "REACHED" -> incidents.reached(id, by);   // 심리고립: 연락 사다리에서 이 가족이 어머님과 연락이 닿음
+            case "FOUND" -> incidents.found(id, by, s.path("hurt").asBoolean(false));   // 실종: 찾았어요 → 예방 에이전트
+            case "SEARCH_MOVE" -> { var m = search.getIfAvailable(); if (m != null) m.demoMove(); }   // 실종: 형제 수색 한 걸음 (공유 시작 → 한 곳씩 찾아봄 → 브리핑)
+            case "CRISIS" -> {   // 심리고립 예방: 모의 위기정보 (실제 데이터 아님) · 안부전화 확인 건도 처음 상태로 (남아 있으면 무응답이 와도 새로 열리지 않음)
+                var c = care.getIfAvailable();
+                if (c != null) c.reset();
+                java.util.List<String> sig = new java.util.ArrayList<>();
+                s.path("signals").forEach(x -> sig.add(x.asText()));
+                if (c != null) c.demoCrisis(sid, sig);
+            }
+            case "QUIET" -> { var w = isoWatch.getIfAvailable(); if (w != null) w.demoQuiet(s.path("hours").asInt(73)); }   // 생활 신호가 끊긴 것처럼 → 안부 주의
+            case "NO_ANSWER" -> { var c = care.getIfAvailable(); if (c != null) c.callResult(sid, false, null, null, null); }   // 안부전화 무응답 → 서버가 심리고립을 연다
             case "MESSAGE" -> incidents.say(id, by, s.path("text").asText());
             case "ROLE_DECLINE" -> {
                 incidents.declineRole(id, roleId(id, s), by, s.path("reason").asText(null));

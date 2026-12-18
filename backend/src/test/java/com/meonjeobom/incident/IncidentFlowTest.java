@@ -182,6 +182,14 @@ class IncidentFlowTest {
         IncidentView v = replay.runNow("missing");
         assertThat(lane(v, AgentKind.COST).state()).isEqualTo(RunState.DONE);
         assertThat(v.roles()).extracting(RoleCard::state).containsOnly("DONE");
+        // 중재: 형제가 나눠 찾은 수색 현황 브리핑 요약 (계획서 표 5 ④)
+        AgentLane med = lane(v, AgentKind.MEDIATOR);
+        assertThat(med.headline()).startsWith("수색 현황 브리핑").doesNotContain("서이 ");
+        assertThat(med.findings()).anyMatch(f -> f.text().contains("찾아봤어요"));
+        // 예방: 평소 범위(위치 공유 기록) 규칙
+        assertThat(lane(v, AgentKind.PREVENT).findings()).anyMatch(f -> f.text().startsWith("평소 범위 · "));
+        // 지문 사전등록이 돼 있으면 마감에 '등록하기'가 없다
+        assertThat(v.deadlines()).extracting(Deadline::title).noneMatch(t -> t.startsWith("지문 등 사전등록"));
     }
 
     @Test
@@ -201,6 +209,12 @@ class IncidentFlowTest {
         assertThat(v.roles()).extracting(RoleCard::title).containsExactly("이번 주 찾아뵙기", "매일 안부 전화 당번", CustomCare.OFFICE_ROLE);
         assertThat(v.roles()).extracting(RoleCard::assignee).containsExactly(101L, 102L, 103L);
         assertThat(lane(v, AgentKind.PREVENT).headline()).startsWith("다음엔 먼저 알아챌게요");
+        assertThat(v.stage()).isEqualTo("CARE");   // 역할을 다 마치면 '가족 대응 중'에서 넘어감
+        // 표 8 ⑤: 예방 에이전트가 위기 징후를 먼저 봄 → 무응답으로 서버가 엶 (가족이 열지 않음)
+        assertThat(v.openedBy()).doesNotContain("김민");   // 가족이 아니라 서버(예방 에이전트)가 엶
+        assertThat(lane(v, AgentKind.PREVENT).findings()).anyMatch(f -> f.text().startsWith("위기정보 2종"))
+                .anyMatch(f -> f.text().startsWith("사고 전에 먼저 알렸어요"));
+        assertThat(v.deadlines()).extracting(Deadline::title).anyMatch(t -> t.startsWith("노인맞춤돌봄 신청 · "));
         assertThat(v.roles()).extracting(RoleCard::state).containsOnly("DONE");
     }
 

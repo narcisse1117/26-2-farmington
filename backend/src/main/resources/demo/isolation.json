@@ -1,8 +1,8 @@
 {
-  "_note": "심리고립 시연. 지어낸 예시. 사흘째 안부전화를 안 받으심 → 연락 사다리 → 민수가 연락 닿음 → 안부 당번·노인맞춤돌봄·복지관 연결",
+  "_note": "심리고립 시연 (계획서 표 8 ⑤). 지어낸 예시. 예방 에이전트가 위기 징후(모의 단전·체납)와 생활 신호 3일 끊김을 먼저 알아챔 → 가족에게 안부 주의 → 안부전화 무응답 → 서버가 심리고립을 엶 → 연락 사다리 → 민수가 연락 닿음 → 안부 당번·노인맞춤돌봄·복지관 연결",
   "scenario": "isolation",
   "seniorRef": "fracture.json 과 같은 어머님·가족",
-  "openedBy": 101,
+  "openedBy": 0,
   "expected": {
     "roles": [
       {
@@ -22,54 +22,64 @@
   "script": [
     {
       "at": 0,
-      "do": "OPEN_INCIDENT",
-      "by": 101,
-      "type": "ISOLATION",
-      "note": "사흘째 전화를 안 받으세요"
+      "do": "CRISIS",
+      "signals": [
+        "단전",
+        "건강보험료 3개월 체납"
+      ]
+    },
+    {
+      "at": 3,
+      "do": "QUIET",
+      "hours": 73
     },
     {
       "at": 8,
+      "do": "NO_ANSWER"
+    },
+    {
+      "at": 16,
       "do": "REACHED",
       "by": 102
     },
     {
-      "at": 14,
+      "at": 22,
       "do": "ROLE_ACCEPT",
       "by": 101,
       "role": 1
     },
     {
-      "at": 16,
+      "at": 24,
       "do": "ROLE_ACCEPT",
       "by": 102,
       "role": 2
     },
     {
-      "at": 18,
+      "at": 26,
       "do": "ROLE_ACCEPT",
       "by": 103,
       "role": 3
     },
     {
-      "at": 24,
+      "at": 32,
       "do": "MESSAGE",
       "by": 102,
       "text": "통화됐어요. 감기 기운이 있어서 전화를 못 받으셨대요"
     },
     {
-      "at": 30,
+      "at": 38,
       "do": "ROLE_DONE",
       "by": 102,
       "role": 2
     },
     {
-      "at": 34,
+      "at": 42,
       "do": "ROLE_DONE",
       "by": 101,
       "role": 1
     },
     {
-      "at": 38,
+      "at": 46,
       "do": "ROLE_DONE",
       "by": 103,
       "role": 3

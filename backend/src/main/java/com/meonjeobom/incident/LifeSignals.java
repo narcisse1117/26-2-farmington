@@ -20,7 +20,13 @@ public class LifeSignals {
 
     public void saw(long seniorId, String what) { saw(seniorId, what, LocalDateTime.now()); }
 
+    /** 시연: 이 시각까지 새 신호를 받지 않는다 (시연폰·에뮬레이터 위치가 계속 들어와 '신호 끊김' 시연이 바로 풀리지 않게) */
+    private final Map<Long, LocalDateTime> hush = new ConcurrentHashMap<>();
+    public void hush(long seniorId, java.time.Duration d) { hush.put(seniorId, LocalDateTime.now().plus(d)); }
+
     public void saw(long seniorId, String what, LocalDateTime at) {
+        LocalDateTime h = hush.get(seniorId);
+        if (h != null && LocalDateTime.now().isBefore(h) && !at.isBefore(LocalDateTime.now().minusMinutes(1))) return;
         last.computeIfAbsent(seniorId, k -> new ConcurrentHashMap<>()).merge(what, at, (a, b) -> a.isAfter(b) ? a : b);
     }
 
@@ -49,7 +55,7 @@ public class LifeSignals {
     public void crisisFrom(java.util.function.Function<Long, List<String>> f) { this.crisis = f; }
     public List<String> crisis(long seniorId) { try { return crisis.apply(seniorId); } catch (RuntimeException e) { return List.of(); } }
 
-    public void reset() { last.clear(); }
+    public void reset() { last.clear(); hush.clear(); }
 
     public void forget(long seniorId) { last.remove(seniorId); }
 }

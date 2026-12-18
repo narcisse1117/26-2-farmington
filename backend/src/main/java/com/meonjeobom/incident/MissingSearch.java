@@ -266,6 +266,24 @@ public class MissingSearch {
 
     public void reset() { boards.clear(); }
 
+    /** 찾은 뒤 중재 에이전트 칸: 누가 어디를 찾아봤는지 · 브리핑 몇 번 (계획서 표 5 ④ 중재: 실시간 위치 공유·수색 현황 브리핑) */
+    public com.meonjeobom.incident.engine.Tool.Result summary(long incidentId) {
+        Board b = boards.get(incidentId);
+        if (b == null || (b.checks.isEmpty() && b.briefs == 0)) return com.meonjeobom.incident.engine.Tool.Result.none();
+        Set<String> who = new LinkedHashSet<>();
+        List<Finding> f = new ArrayList<>();
+        b.checks.entrySet().stream().sorted(Map.Entry.comparingByValue(Comparator.comparing(Check::at))).forEach(e -> {
+            Check c = e.getValue();
+            who.add(c.byName());
+            f.add(new Finding(c.at().format(HM) + " · " + c.byName() + " · " + e.getKey() + " 찾아봤어요" + (c.onSite() ? " (현장에서)" : ""), Source.now("수색 현황 (가족만)")));
+        });
+        f.add(new Finding("브리핑 " + b.briefs + "번 · 형제 모두에게 같은 내용으로 보냈어요 (누가 어디를 봤는지 · 마지막 위치에서 얼마나 떨어졌는지) · 관제에는 몇 명·몇 곳만",
+                Source.of("함께이음 수색 현황 브리핑 (코드)")));
+        f.add(new Finding("찾은 뒤 형제 위치는 지웠어요 · 위치 공유는 찾는 동안만", Source.of("함께이음 위치 공유 규칙")));
+        String head = "수색 현황 브리핑 " + b.briefs + "번 · " + (who.isEmpty() ? "" : Ko.iGa(String.join("·", who)) + " ") + b.checks.size() + "곳을 나눠 찾아봤어요";
+        return new com.meonjeobom.incident.engine.Tool.Result(head, f);
+    }
+
     // ---------- 내부 ----------
 
     private Board board(long id) { return boards.computeIfAbsent(id, k -> new Board()); }

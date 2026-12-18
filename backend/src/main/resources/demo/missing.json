@@ -1,5 +1,5 @@
 {
-  "_note": "실종 Q&A 시연. 지어낸 예시. 실종 검색은 건수만 쓰고 개인정보는 보여 주지 않는다",
+  "_note": "실종 시연. 지어낸 예시. 112 신고 → 형제가 위치를 나누며 나눠 찾기(수색 현황 브리핑) → 찾음 → 예방·비용·마음 돌보기. 실종 검색은 건수만 쓰고 개인정보는 보여 주지 않는다",
   "scenario": "missing",
   "seniorRef": "fracture.json 과 같은 어머님·가족",
   "openedBy": 102,
@@ -56,30 +56,46 @@
       "role": 3
     },
     {
+      "at": 16,
+      "do": "SEARCH_MOVE"
+    },
+    {
+      "at": 19,
+      "do": "SEARCH_MOVE"
+    },
+    {
       "at": 22,
       "do": "MESSAGE",
       "by": 102,
       "text": "지구대에서 시장 쪽 CCTV 확인 중이래요"
     },
     {
-      "at": 30,
+      "at": 25,
+      "do": "SEARCH_MOVE"
+    },
+    {
+      "at": 28,
+      "do": "SEARCH_MOVE"
+    },
+    {
+      "at": 32,
       "do": "FOUND",
       "by": 101
     },
     {
-      "at": 36,
+      "at": 38,
       "do": "ROLE_DONE",
       "by": 101,
       "role": 1
     },
     {
-      "at": 38,
+      "at": 40,
       "do": "ROLE_DONE",
       "by": 102,
       "role": 2
     },
     {
-      "at": 40,
+      "at": 42,
       "do": "ROLE_DONE",
       "by": 103,
       "role": 3

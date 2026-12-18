@@ -181,6 +181,7 @@ public class IsolationWatch {
     public Check demoQuiet(int hours) {
         long id = profiles.demoSeniorId();
         signals.forget(id);
+        signals.hush(id, Duration.ofMinutes(10));
         demoAt.put(id, LocalDateTime.now());
         signals.saw(id, "말벗 봄이 대화", LocalDateTime.now().minusHours(hours));
         return notifyIfNeeded(id, true);
@@ -196,6 +197,10 @@ public class IsolationWatch {
         List<String> crisis = signals.crisis(inc.senior.id());
         int limit = limitHours(dong, crisis);
         List<Finding> f = new ArrayList<>();
+        Check before = latest.get(inc.senior.id());
+        if (before != null && before.sentAt() != null)   // 표 8 ⑤: 사고가 열리기 전에 예방 에이전트가 먼저 알렸는지
+            f.add(new Finding("사고 전에 먼저 알렸어요 · " + before.sentAt().substring(5, 16).replace('T', ' ') + " 가족에게 '안부 주의' (생활 신호 " + days(before.quietHours()) + " 끊김"
+                    + (before.crisis().isEmpty() ? "" : " · 위기정보 " + before.crisis().size() + "종") + ")", Source.now("함께이음 안부 주의 기록")));
         if (dong != null) f.add(new Finding("동네 · " + dong.text(), Source.of(SOURCE)));
         f.add(new Finding("먼저 알아채기 · 봄이 대화 · 안부전화 통화 · '괜찮아요' · 위치 공유가 " + days((long) limit) + " 끊기면 사고를 열기 전에 가족에게 '안부 주의'를 보내요"
                 + (limit < BASE_HOURS ? " (기본 3일에서 앞당김)" : ""), Source.of("함께이음 안부 주의 규칙 (코드) · 내용은 보지 않고 마지막 시각만")));

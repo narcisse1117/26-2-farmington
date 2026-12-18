@@ -661,6 +661,17 @@ public class IncidentService {
         });
     }
 
+    /** 비입원 경로(실종·인지·고립): 가족이 역할을 다 마치면 '가족 대응 중'에서 '돌봄·회복'으로 넘긴다.
+     *  실종은 찾은 뒤에만 (찾는 중엔 그대로). 입원형은 입원·퇴원 흐름이 단계를 정한다 */
+    private void afterAllRolesDone(Incident inc) {
+        if (inc.admitted() || inc.stage() != Stage.DECIDING) return;
+        if (inc.type() != IncidentType.MISSING && inc.type() != IncidentType.COGNITIVE && inc.type() != IncidentType.ISOLATION) return;
+        if (inc.type() == IncidentType.MISSING && inc.memo("foundBy") == null) return;
+        if (inc.roles().isEmpty() || !inc.roles().stream().allMatch(x -> "DONE".equals(x.state()))) return;
+        inc.stage(Stage.CARE);
+        inc.trace("중재 에이전트", "DONE", "가족이 역할을 다 마쳤어요 → 돌봄·회복 단계로");
+    }
+
     public IncidentView doneRole(long incidentId, long roleId, long guardianId) {
         Incident inc = inc(incidentId);
         Guardian g = member(inc, guardianId);
@@ -673,6 +684,7 @@ public class IncidentService {
                 ds.add(d.title().contains(r.title().replace("병원 가서 ", "")) ? new Deadline(d.title(), d.due(), d.dueLabel(), g.id(), g.name(), true, d.source()) : d);
             inc.deadlines(ds);
             inc.say(g.name(), "'" + r.title() + "' 했어요");
+            afterAllRolesDone(inc);
         }
         changed(inc);
         return view(inc);
