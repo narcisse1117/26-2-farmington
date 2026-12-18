@@ -40,6 +40,8 @@ public class PrecursorTrend {
     private final Map<Long, List<Hit>> hits = new ConcurrentHashMap<>();
     private final Map<Long, LocalDate> sentOn = new ConcurrentHashMap<>();
     private final boolean demoMode;
+    /** 지어낸 값만 있는 시연 가구 (demo.parent-id) */
+    static final long DEMO_SENIOR = 1;
     @Autowired(required = false) private Notifier notifier;
     @Autowired(required = false) private Profiles profiles;
     @Autowired(required = false) private CareService care;
@@ -106,7 +108,7 @@ public class PrecursorTrend {
         Summary s = summary(inc.senior.id());
         if (s.days() == 0) return Result.of("사고 전 7일엔 기록된 몸 신호가 없어요 · 퇴원 뒤에도 이어서 지켜봐요",
                 new Finding("추적 · 수면 문제·두통·어지러움·'아파요'를 날짜별로 세요 · 7일 중 3일이면 가족에게 먼저", Source.of("함께이음 전조 추적 규칙 (코드)")));
-        Source src = Source.now(SOURCE + (demoMode ? " (시연 예시 기록 포함)" : ""));
+        Source src = Source.now(SOURCE + (inc.senior.id() == DEMO_SENIOR ? " (시연 예시 기록 포함)" : ""));
         List<Finding> f = new ArrayList<>();
         f.add(new Finding("며칠 전부터 · " + s.text(), src));
         f.add(new Finding("들린 날 · " + String.join(" / ", s.dayList()), src));
@@ -119,12 +121,11 @@ public class PrecursorTrend {
     public void forget(long seniorId) { hits.remove(seniorId); sentOn.remove(seniorId); }
 
     /** 시연 가구: 지난주 기록 예시 (날짜·종류만) */
-    public void seedDemo() {
-        if (!demoMode) return;
+    public void seedDemo() {   // 시연 모드와 상관없이 시연 가구에만 (실시간 병상·Gemini 는 그대로 쓰면서 예시 기록은 보이게)
         LocalDateTime now = LocalDateTime.now();
-        record(1, "SLEEP", "AI 안부전화", now.minusDays(5));
-        record(1, "SLEEP", "말벗 봄이 대화", now.minusDays(3));
-        record(1, "HEADACHE", "AI 안부전화", now.minusDays(1));
+        record(DEMO_SENIOR, "SLEEP", "AI 안부전화", now.minusDays(5));
+        record(DEMO_SENIOR, "SLEEP", "말벗 봄이 대화", now.minusDays(3));
+        record(DEMO_SENIOR, "HEADACHE", "AI 안부전화", now.minusDays(1));
     }
 
     private List<Hit> snapshot(long seniorId) {

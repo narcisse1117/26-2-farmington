@@ -24,6 +24,8 @@ kat:
   agent-id-cold: ${KAT_AGENT_ID_COLD:}
   agent-id-heat: ${KAT_AGENT_ID_HEAT:}
 demo:
+  # 시연 모드 (.env 의 DEMO_MODE). .env 는 properties 로 읽혀 자동으로 이어지지 않으므로 여기서 잇는다
+  mode: ${DEMO_MODE:false}
   parent-phone: ${DEMO_PARENT_PHONE:}
   parent-id: 1        # 실제 전화가 가는 시연 가구
   # 시연 번호 로그인: 010-0000-0101~0103 → 시연 가구 자녀, 010-0000-0001 → 시연 부모님 (인증 번호 000000). 시연 가구는 지어낸 값만 있다

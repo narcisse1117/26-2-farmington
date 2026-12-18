@@ -34,6 +34,8 @@ public class CognitiveTrend {
 
     private final Map<Long, List<Hit>> hits = new ConcurrentHashMap<>();
     private final boolean demoMode;
+    /** 지어낸 값만 있는 시연 가구 (demo.parent-id) */
+    static final long DEMO_SENIOR = 1;
 
     public CognitiveTrend(@Value("${demo.mode:false}") boolean demoMode) {
         this.demoMode = demoMode;
@@ -90,7 +92,7 @@ public class CognitiveTrend {
         long sid = inc.senior.id();
         Summary s = summary(sid);
         List<Finding> f = new ArrayList<>();
-        Source src = Source.now(SOURCE + (demoMode ? " (시연 예시 기록 포함)" : ""));
+        Source src = Source.now(SOURCE + (sid == DEMO_SENIOR ? " (시연 예시 기록 포함)" : ""));
         f.add(new Finding("대화 패턴 · " + s.text(), src));
         if (!s.dayList().isEmpty()) f.add(new Finding("들린 날 · " + String.join(" / ", s.dayList()), src));
         f.add(new Finding(s.alert()
@@ -107,12 +109,11 @@ public class CognitiveTrend {
     public void forget(long seniorId) { hits.remove(seniorId); }
 
     /** 시연 가구: 지난 2주 대화 기록 예시 (날짜·종류만) */
-    public void seedDemo() {
-        if (!demoMode) return;
+    public void seedDemo() {   // 시연 모드와 상관없이 시연 가구에만 (실시간 병상·Gemini 는 그대로 쓰면서 예시 기록은 보이게)
         LocalDateTime now = LocalDateTime.now();
-        record(1, "CONFUSED", "AI 안부전화", now.minusDays(10));
-        record(1, "CONFUSED", "AI 안부전화", now.minusDays(4));
-        record(1, "AGITATED", "말벗 봄이 대화", now.minusDays(2));
+        record(DEMO_SENIOR, "CONFUSED", "AI 안부전화", now.minusDays(10));
+        record(DEMO_SENIOR, "CONFUSED", "AI 안부전화", now.minusDays(4));
+        record(DEMO_SENIOR, "AGITATED", "말벗 봄이 대화", now.minusDays(2));
     }
 
     private List<Hit> snapshot(long seniorId) {
