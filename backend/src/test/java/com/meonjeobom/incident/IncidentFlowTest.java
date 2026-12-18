@@ -106,12 +106,12 @@ class IncidentFlowTest {
         assertThat(voted.at("/decisions/0/state").asText()).isEqualTo("DECIDED");
         assertThat(voted.at("/decisions/0/decided").asText()).isEqualTo("B");
 
-        // 분담: 민수 간병 2일 반영 → 75 / 30 / 75
+        // 분담: 입원 실부담 180만 + 회복(B안) 96만 = 276만, 민수 간병 2일 반영 → 107 / 62 / 107 (B안이 정해질 때 중재가 먼저 낸 분담안을 방식 그대로 다시)
         post("/api/guardian/incidents/" + id + "/money/contributions", "{\"guardianId\":102,\"kind\":\"CARE_DAY\",\"days\":2}");
         JsonNode split = post("/api/guardian/incidents/" + id + "/money/split", "{\"guardianId\":101}");
-        assertThat(split.at("/money/split/plan/0/amount").asLong()).isEqualTo(750_000);
-        assertThat(split.at("/money/split/plan/1/amount").asLong()).isEqualTo(300_000);
-        assertThat(split.at("/money/split/plan/2/amount").asLong()).isEqualTo(750_000);
+        assertThat(split.at("/money/split/plan/0/amount").asLong()).isEqualTo(1_070_000);
+        assertThat(split.at("/money/split/plan/1/amount").asLong()).isEqualTo(620_000);
+        assertThat(split.at("/money/split/plan/2/amount").asLong()).isEqualTo(1_070_000);
         for (long g : List.of(101, 102)) post("/api/guardian/incidents/" + id + "/money/split/agree", "{\"guardianId\":" + g + "}");
         assertThat(incidents.view(id).money().split().state()).isEqualTo("PROPOSED");
         assertThat(post("/api/guardian/incidents/" + id + "/money/split/agree", "{\"guardianId\":103}").at("/money/split/state").asText()).isEqualTo("AGREED");
@@ -126,12 +126,12 @@ class IncidentFlowTest {
         // 부모님 화면: 보험금은 보이고, 형제 분담·투표·기여는 없다
         String senior = mvc.perform(get("/api/senior/1/incident")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(senior).contains("보험에서 약 210만원이 나와요").contains("병원비는 자녀들이 정리했어요");
-        assertThat(senior).doesNotContain("split").doesNotContain("votes").doesNotContain("contributions").doesNotContain("750000").doesNotContain("decisions");
+        assertThat(senior).doesNotContain("split").doesNotContain("votes").doesNotContain("contributions").doesNotContain("1070000").doesNotContain("decisions");
 
         // 관제(구청) 화면: 금액·보험·약·알레르기는 나가지 않는다
         String ops = mvc.perform(get("/api/ops/incidents")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(ops).contains("통합돌봄").doesNotContain("만원").doesNotContain("담보").doesNotContain("아스피린").doesNotContain("페니실린")
-                .doesNotContain("실손 급여").doesNotContain("\"money\":{").doesNotContain("750000");
+                .doesNotContain("실손 급여").doesNotContain("\"money\":{").doesNotContain("1070000");
         String opsAgents = mvc.perform(get("/api/ops/incidents/" + id + "/agents")).andReturn().getResponse().getContentAsString();
         assertThat(opsAgents).doesNotContain("만원").doesNotContain("아스피린");
 
@@ -162,7 +162,7 @@ class IncidentFlowTest {
         assertThat(v.type()).isEqualTo("FRACTURE"); // SOS 로 급성통증이 열렸다가 자녀가 종류를 바꿈
         assertThat(v.hospital()).isNotNull();
         assertThat(v.decisions().get(0).decided()).isEqualTo("B");
-        assertThat(v.money().split().plan()).extracting(SplitShare::amount).containsExactly(750_000L, 300_000L, 750_000L);
+        assertThat(v.money().split().plan()).extracting(SplitShare::amount).containsExactly(1_070_000L, 620_000L, 1_070_000L);
         assertThat(v.money().split().agreed()).containsExactly(101L, 102L);
         assertThat(v.roles().get(1).assignee()).isEqualTo(103L);
     }

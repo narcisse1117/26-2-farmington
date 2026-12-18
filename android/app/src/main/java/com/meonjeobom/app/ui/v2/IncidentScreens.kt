@@ -974,7 +974,7 @@ fun MoneyScreen(onBack: () -> Unit, onSplit: () -> Unit, open: (String) -> Unit 
         Message()
         if (m.split == null) Btn("분담안 요청하기", { IncidentStore.act(onSplit) { api, me -> api.split(i.incidentId, body("guardianId" to me)) } })
         else Btn("분담안 보기", onSplit)
-        P("분담안은 요청해야 만들어져요. 어머니 화면에는 금액이 보이지 않아요.")
+        P(if (m.split == null) "회복 장소를 정하면 중재 에이전트가 분담안을 먼저 내요. 어머니 화면에는 금액이 보이지 않아요." else "어머니 화면에는 금액이 보이지 않아요.")
     }
 }
 
@@ -985,7 +985,7 @@ fun SplitScreen(onBack: () -> Unit) {
     val me by Session.guardianId.collectAsState()
     val i = inc
     val s = i?.money?.split
-    Page("분담안", onBack, if (i?.money != null) "실제 부담 ${man(i.money.facts.net)} 기준" else null, bottom = {
+    Page("분담안", onBack, if (s != null) "나눌 금액 ${man(s.plan.sumOf { it.amount })} · 입원과 회복 실부담" else if (i?.money != null) "실제 부담 ${man(i.money.facts.net)} 기준" else null, bottom = {
         if (i != null && s != null) {
             Message()
             if (s.state == "AGREED") Btn("모두 동의해 확정됐어요", {}, bg = C.Green)

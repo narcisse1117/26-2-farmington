@@ -727,6 +727,16 @@ public class IncidentService {
                     Tool.Result r = rehab.run(inc);
                     if (r.headline() != null) inc.say(AgentKind.CARE.name(), r.headline());
                 }
+                // 회복 장소가 정해지면 비용이 확정되므로 중재 에이전트가 분담안을 먼저 낸다 (계획서 표 8 ③ 비용 정산 리포트로 분담금 확정)
+                inc.memo("recoveryBurden", picked.burden());
+                inc.memo("recoveryTitle", picked.title());
+                if (inc.facts() != null && inc.split() == null) {
+                    Split sp = splitOf(inc, "CARE_WEIGHTED");
+                    inc.split(sp);
+                    inc.trace("중재 에이전트", "HANDOFF", "회복 장소 결정 → 비용 에이전트 실부담 + " + option + "안 회복비로 분담안 작성");
+                    inc.say(AgentKind.MEDIATOR.name(), "분담안 · " + sp.plan().stream().map(x -> x.name() + " " + com.meonjeobom.incident.calc.CostCalculator.man(x.amount()))
+                            .collect(java.util.stream.Collectors.joining(" · ")) + " (간병 반영) · 모두 동의하면 확정돼요");
+                }
             }
         }
         changed(inc);
@@ -881,7 +891,7 @@ public class IncidentService {
             if (f == null) throw new CareException("아직 비용 계산이 끝나지 않았어요");
             String m = method == null || method.isBlank() ? "CARE_WEIGHTED" : method;
             if (!m.equals("CARE_WEIGHTED") && !m.equals("EQUAL")) throw new CareException("지원하지 않는 방식: " + m + " (소득 비례는 소득 정보가 없어 준비 중)");
-            inc.split(SplitCalculator.split(m, f.net(), inc.family, inc.contributions()));
+            inc.split(splitOf(inc, m));
             inc.say(g.name(), "분담안을 요청했어요 (" + (m.equals("EQUAL") ? "균등" : "간병 반영") + ")");
         }
         changed(inc);
@@ -895,11 +905,25 @@ public class IncidentService {
         synchronized (inc) {
             inc.addContribution(new Contribution(g.id(), g.name(), kind, days, amount, SplitCalculator.worth(kind, days, amount)));
             Split s = inc.split();
-            if (s != null && inc.facts() != null) inc.split(SplitCalculator.split(s.method(), inc.facts().net(), inc.family, inc.contributions()));
+            if (s != null && inc.facts() != null) inc.split(splitOf(inc, s.method()));
             inc.say(g.name(), switch (kind) { case "CARE_DAY" -> "간병 " + days + "일을 기록했어요"; case "PAID" -> "먼저 낸 돈을 기록했어요"; default -> "병원 동행을 기록했어요"; });
         }
         changed(inc);
         return view(inc);
+    }
+
+    /**
+     * 분담 기준 = 입원 실부담(비용 에이전트 계산) + 가족이 정한 회복 장소의 실부담(결정 카드의 안).
+     * 회복 장소를 아직 안 정했으면 입원 실부담만. 금액은 코드가 계산한다.
+     */
+    private Split splitOf(Incident inc, String method) {
+        long net = inc.facts().net();
+        long rec = inc.memo("recoveryBurden") instanceof Number n ? n.longValue() : 0L;   // 저장·복원 뒤엔 Integer 일 수 있음
+        Split s = SplitCalculator.split(method, net + rec, inc.family, inc.contributions());
+        String base = rec == 0 ? "입원 실부담 " + com.meonjeobom.incident.calc.CostCalculator.man(net) + " 기준 · "
+                : "입원 실부담 " + com.meonjeobom.incident.calc.CostCalculator.man(net) + " + 회복(" + inc.memo("recoveryTitle") + ") "
+                  + com.meonjeobom.incident.calc.CostCalculator.man(rec) + " = " + com.meonjeobom.incident.calc.CostCalculator.man(net + rec) + " 기준 · ";
+        return new Split(s.method(), s.plan(), s.agreed(), s.state(), base + s.explain());
     }
 
     public IncidentView agreeSplit(long incidentId, long guardianId) {

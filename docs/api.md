@@ -449,7 +449,7 @@
 
 | 화면 | 메서드 | 경로 | 본문 |
 | --- | --- | --- | --- |
-| 분담안 요청 | POST | /api/guardian/incidents/{incidentId}/money/split | `{"guardianId":101,"method":"CARE_WEIGHTED"}` (요청 전엔 분담안 없음. `method` 기본 `CARE_WEIGHTED` 간병 반영 · `EQUAL` 균등) |
+| 분담안 요청 | POST | /api/guardian/incidents/{incidentId}/money/split | `{"guardianId":101,"method":"CARE_WEIGHTED"}` (결정 카드로 회복 장소가 정해지면 중재 에이전트가 간병 반영 분담안을 먼저 낸다 · 그 전엔 요청해야 생김. `method` 기본 `CARE_WEIGHTED` 간병 반영 · `EQUAL` 균등) |
 | 기여 기록 | POST | /api/guardian/incidents/{incidentId}/money/contributions | `{"guardianId":102,"kind":"CARE_DAY","days":2}` · `PAID` + `amount` · `VISIT` |
 | 분담안 동의 | POST | /api/guardian/incidents/{incidentId}/money/split/agree | `{"guardianId":101}` (전원 동의해야 확정) |
 
@@ -468,7 +468,8 @@
  "note": "숫자는 서버 코드가 계산하고, AI는 설명만 씁니다"}
 ```
 
-- 간병 반영: (실부담 + 기여 금액 합)을 사람 수로 나눈 몫에서 본인 기여를 뺀다. 기여가 새로 기록되면 분담안을 다시 계산한다.
+- 분담 기준: 입원 실부담(`facts.net`) + 정해진 회복 장소 안의 실부담(`burden`). 회복 장소를 아직 안 정했으면 입원 실부담만. `explain` 앞에 기준을 적는다 ("입원 실부담 180만원 + 회복(…) 96만원 = 276만원 기준 · …").
+- 간병 반영: (분담 기준 + 기여 금액 합)을 사람 수로 나눈 몫에서 본인 기여를 뺀다. 기여가 새로 기록되면 분담안을 다시 계산한다.
 - 시연 기준 숫자: 예상 420만 − 보험 210만 − 지원 30만 = 실부담 180만. 민수 간병 2일(30만) 반영 → 75만 · 30만 · 75만.
 
 ### 7. 부모님 화면 (부모님 앱, 큰 글씨)
