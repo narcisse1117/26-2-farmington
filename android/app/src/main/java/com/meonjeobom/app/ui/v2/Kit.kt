@@ -1,5 +1,7 @@
 package com.meonjeobom.app.ui.v2
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -89,9 +92,11 @@ fun Page(
             if (title != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) {
-                        Text("‹", fontSize = 28.sp, color = C.Ink, modifier = Modifier.clickable(onClick = onBack).padding(end = 12.dp, bottom = 4.dp))
+                        Box(Modifier.offset(x = (-10).dp).size(44.dp).clip(CircleShape).press(scale = .9f, onClick = onBack), contentAlignment = Alignment.Center) {
+                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowLeft, "뒤로", tint = C.Ink, modifier = Modifier.size(30.dp))
+                        }
                     }
-                    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+                    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink, letterSpacing = (-0.02).em, modifier = Modifier.offset(x = if (onBack != null) (-10).dp else 0.dp))
                 }
             }
             if (sub != null) Text(sub, fontSize = 14.sp, color = C.Gray, lineHeight = 21.sp)
@@ -115,7 +120,7 @@ fun Card(
     val shape = RoundedCornerShape(20.dp)
     var m = Modifier.fillMaxWidth().clip(shape)
     if (onClick != null) m = Modifier.fillMaxWidth().press(scale = .985f, onClick = onClick).clip(shape)
-    Surface(modifier = m, shape = shape, color = color, border = border?.let { BorderStroke(1.5.dp, it) }) {
+    Surface(modifier = m, shape = shape, color = color, border = border?.let { BorderStroke(1.dp, it) }) {
         Column(Modifier.padding(pad), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
     }
 }
@@ -135,10 +140,8 @@ fun Chip(text: String, tone: Tone = Tone.GRAY, size: Int = 13) {
 /** 출처 칩: 숫자·판단마다 어디서 온 값인지 */
 @Composable
 fun SourceChip(label: String) {
-    Text(
-        label, fontSize = 13.sp, color = C.ChipInk,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(C.ChipBg).padding(horizontal = 8.dp, vertical = 4.dp),
-    )
+    // 회색 카드 안 회색 상자 대신 작은 회색 글씨 한 줄 (출처는 눈에 덜 띄어야 본문이 산다)
+    Text(label, fontSize = 13.sp, color = C.Dim, lineHeight = 18.sp, modifier = Modifier.padding(vertical = 2.dp))
 }
 
 @Composable
@@ -156,11 +159,12 @@ fun Btn(
     val shape = RoundedCornerShape(18.dp)
     Surface(
         modifier = modifier.heightIn(min = height).press(enabled = enabled, onClick = onClick).clip(shape),
-        shape = shape, color = if (enabled) bg else C.ChipBg, border = border?.let { BorderStroke(1.5.dp, it) },
+        // 꺼진 버튼은 같은 색을 옅게 (회색으로 바꾸면 '나중에 할게요' 같은 보조 버튼과 똑같아 보임)
+        shape = shape, color = if (enabled) bg else C.ChipBg, border = border?.let { BorderStroke(1.dp, it) },
     ) {
         // 글자 폭에 맞는 작은 버튼도 양옆에 숨 쉴 틈을 둔다
         Box(Modifier.heightIn(min = height).padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-            Text(text, fontSize = fontSize.sp, fontWeight = FontWeight.Bold, color = if (enabled) fg else C.Dim, textAlign = TextAlign.Center)
+            Text(text, fontSize = fontSize.sp, fontWeight = FontWeight.Bold, color = if (enabled) fg else C.Gray, textAlign = TextAlign.Center)
         }
     }
 }
@@ -209,12 +213,21 @@ fun KeyValue(key: String, value: String, valueColor: Color = C.Ink, bold: Boolea
         Text(key, fontSize = 14.sp, color = C.Sub, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
         Text(value, fontSize = 16.sp, color = valueColor, fontWeight = FontWeight.Bold)
     } else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
-        Text(key, fontSize = 15.sp, color = C.Ink, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        Text(key, fontSize = 15.sp, color = if (bold) C.Ink else C.Gray, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.padding(end = 12.dp))
         Text(value, fontSize = 15.sp, color = valueColor, fontWeight = FontWeight.Bold,
             textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
+
+/** 불러오는 중: 글자만 덩그러니 두지 않고 작은 원 + 회색 글씨, 가운데 */
+@Composable
+fun Loading(text: String = "불러오는 중…") =
+    Row(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = C.Gray, strokeWidth = 2.dp)
+        Spacer(Modifier.width(10.dp))
+        Text(text, fontSize = 15.sp, color = C.Gray)
+    }
 
 @Composable
 fun RowGap(content: @Composable RowScope.() -> Unit) =

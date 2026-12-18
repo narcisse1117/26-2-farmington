@@ -1,5 +1,6 @@
 package com.meonjeobom.app.ui.v2
 
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -122,7 +123,9 @@ private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit
     TabColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("어머니 (김순자 님) ›", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f).press { open("parentInfo") })
-            Text("🔔 알림", fontSize = 14.sp, color = C.Gray, modifier = Modifier.press { open("alerts") }.padding(4.dp))
+            Box(Modifier.size(44.dp).press { open("alerts") }, contentAlignment = Alignment.Center) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.Notifications, "알림", tint = C.Sub, modifier = Modifier.size(26.dp))
+            }
         }
         if (inc != null) {
             Card(color = C.Red, onClick = onIncident) {

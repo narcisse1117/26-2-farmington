@@ -1,5 +1,11 @@
 package com.meonjeobom.app.ui.v2
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Warning
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.AccountBox
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -93,9 +99,9 @@ private fun Label(text: String) = Text(text, fontSize = 14.sp, fontWeight = Font
 @Composable
 private fun Steps(done: Int, total: Int = 5) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(total) { i -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (i < done) C.Blue else Color(0xFFE5E0D8))) }
+        repeat(total) { i -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (i < done) C.Blue else C.Line)) }
     }
-    Text("$done/$total 단계", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+    Text("$done/$total 단계", fontSize = 13.sp, color = C.Gray)
 }
 
 @Composable
@@ -196,7 +202,9 @@ fun PermissionScreen(onAllow: () -> Unit) {
             Text("권한을 허용하지 않으면\n사고 알림을 받을 수 없어요", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 33.sp)
             listOf("🔔" to ("알림" to "사고 알림, 안부전화 결과, 마감일 알림"), "📞" to ("전화" to "부모님께 바로 전화, 119 연결"), "📷" to ("사진" to "보험 캡처, 약 봉투 사진 올리기")).forEach { (icon, t) ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(C.Blue), contentAlignment = Alignment.Center) { Text(icon, fontSize = 18.sp) }
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(C.BlueBg), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Icon(when (icon) { "🔔" -> androidx.compose.material.icons.Icons.Outlined.Notifications; "📞" -> androidx.compose.material.icons.Icons.Outlined.Call; else -> androidx.compose.material.icons.Icons.Outlined.AccountBox }, null, tint = C.Blue, modifier = Modifier.size(22.dp))
+                    }
                     Gap(14.dp)
                     Column { H(t.first, 17); P(t.second) }
                 }
@@ -435,19 +443,25 @@ fun WelcomeScreen(onNext: () -> Unit) {
 @Composable
 fun IntroScreen(onNext: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.Bg)) {
-        Column(Modifier.fillMaxWidth().background(Beige).systemBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 22.dp)) {
+        Column(Modifier.fillMaxWidth().systemBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 8.dp)) {
             Text("에이전트가 정보를 모으고\n결정은 가족이 해요", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = C.Ink, lineHeight = 34.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             H("이용 가능한 서비스", 18)
             listOf(
-                listOf(Triple("🚨", "사고 대응", "응급실을 찾고 할 일을 정리해요"), Triple("👥", "역할 나누기", "형제가 누가 무엇을 할지 함께 정해요")),
-                listOf(Triple("🧾", "비용·보험 계산", "걸리는 담보와 실제 부담을 알려 줘요"), Triple("📞", "AI 안부전화", "정한 시간에 안부를 묻고 결과를 알려요")),
+                listOf(Triple("!", "사고 대응", "응급실을 찾고 할 일을 정리해요"), Triple("P", "역할 나누기", "형제가 누가 무엇을 할지 함께 정해요")),
+                listOf(Triple("₩", "비용·보험 계산", "걸리는 담보와 실제 부담을 알려 줘요"), Triple("C", "AI 안부전화", "정한 시간에 안부를 묻고 결과를 알려요")),
             ).forEach { row ->
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { (icon, t, d) ->
                         Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(C.Card).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(icon, fontSize = 22.sp)
+                            Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(C.BlueBg), contentAlignment = Alignment.Center) {
+                                when (icon) {
+                                    "₩" -> Text("₩", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+                                    else -> androidx.compose.material3.Icon(when (icon) { "!" -> androidx.compose.material.icons.Icons.Outlined.Warning; "P" -> androidx.compose.material.icons.Icons.Outlined.Person; else -> androidx.compose.material.icons.Icons.Outlined.Call }, null, tint = C.Blue, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
                             H(t, 16)
                             P(d, 13)
                         }
@@ -688,7 +702,7 @@ fun ParentCodeScreen(onNext: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             repeat(6) { i ->
                 val shape = RoundedCornerShape(12.dp)
-                Box(Modifier.weight(1f).height(62.dp).clip(shape).border(if (i == code.length) 2.dp else 1.dp, if (i == code.length) C.Blue else C.Line, shape), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).height(62.dp).clip(shape).border(if (i == code.length) 2.dp else 1.dp, if (i == code.length) C.Blue else C.Dim, shape), contentAlignment = Alignment.Center) {
                     Text(code.getOrNull(i)?.toString() ?: "", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = C.Ink)
                 }
             }
@@ -699,14 +713,14 @@ fun ParentCodeScreen(onNext: () -> Unit) {
         listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("지우기", "0", "확인")).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { k ->
-                    Box(Modifier.weight(1f).height(66.dp).press {
+                    Box(Modifier.weight(1f).padding(4.dp).height(66.dp).clip(RoundedCornerShape(14.dp)).background(if (k == "확인" && code.length == 6) C.Blue else C.ChipBg).press {
                         when (k) {
                             "지우기" -> code = code.dropLast(1)
                             "확인" -> if (code.length == 6) onNext()
                             else -> if (code.length < 6) code += k
                         }
                     }, contentAlignment = Alignment.Center) {
-                        Text(k, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = if (k == "확인" && code.length < 6) C.Dim else C.Ink)
+                        Text(k, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = if (k == "확인") (if (code.length == 6) Color.White else C.Dim) else C.Ink)
                     }
                 }
             }

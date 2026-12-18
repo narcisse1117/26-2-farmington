@@ -92,12 +92,12 @@ fun LockCardScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { IncidentStore.api.health(Session.seniorId) }.onSuccess { health = it } }
     Column(Modifier.fillMaxSize().background(Color(0xFF1A2233)).systemBarsPadding().press(onClick = onBack).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Spacer(Modifier.height(30.dp))
-        Text("9:41", fontSize = 64.sp, color = Color.White)
+        Text(java.time.LocalTime.now().let { "%d:%02d".format(it.hour, it.minute) }, fontSize = 64.sp, color = Color.White)
         Text("잠금화면 미리보기 · 눌러서 돌아가기", fontSize = 16.sp, color = Color(0xFFB8C0CC))
         Spacer(Modifier.height(10.dp))
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White)) {
             Row(Modifier.fillMaxWidth().background(C.Red).padding(horizontal = 18.dp, vertical = 14.dp)) {
-                Text("+ 응급 의료 정보", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                Text("응급 의료 정보", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
                 Text("구급대원용", fontSize = 13.sp, color = Color.White)
             }
             Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {

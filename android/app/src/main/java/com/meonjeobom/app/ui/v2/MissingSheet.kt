@@ -69,11 +69,16 @@ fun MissingSheetCard(inc: Incident) {
     }
     Card(color = C.BlueBg2, border = C.BlueLine) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("지금 할 일 · 112 신고", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text("112 신고 정보 한 장", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
             if (s.blanks == 0) Chip("준비 끝", Tone.GREEN) else Chip("빈칸 ${s.blanks}개", Tone.ORANGE)
         }
         P(s.note, 13)
-        s.lines.forEach { l ->
+        // 다 펼치면 12줄이라 마지막 위치·찾았어요 버튼이 두세 화면 아래로 밀림 → 빈칸과 고치는 줄만
+        var all by remember(inc.incidentId) { mutableStateOf(false) }
+        s.lines.filter { all || it.blank || (editing != null && it.key == editing) }.forEach { l ->
             Divider()
             val editable = l.key != null
             val open = editable && editing == l.key
@@ -102,11 +107,10 @@ fun MissingSheetCard(inc: Incident) {
             }
             SmallBtn(if (s.fingerprint) "돼 있어요" else "안 돼 있어요", { save("fingerprint" to !s.fingerprint) }, primary = s.fingerprint)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn("112 전화", { dial(context, "112") }, Modifier.weight(1f), bg = C.Red, height = 48.dp, fontSize = 16)
-            Btn(if (copied) "복사했어요" else "신고 내용 복사", { clipboard.setText(AnnotatedString(s.sms)); copied = true },
-                Modifier.weight(1f), bg = C.Bg, fg = C.Blue, border = C.BlueLine, height = 48.dp, fontSize = 16)
-        }
+        if (!all) Text("전체 ${s.lines.size}줄 보기 ›", fontSize = 14.sp, color = C.Blue, modifier = Modifier.press { all = true }.padding(vertical = 6.dp))
+        // 112 전화는 아래 고정 줄에 늘 있으니 여기선 복사만
+        Btn(if (copied) "복사했어요" else "신고 내용 복사 (문자 신고용)", { clipboard.setText(AnnotatedString(s.sms)); copied = true },
+            bg = C.Bg, fg = C.Blue, border = C.BlueLine, height = 48.dp, fontSize = 16)
         P("문자 신고는 복사한 내용을 112에 직접 보내요 · 앱이 대신 보내지 않아요 (시연에서는 보내지 마세요)", 12, C.Dim)
         if (!s.amber.issued) P(s.amber.text, 12, C.Dim)
         error?.let { P(it, 13, C.RedInk) }

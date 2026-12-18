@@ -56,7 +56,7 @@ fun CustomCareCard(inc: Incident, openForms: () -> Unit) {
         }
     }
 
-    Card(color = C.BlueBg2, border = C.BlueLine) {
+    Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("노인맞춤돌봄 · 생활지원사", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
             Chip(stageLabel(c.stage), if (c.stage == "VISIT" || c.using) Tone.GREEN else Tone.BLUE)

@@ -58,7 +58,7 @@ fun SocialCard(inc: Incident) {
         }
     }
 
-    Card(color = C.GreenBg) {
+    Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("동네 복지관 연결", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
             Chip(stageLabel(s.stage), if (s.stage == "JOINED" || s.stage == "FOUND") Tone.GREEN else Tone.BLUE)

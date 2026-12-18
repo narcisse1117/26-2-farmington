@@ -1,5 +1,8 @@
 package com.meonjeobom.app.ui.v2
 
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -136,7 +139,7 @@ fun FeedTab(inc: Incident?, onCalls: () -> Unit) {
                     if (inc != null) IncidentStore.act { api, who -> api.message(inc.incidentId, body("guardianId" to who, "text" to t)) } else local.add(t)
                     text = ""
                 }
-            }, contentAlignment = Alignment.Center) { Text("➤", color = Color.White, fontSize = 18.sp) }
+            }, contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Send, "보내기", tint = Color.White, modifier = Modifier.size(22.dp)) }
         }
     }
 }
@@ -154,8 +157,6 @@ private fun CallNotice(onCalls: () -> Unit) {
     val today = c != null && c.startedAt.take(10) == java.time.LocalDate.now().toString()
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (c?.emergency == true) C.RedBg else C.BlueBg)
         .press(onClick = onCalls).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
-        Text("📌", fontSize = 15.sp)
-        Gap(8.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(when {
                 c == null -> "AI 안부전화"
@@ -191,9 +192,9 @@ private fun DayLine(label: String) = Box(Modifier.fillMaxWidth().padding(vertica
 /** 에이전트·시스템 소식: 가운데 작은 회색 카드 */
 @Composable
 private fun NoteLine(r: ChatRow.Note) = Box(Modifier.fillMaxWidth().padding(vertical = 2.dp), contentAlignment = Alignment.Center) {
-    Column(Modifier.fillMaxWidth(0.88f).clip(RoundedCornerShape(14.dp)).background(C.BlueBg2).padding(horizontal = 14.dp, vertical = 9.dp),
+    Column(Modifier.fillMaxWidth(0.88f).clip(RoundedCornerShape(14.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.Start) {
-        Text(r.who + if (r.time.isNotBlank()) " · ${r.time}" else "", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = C.Blue)
+        Text(r.who + if (r.time.isNotBlank()) " · ${r.time}" else "", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = C.Gray)
         Text(r.text, fontSize = 14.sp, color = C.Sub, lineHeight = 20.sp)
     }
 }
@@ -242,18 +243,18 @@ fun ParentInfoScreen(onBack: () -> Unit, open: (String) -> Unit = {}) {
     Page("어머니 정보", onBack) {
         Card {
             Row { Text("기본", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f)); Chip("항상 켜짐") }
-            Divider(); KeyValue("집 주소", "서울 중구", C.Gray); Divider(); KeyValue("전화번호", "010-0000-0000", C.Gray)
+            Divider(); KeyValue("집 주소", "서울 중구"); Divider(); KeyValue("전화번호", "010-0000-0000")
         }
         Card {
             Row { Text("약·지병", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f)); Share(consent?.health) }
             val h = health
             if (h != null) {
-                Divider(); KeyValue("약", h.medicines.orEmpty().joinToString(" · ") { it.substringBefore(" ") }, C.Gray)
-                Divider(); KeyValue("지병", h.conditions.orEmpty().joinToString(", "), C.Gray)
+                Divider(); KeyValue("약", h.medicines.orEmpty().joinToString(" · ") { it.substringBefore(" ") })
+                Divider(); KeyValue("지병", h.conditions.orEmpty().joinToString(", "))
                 Divider(); KeyValue("알레르기", h.allergies.orEmpty().joinToString(", "), C.Red)
-                Divider(); KeyValue("혈액형", h.bloodType ?: "모름", C.Gray)
-                Divider(); KeyValue("다니는 병원", h.hospital ?: "-", C.Gray)
-                Divider(); KeyValue("장기요양 등급", h.careGrade ?: "모름", C.Gray)
+                Divider(); KeyValue("혈액형", h.bloodType ?: "모름")
+                Divider(); KeyValue("다니는 병원", h.hospital ?: "-")
+                Divider(); KeyValue("장기요양 등급", h.careGrade ?: "모름")
                 SmallBtn("건강 정보 고치기", { open("healthEdit") }, Modifier.fillMaxWidth(), primary = false)
             } else P("어머니가 공유를 꺼 두셨어요")
         }
@@ -262,7 +263,7 @@ fun ParentInfoScreen(onBack: () -> Unit, open: (String) -> Unit = {}) {
             if (policies.isEmpty()) P(if (consent?.insurance == true) "아직 등록된 보험이 없어요." else "어머니가 공유를 꺼 두셨어요")
             policies.forEach { p ->
                 Divider()
-                KeyValue(if (p.kind == "SILSON") "실손 ${p.silsonGeneration ?: ""}세대" else "건강보험", "담보 ${p.coverageCount}개", C.Gray)
+                KeyValue(if (p.kind == "SILSON") "실손 ${p.silsonGeneration ?: ""}세대" else "건강보험", "담보 ${p.coverageCount}개")
             }
             if (consent?.insurance == true) SmallBtn(if (policies.isEmpty()) "보험 올리기" else "보험 다시 올리기", { open("insuranceEdit") }, Modifier.fillMaxWidth(), primary = false)
         }
@@ -404,7 +405,7 @@ fun FallScreen(onBack: () -> Unit, onConfirmed: () -> Unit) {
     val context = LocalContext.current
     Page(bottom = {
         Btn("119 전화", { dial(context, "119") }, bg = C.Red)
-        Btn("사고로 대응하기", { IncidentStore.report("FRACTURE", "워치가 넘어지신 것을 감지했고 응답이 없어요", null, onConfirmed) }, bg = C.Ink)
+        Btn("사고로 대응하기", { IncidentStore.report("FRACTURE", "워치가 넘어지신 것을 감지했고 응답이 없어요", null, onConfirmed) })
         GrayBtn("괜찮아요, 오경보예요", onBack)
         Text("어머니께 먼저 전화해 볼게요", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = C.Ink, textDecoration = TextDecoration.Underline, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().press { dial(context, "01000000000") }.padding(6.dp))
@@ -619,7 +620,7 @@ fun HomeCheckScreen(onBack: () -> Unit) {
     }
     Page("집 낙상 위험 점검", onBack, "어머니 집을 떠올리며 그렇다·아니다만 눌러 주세요. 답하면 고칠 곳을 바로 알려 드려요") {
         if (message != null) P(message!!, 14, C.RedInk)
-        val res = r ?: run { P("불러오는 중…"); return@Page }
+        val res = r ?: run { Loading(); return@Page }
         Card(color = if (res.level == "위험") C.RedBg else if (res.level == "주의") C.OrangeBg else C.BlueBg2) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 H("위험 점수 ${res.score}", 20)
@@ -670,10 +671,11 @@ fun CloseScreen(onBack: () -> Unit, onClosed: () -> Unit, onReport: () -> Unit =
         }
     }) {
         if (i == null) { P("진행 중인 사고가 없어요", 15); return@Page }
-        Card(color = if (left.isEmpty()) C.Green else C.OrangeInk) {
-            Text("${i.typeLabel} · ${monthDay(i.openedAt)} ~", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(if (left.isEmpty()) "이번 사고를 함께 마칠까요" else "아직 남은 일이 ${left.size}개 있어요", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("마치면 어머니는 다시 평소 안부전화로 돌아가요", fontSize = 14.sp, color = Color.White)
+        Card(color = if (left.isEmpty()) C.GreenBg else C.OrangeBg) {
+            val ink = if (left.isEmpty()) C.GreenInk else C.OrangeInk
+            Text("${i.typeLabel} · ${monthDay(i.openedAt)} ~", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ink)
+            Text(if (left.isEmpty()) "이번 사고를 함께 마칠까요" else "아직 남은 일이 ${left.size}개 있어요", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = C.Ink)
+            Text("마치면 어머니는 다시 평소 안부전화로 돌아가요", fontSize = 14.sp, color = C.Sub)
         }
         Card {
             KeyValue("역할 카드", "${i.roles.size}개 중 ${i.roles.count { it.state == "DONE" }}개 끝남"); Divider()
@@ -682,7 +684,7 @@ fun CloseScreen(onBack: () -> Unit, onClosed: () -> Unit, onReport: () -> Unit =
             KeyValue("결정", i.decisions.firstOrNull()?.let { if (it.decided != null) "${it.decided}안으로 정함" else "아직 투표 중" } ?: "없음"); Divider()
             KeyValue("진행 기록", "${i.timeline.size}건")
         }
-        if (left.isNotEmpty()) Card(color = C.Bg, border = C.OrangeInk) {
+        if (left.isNotEmpty()) Card(color = C.Bg, border = C.Line) {
             H("남은 일 ${left.size}개", 17)
             left.forEach { d -> Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) { Text(d.title, fontSize = 15.sp, color = C.Ink, lineHeight = 21.sp); P(listOfNotNull(d.dueLabel ?: monthDay(d.due), d.ownerName).joinToString(" · "), 13) } }
         }
@@ -707,12 +709,14 @@ fun IncidentReportScreen(onBack: () -> Unit) {
         if (message != null) P(message!!, 14, C.RedInk)
         val r = report
         if (id == null) { P("진행 중인 사고가 없어요"); return@Page }
-        if (r == null) { if (message == null) P("만드는 중…"); return@Page }
+        if (r == null) { if (message == null) Loading("보고서 만드는 중…"); return@Page }
         H(r.title, 18)
         r.sections.forEach { s ->
             Card {
-                Text(s.title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue)
-                s.lines.forEach { line -> Text("· $line", fontSize = 14.sp, color = C.Ink, lineHeight = 21.sp) }
+                H(s.title, 16)
+                s.lines.forEach { line ->
+                    Row { Text("•", fontSize = 14.sp, color = C.Dim, modifier = Modifier.width(14.dp)); Text(line, fontSize = 15.sp, color = C.Ink, lineHeight = 22.sp, modifier = Modifier.weight(1f)) }
+                }
             }
         }
         r.note?.let { P(it, 12, C.Dim) }
@@ -738,7 +742,7 @@ fun FormsScreen(onBack: () -> Unit) {
         if (message != null) P(message!!, 14, C.RedInk)
         val list = forms
         if (id == null) P("진행 중인 사고가 없어요")
-        else if (list == null) { if (message == null) P("만드는 중…") }
+        else if (list == null) { if (message == null) Loading("만드는 중…") }
         else if (list.isEmpty()) P("이 사고에 맞는 신청서가 아직 없어요. 퇴원 날짜가 정해지면 더 생겨요.")
         list.orEmpty().forEach { f ->
             Card {
@@ -760,8 +764,8 @@ fun FormsScreen(onBack: () -> Unit) {
                 Text("사유 복사", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.Blue,
                     modifier = Modifier.press { clipboard.setText(androidx.compose.ui.text.AnnotatedString(f.reason)); message = "사유를 복사했어요" }.padding(vertical = 4.dp))
                 Divider()
-                KeyValue("내는 곳", f.office, C.Gray)
-                KeyValue("방법", f.how, C.Gray)
+                KeyValue("내는 곳", f.office)
+                KeyValue("방법", f.how)
                 P("챙길 서류 · " + f.attachments.joinToString(" · "), 13)
                 val basis = f.basis.orEmpty()
                 if (basis.isNotEmpty()) {
@@ -805,7 +809,7 @@ private fun MedicationCard() {
         H("복약표 · 약 안전 확인")
         val v = view
         if (v == null) { P(off ?: "불러오는 중…", 13); return@Card }
-        v.schedule.filterValues { it.isNotEmpty() }.forEach { (slot, list) -> KeyValue(slot, list.joinToString("\n"), C.Gray) }
+        v.schedule.filterValues { it.isNotEmpty() }.forEach { (slot, list) -> KeyValue(slot, list.joinToString("\n")) }
         // 노인주의(약 하나)는 처방할 때 의사·약사가 이미 DUR로 확인한 것이라 보여 주지 않는다.
         // 병원이 달라 서로 모를 수 있는 '함께 드시면 안 되는 조합'만 보여 준다.
         if (v.check.pairs.isEmpty()) P("함께 드시면 안 되는 조합은 없어요", 13, C.GreenInk)

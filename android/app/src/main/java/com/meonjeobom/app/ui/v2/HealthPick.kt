@@ -1,5 +1,6 @@
 package com.meonjeobom.app.ui.v2
 
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +81,7 @@ fun TagSearch(
         OutlinedTextField(
             q, { q = it; open = true }, Modifier.fillMaxWidth().padding(top = 6.dp), singleLine = true, shape = RoundedCornerShape(14.dp),
             placeholder = { Text(placeholder, color = C.Dim, fontSize = 14.sp) },
-            leadingIcon = { Text("🔍", fontSize = 16.sp) },
+            leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Search, null, tint = C.Gray) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (q.isNotBlank()) add(found.firstOrNull()?.name ?: q) }),
         )
         if (open && q.isNotBlank()) {

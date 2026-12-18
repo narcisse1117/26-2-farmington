@@ -102,9 +102,9 @@ fun SearchBoardCard(inc: Incident) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) start() else error = "위치 권한이 있어야 공유할 수 있어요" }
 
     val b = board ?: return
-    Card(color = C.BlueBg2) {
+    Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("수색 현황판", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
+            Text("수색 현황판", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f))
             val n = b.members.count { it.sharing }
             Chip(if (n == 0) "공유 중 없음" else "수색 중 ${n}명", if (n == 0) Tone.GRAY else Tone.BLUE)
         }

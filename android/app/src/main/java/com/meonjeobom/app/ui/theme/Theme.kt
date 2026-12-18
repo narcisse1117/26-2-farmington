@@ -3,7 +3,11 @@ package com.meonjeobom.app.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 
 /** 디자인 토큰 v2 (docs/screens.md). 흰 바탕 · 파랑 #3182F6 */
 object C {
@@ -45,6 +49,9 @@ object AppColors {
     val Danger = C.Red
 }
 
+/** Material 기본 본문은 자간 +0.5sp(영문용)라 한글이 벌어져 보인다 → 한글용으로 살짝 좁힘 */
+private val Body = TextStyle(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = (-0.01).em)
+
 @Composable
 fun MeonjeobomTheme(content: @Composable () -> Unit) {
     MaterialTheme(
@@ -58,7 +65,10 @@ fun MeonjeobomTheme(content: @Composable () -> Unit) {
             error = C.Red,
             secondaryContainer = C.BlueBg,
             onSecondaryContainer = C.Blue,
+            outline = Color(0xFFD1D6DB),      // 입력칸 테두리 (기본 79747E 는 너무 진함)
+            outlineVariant = C.Line,
         ),
+        typography = Typography(bodyLarge = Body, bodyMedium = Body.copy(fontSize = 14.sp, lineHeight = 21.sp)),
         content = content,
     )
 }

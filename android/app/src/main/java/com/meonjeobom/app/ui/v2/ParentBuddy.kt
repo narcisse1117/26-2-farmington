@@ -90,7 +90,7 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) {
             r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { send(it) }
-        }
+        } else toChild = false   // 취소하면 다음 말이 자녀에게 가지 않게
     }
     fun listen() {
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -107,14 +107,13 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.Bg).systemBarsPadding()) {
         // 머리
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", fontSize = 30.sp, color = C.Ink, modifier = Modifier.press(onClick = onBack).padding(end = 14.dp, bottom = 4.dp))
             Box(Modifier.size(48.dp).clip(CircleShape).background(C.BlueBg), contentAlignment = Alignment.Center) {
                 Text("봄", color = C.Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.size(12.dp))
             Column {
                 Text("말벗 봄이", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = C.Ink)
-                Text("매일 안부전화 드리는 봄이예요", fontSize = 16.sp, color = C.Gray)
+                Text("자녀에게는 ‘전해 줘’ 하신 말만 가요", fontSize = 16.sp, color = C.Sub)
             }
         }
 
@@ -160,11 +159,11 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
         ) {
             if (error != null) Text(error!!, fontSize = 15.sp, color = C.RedInk)
             if (toChild) Text("자녀에게 전할 말을 해 주세요", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Blue)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 주제 칩은 대화를 막 시작했을 때만
+            if (count <= 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Topic("옛날 노래") { send("옛날 노래 불러 줘") }
                 Topic("두뇌 체조") { send("두뇌 체조 문제 내 줘") }
             }
-            GrayBtn("자녀에게 전할 말 남기기", { toChild = true; if (!typing) listen() }, height = 56.dp)
             if (typing) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -174,22 +173,11 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
                     )
                     Btn("보내기", { send(draft) }, modifier = Modifier.widthIn(min = 96.dp), height = 56.dp)
                 }
-            } else {
-                Surface(
-                    modifier = Modifier.size(84.dp).clip(CircleShape).press { listen() },
-                    shape = CircleShape, color = C.Blue,
-                ) {
-                    Box(contentAlignment = Alignment.Center) { Text("🎤", fontSize = 34.sp) }
-                }
+            } else Btn("눌러서 말하기", { listen() }, height = 76.dp, fontSize = 24)
+            RowGap {
+                GrayBtn(if (typing) "말로 하기" else "글자로 쓰기", { typing = !typing }, Modifier.weight(1f), height = 60.dp)
+                GrayBtn("자녀에게 전하기", { toChild = true; if (!typing) listen() }, Modifier.weight(1f), height = 60.dp)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (typing) "글자로 쓰는 중 · " else "누르고 말씀하세요 · ", fontSize = 16.sp, color = C.Gray)
-                Text(
-                    if (typing) "말로 하기" else "글자로 쓰기", fontSize = 17.sp, color = C.Blue,
-                    textDecoration = TextDecoration.Underline, modifier = Modifier.press { typing = !typing }.padding(vertical = 14.dp),
-                )
-            }
-            Text("자녀에게는 ‘전해 줘’라고 하신 말만 가요", fontSize = 16.sp, color = C.Sub, textAlign = TextAlign.Center)
         }
     }
 }

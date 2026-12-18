@@ -1,5 +1,6 @@
 package com.meonjeobom.app.ui.v2
 
+import androidx.compose.ui.draw.scale
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -97,10 +98,20 @@ fun LocationShareCard() {
                 H("내 위치", 19)
                 P("길을 잃거나 늦게까지 안 들어오시면 가족이 찾을 수 있어요", 16)
             }
+            val toggle = {
+                if (s != null) {
+                    if (s.on) save(false) else if (granted) save(true)
+                    else ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                }
+            }
             when (s?.on) {
                 null -> Chip("확인 중", size = 17)
-                true -> Chip("켜짐", Tone.GREEN, 17)
-                false -> Chip("꺼짐", size = 17)
+                else -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (s.on) "켜짐" else "꺼짐", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (s.on) C.GreenInk else C.Gray)
+                    androidx.compose.material3.Switch(checked = s.on, onCheckedChange = { toggle() },
+                        modifier = Modifier.padding(start = 14.dp, end = 6.dp).scale(1.2f),
+                        colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = C.Green))
+                }
             }
         }
     }
@@ -225,7 +236,7 @@ fun ParentLocationCard(onOpen: () -> Unit) {
     Card(onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                H("📍 어머니 위치", 17)
+                H("어머니 위치", 17)
                 val line = when {
                     m == null -> "확인 중"
                     !m.visible -> m.message ?: "볼 수 없어요"
