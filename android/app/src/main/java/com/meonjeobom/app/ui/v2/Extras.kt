@@ -154,13 +154,15 @@ private fun CallNotice(onCalls: () -> Unit) {
         loaded = true
     }
     val c = last
-    val today = c != null && c.startedAt.take(10) == java.time.LocalDate.now().toString()
+    // 서버 시각은 UTC("…Z")라서 휴대폰 시간대로 바꾼 뒤 날짜를 본다 (안 그러면 한국 0~9시 통화가 '어제'로 보임)
+    val at = c?.let { runCatching { java.time.OffsetDateTime.parse(it.startedAt).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDateTime() }.getOrNull() }
+    val today = at != null && at.toLocalDate() == java.time.LocalDate.now()
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (c?.emergency == true) C.RedBg else C.BlueBg)
         .press(onClick = onCalls).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(when {
                 c == null -> "AI 안부전화"
-                else -> (if (today) "오늘" else monthDay(c.startedAt.take(10))) + " ${hhmm(java.time.OffsetDateTime.parse(c.startedAt).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDateTime().toString())} AI 안부전화 · ${c.statusLabel}"
+                else -> (if (at == null) "" else (if (today) "오늘" else monthDay(at.toLocalDate().toString())) + " " + hhmm(at.toString()) + " ") + "AI 안부전화 · ${c.statusLabel}"
             }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (c?.emergency == true) C.RedInk else C.Blue)
             Text(when {
                 !loaded -> "불러오는 중…"

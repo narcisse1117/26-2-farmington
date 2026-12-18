@@ -382,13 +382,13 @@ function devPanel() {
 function incidentView() {
   const open = INC.filter(i => i.stage !== 'CLOSED');
   return `<section class="panel"><div class="ph"><h2>사고 대응</h2><small>사고 종류에 맞는 대응 순서가 에이전트 5명(치료·회복 · 비용 · 행정 · 중재 · 예방)의 순서를 정함 · 숫자는 서버 코드가 계산</small></div>
-      <div class="chips"><button data-m="POST" data-p="/api/ops/demo/replay?scenario=acute&speed=2&manual=101"><span>급성통증 시연 · 민지는 앱에서 직접 (민수·민서만 자동)</span></button></div>
-      <div class="chips"><button data-m="POST" data-p="/api/ops/demo/replay?scenario=fracture&speed=5"><span>외상골절 시연 재생</span></button>
-      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=acute&speed=5"><span>급성통증 시연 재생</span></button>
-      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=missing&speed=5"><span>안전실종 시연 재생</span></button>
-      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=cognitive&speed=5"><span>인지장애 시연 재생</span></button>
-      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=isolation&speed=5"><span>심리고립 시연 재생</span></button>
-      <button data-m="POST" data-p="/api/ops/incidents/reset"><span>사고 초기화</span></button></div></section>
+      <div class="chips"><button data-m="POST" data-p="/api/ops/demo/replay?scenario=acute&speed=2&manual=101" data-confirm="지금 사고를 지우고 이 시연을 처음부터 재생합니다. 두 폰 화면도 바뀝니다."><span>급성통증 시연 · 민지는 앱에서 직접 (민수·민서만 자동)</span></button></div>
+      <div class="chips"><button data-m="POST" data-p="/api/ops/demo/replay?scenario=fracture&speed=5" data-confirm="지금 사고를 지우고 이 시연을 처음부터 재생합니다. 두 폰 화면도 바뀝니다."><span>외상골절 시연 재생</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=acute&speed=5" data-confirm="지금 사고를 지우고 이 시연을 처음부터 재생합니다. 두 폰 화면도 바뀝니다."><span>급성통증 시연 재생</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=missing&speed=5" data-confirm="지금 사고를 지우고 이 시연을 처음부터 재생합니다. 두 폰 화면도 바뀝니다."><span>안전실종 시연 재생</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=cognitive&speed=5" data-confirm="지금 사고를 지우고 이 시연을 처음부터 재생합니다. 두 폰 화면도 바뀝니다."><span>인지장애 시연 재생</span></button>
+      <button data-m="POST" data-p="/api/ops/demo/replay?scenario=isolation&speed=5" data-confirm="지금 사고를 지우고 이 시연을 처음부터 재생합니다. 두 폰 화면도 바뀝니다."><span>심리고립 시연 재생</span></button>
+      <button data-m="POST" data-p="/api/ops/incidents/reset" data-confirm="진행 중인 사고와 시연 재생을 모두 지웁니다."><span>사고 초기화</span></button></div></section>
     ${open.length ? open.map(incidentCard).join('') : '<section class="panel"><div class="ph"><h2>진행 중인 사고가 없습니다</h2><small>부모님 앱 \'도와주세요\' · 자녀 앱 \'상황 알리기\' · 안부전화 무응답으로 열립니다</small></div></section>'}
     ${devPanel()}
     ${INC.filter(i => i.stage === 'CLOSED').slice(0, 3).map(i => `<section class="panel"><div class="ph"><h2 style="font-size:16px">${esc(i.seniorName)} · ${esc(i.typeLabel)}</h2><span class="badge s-NORMAL">마침</span><small>${ihm(i.openedAt)} 신고 · 기록 ${i.timeline.length}건</small></div></section>`).join('')}`;
