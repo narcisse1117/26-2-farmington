@@ -51,5 +51,7 @@ class FamilyBriefTest {
         incidents.await(id);
         IncidentView v = incidents.view(id);
         assertThat(v.timeline()).anyMatch(t -> t.who().equals("MEDIATOR") && t.text().startsWith("형제 브리핑 3 · ") && t.text().contains("퇴원 예정") && t.text().contains("투표 · "));
+        // 아직 아무도 투표하지 않았으면 0명 (가족 수가 아니라 실제 표만 센다)
+        assertThat(v.timeline()).anyMatch(t -> t.who().equals("MEDIATOR") && t.text().startsWith("형제 브리핑 3 · ") && t.text().contains("(0/3명)"));
     }
 }

@@ -947,7 +947,7 @@ public class ToolBox {
         }
         if (!who.isEmpty()) parts.add("맡은 일 · " + String.join(", ", who));
         inc.decisions().stream().filter(d -> !"DECIDED".equals(d.state())).findFirst()
-                .ifPresent(d -> parts.add("투표 · " + d.question() + " (" + d.votes().size() + "/" + inc.family.size() + "명)"));
+                .ifPresent(d -> parts.add("투표 · " + d.question() + " (" + d.votes().values().stream().filter(java.util.Objects::nonNull).count() + "/" + inc.family.size() + "명)"));
         inc.deadlines().stream().filter(d -> !d.done() && d.due() != null).min(Comparator.comparing(Deadline::due))
                 .ifPresent(d -> parts.add("다음 마감 · " + d.due().format(md) + " " + d.title()));
         String text = "형제 브리핑 " + n + " · " + String.join(" / ", parts);
