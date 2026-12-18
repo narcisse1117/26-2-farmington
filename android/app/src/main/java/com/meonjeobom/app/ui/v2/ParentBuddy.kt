@@ -107,9 +107,12 @@ fun ParentBuddyScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(C.Bg).systemBarsPadding()) {
         // 머리
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(CircleShape).background(C.BlueBg), contentAlignment = Alignment.Center) {
-                Text("봄", color = C.Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            }
+            // 봄이 얼굴: 시작 화면 영상 속 그 사람 ('봄이가 먼저 인사드리고 싶대요'와 같은 얼굴)
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(com.meonjeobom.app.R.drawable.bomi_face), contentDescription = "봄이",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.size(52.dp).clip(CircleShape).background(C.BlueBg),
+            )
             Spacer(Modifier.size(12.dp))
             Column {
                 Text("말벗 봄이", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = C.Ink)
