@@ -74,6 +74,7 @@ public class ToolBox {
         tools.put("makeRoles", this::makeRoles);
         tools.put("makeDecisions", this::makeDecisions);
         tools.put("makeDeadlines", this::makeDeadlines);
+        tools.put("briefFamily", this::briefFamily);
         tools.put("homeHazards", this::homeHazards);
         tools.put("accidentSpots", this::accidentSpots);
         tools.put("nextEntrance", this::nextEntrance);
@@ -878,6 +879,39 @@ public class ToolBox {
         list.add(deadline(inc, "실손 보험금 청구", opened.plusYears(3), null, papers, wasDone, Source.of("상법 · 보험금 청구 3년")));
         inc.deadlines(list);
         return Result.of("마감 " + list.size() + "개를 정리했어요");
+    }
+
+    /**
+     * 중재 (계획서 표 8 ② "형제간 응급 상황 실시간 브리핑으로 정보 소외 및 비난 방지", 사례 ② 해외 출장 중인 자녀).
+     * 상황이 바뀔 때마다(병원이 정해짐 · 퇴원 날짜 · 아파요 재확인) 지금 어디 · 누가 무엇을 · 정할 것 · 다음 마감을
+     * 한 문단으로 만들어 형제 모두에게 같은 내용으로 보낸다 (중재 줄은 모두에게 푸시). 코드가 상황에서 만들고, 증상 낱말은 넣지 않는다.
+     */
+    Result briefFamily(Incident inc) {
+        int n = (inc.memo("briefs") instanceof Integer i ? i : 0) + 1;
+        inc.memo("briefs", n);
+        List<String> parts = new ArrayList<>();
+        String where = inc.first() != null && inc.first().chosen() != null ? inc.first().chosen() : inc.hospital();
+        java.time.format.DateTimeFormatter md = java.time.format.DateTimeFormatter.ofPattern("M월 d일");
+        if (inc.type() == IncidentType.COGNITIVE) parts.add("지금 · 인지 변화 신호 · 검진을 정하는 중");
+        else if (inc.dischargeDate() != null) parts.add("지금 · " + (where == null ? "" : where + " 입원 중 · ") + inc.dischargeDate().format(md) + " 퇴원 예정");
+        else if (where != null) parts.add("지금 · " + where + "에서 진료 중");
+        else parts.add("지금 · 병원을 정하는 중");
+        List<String> who = new ArrayList<>();
+        for (RoleCard r : inc.roles()) {
+            if ("DONE".equals(r.state())) continue;
+            if (r.assigneeName() != null) who.add(r.assigneeName() + " " + r.title());
+            else if (r.suggestedName() != null) who.add(r.title() + "(" + r.suggestedName() + " 답 기다림)");
+            else who.add(r.title() + " 맡을 사람 찾는 중");
+        }
+        if (!who.isEmpty()) parts.add("맡은 일 · " + String.join(", ", who));
+        inc.decisions().stream().filter(d -> !"DECIDED".equals(d.state())).findFirst()
+                .ifPresent(d -> parts.add("투표 · " + d.question() + " (" + d.votes().size() + "/" + inc.family.size() + "명)"));
+        inc.deadlines().stream().filter(d -> !d.done() && d.due() != null).min(Comparator.comparing(Deadline::due))
+                .ifPresent(d -> parts.add("다음 마감 · " + d.due().format(md) + " " + d.title()));
+        String text = "형제 브리핑 " + n + " · " + String.join(" / ", parts);
+        Finding f = new Finding("브리핑 · 형제 " + inc.family.size() + "명에게 같은 내용 (" + n + "번째) · 누가 먼저 봐도 같은 정보라 '나만 몰랐다'가 없게",
+                Source.of("중재 에이전트 브리핑 (코드가 지금 상황에서 만듦 · 증상은 넣지 않음)"));
+        return Result.of(text, f);
     }
 
     // =====================================================================

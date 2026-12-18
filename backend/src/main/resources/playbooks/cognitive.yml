@@ -36,7 +36,7 @@ steps:
   - id: mediate
     agent: MEDIATOR
     needs: [admin, care, cost, cost_dementia]
-    tools: [makeRoles, shareGuide, makeDeadlines]   # 돌발 행동 대처법을 형제 모두에게 (계획서 표 8 ① 중재)
+    tools: [makeRoles, shareGuide, makeDeadlines, briefFamily]   # 돌발 행동 대처법을 형제 모두에게 (계획서 표 8 ① 중재)
   - id: prevent
     agent: PREVENT
     needs: [mediate]

@@ -41,7 +41,7 @@ steps:
   - id: mediate
     agent: MEDIATOR
     needs: [cost, admin, care]
-    tools: [detectConflicts, makeRoles, makeDeadlines]
+    tools: [detectConflicts, makeRoles, makeDeadlines, briefFamily]
   # 퇴원 통보 뒤
   - id: care_discharge
     agent: CARE
@@ -55,7 +55,7 @@ steps:
     agent: MEDIATOR
     when: DISCHARGE
     needs: [care_discharge, cost_discharge]
-    tools: [detectConflicts, makeDecisions, makeDeadlines]
+    tools: [detectConflicts, makeDecisions, makeDeadlines, briefFamily]
   - id: prevent
     agent: PREVENT
     when: DISCHARGE
@@ -71,5 +71,5 @@ steps:
     agent: MEDIATOR
     when: PAIN
     needs: [care_pain]
-    tools: [followUpRole]
+    tools: [followUpRole, briefFamily]
 replanOn: [DISCHARGE, PAIN]

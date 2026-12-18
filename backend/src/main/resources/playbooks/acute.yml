@@ -29,7 +29,7 @@ steps:
   - id: mediate
     agent: MEDIATOR
     needs: [cost, admin, care]
-    tools: [makeRoles, makeDeadlines]
+    tools: [makeRoles, makeDeadlines, briefFamily]
   # 퇴원 통보 뒤: 재활병원 / 집 + 외래 재활을 실부담과 함께 결정 카드로
   - id: care_discharge
     agent: CARE
@@ -43,7 +43,7 @@ steps:
     agent: MEDIATOR
     when: DISCHARGE
     needs: [care_discharge, cost_discharge]
-    tools: [detectConflicts, makeDecisions, makeDeadlines]
+    tools: [detectConflicts, makeDecisions, makeDeadlines, briefFamily]
   - id: prevent
     agent: PREVENT
     when: DISCHARGE
@@ -59,5 +59,5 @@ steps:
     agent: MEDIATOR
     when: PAIN
     needs: [care_pain]
-    tools: [followUpRole]
+    tools: [followUpRole, briefFamily]
 replanOn: [DISCHARGE, PAIN]
