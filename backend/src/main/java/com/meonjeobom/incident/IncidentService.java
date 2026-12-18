@@ -737,6 +737,13 @@ public class IncidentService {
                     inc.say(AgentKind.MEDIATOR.name(), "분담안 · " + sp.plan().stream().map(x -> x.name() + " " + com.meonjeobom.incident.calc.CostCalculator.man(x.amount()))
                             .collect(java.util.stream.Collectors.joining(" · ")) + " (간병 반영) · 모두 동의하면 확정돼요");
                 }
+                // 정해진 뒤 형제 브리핑을 다시 (투표는 빠지고 분담안 동의 현황이 들어감) · 중재 칸 제목도 새 브리핑으로
+                var brief = tools.all().get("briefFamily").run(inc);
+                if (brief.headline() != null) {
+                    inc.say(AgentKind.MEDIATOR.name(), brief.headline());
+                    AgentLane ml = inc.lane(AgentKind.MEDIATOR);
+                    if (ml != null) inc.lane(new AgentLane(ml.agent(), ml.label(), ml.state(), brief.headline(), ml.findings()));
+                }
             }
         }
         changed(inc);

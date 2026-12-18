@@ -73,7 +73,7 @@ class PlaybookRunnerTest {
         int before = inc.stepLog.size();
         runner.run(inc, pb, "DISCHARGE").get(20, TimeUnit.SECONDS);
         assertThat(inc.stepLog.subList(before, inc.stepLog.size())).extracting(StepLog::stepId)
-                .containsExactlyInAnyOrder("care_discharge", "cost_discharge", "decide", "prevent");
+                .containsExactlyInAnyOrder("admin_discharge", "care_discharge", "cost_discharge", "decide", "prevent");
         assertThat(log(inc, "decide").start()).isAfterOrEqualTo(log(inc, "care_discharge").end());
         assertThat(log(inc, "prevent").start()).isAfterOrEqualTo(log(inc, "decide").end());
         assertThat(inc.lane(AgentKind.PREVENT).state()).isEqualTo(RunState.DONE);

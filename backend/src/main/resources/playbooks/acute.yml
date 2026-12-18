@@ -35,6 +35,11 @@ steps:
     agent: CARE
     when: DISCHARGE
     tools: [rehabPlan, homecareCenters]
+  # 퇴원 날짜가 정해지면 늘어나는 신청서(재난적의료비·퇴원환자 집중 돌봄)를 행정이 다시 만든다
+  - id: admin_discharge
+    agent: ADMIN
+    when: DISCHARGE
+    tools: [draftForms]
   - id: cost_discharge
     agent: COST
     when: DISCHARGE

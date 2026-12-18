@@ -420,7 +420,7 @@ public class ToolBox {
             return Result.of("퇴원 뒤 비용: " + sb, new Finding(sb.toString(), src));
         }
         Finding main = new Finding("예상 총비용 " + man(base.estimate()) + ", 실제 부담 " + man(base.net()), src);
-        String head = "예상 " + man(base.estimate()) + " · 보험 " + man(base.insuranceTotal()) + " · 지원 " + man(base.supportTotal())
+        String head = "예상 " + man(base.estimate()) + " · 보험 " + man(base.insuranceTotal()) + (base.supportTotal() > 0 ? " · 지원 " + man(base.supportTotal()) : "")   // 지원금이 없으면 '지원 0만원'을 쓰지 않는다
                 + " · 실부담 " + man(base.net());
         return severeNote == null ? Result.of(head, main) : Result.of(head + " (산정특례 반영)", main, severeNote);
     }
@@ -523,6 +523,11 @@ public class ToolBox {
         var forms = com.meonjeobom.incident.AdminForms.applicable(inc);
         if (forms.isEmpty()) return Result.none();
         String names = String.join("·", forms.stream().map(t -> t.title().replace(" 신청서", "")).toList());
+        int before = inc.memo("formsN") instanceof Number n ? n.intValue() : 0;
+        inc.memo("formsN", forms.size());
+        if (before > 0 && forms.size() > before)   // 퇴원 날짜가 정해져 늘어난 신청서 (신청서 화면 숫자와 맞춤)
+            return new Result("퇴원 날짜에 맞춰 신청서 초안 " + (forms.size() - before) + "개를 더 만들었어요 · 모두 " + forms.size() + "개 · 제출은 가족이 해요",
+                    List.of(new Finding("신청서 초안 " + forms.size() + "개 · " + names + " · 아는 칸은 채워 두고 주민번호·계좌는 비워 뒀어요", Source.of("행정 에이전트 신청서 초안"))));
         return new Result("신청서 초안 " + forms.size() + "개를 만들었어요 · 제출은 가족이 해요",
                 List.of(new Finding("신청서 초안 " + forms.size() + "개 · " + names + " · 아는 칸은 채워 두고 주민번호·계좌는 비워 뒀어요", Source.of("행정 에이전트 신청서 초안"))));
     }
@@ -950,6 +955,8 @@ public class ToolBox {
                 .ifPresent(d -> parts.add("투표 · " + d.question() + " (" + d.votes().values().stream().filter(java.util.Objects::nonNull).count() + "/" + inc.family.size() + "명)"));
         inc.deadlines().stream().filter(d -> !d.done() && d.due() != null).min(Comparator.comparing(Deadline::due))
                 .ifPresent(d -> parts.add("다음 마감 · " + d.due().format(md) + " " + d.title()));
+        Split sp = inc.split();
+        if (sp != null) parts.add("분담안 · " + ("AGREED".equals(sp.state()) ? "모두 동의해 확정" : "동의 " + sp.agreed().size() + "/" + inc.family.size() + "명"));
         String text = "형제 브리핑 " + n + " · " + String.join(" / ", parts);
         Finding f = new Finding("브리핑 · 형제 " + inc.family.size() + "명에게 같은 내용 (" + n + "번째) · 누가 먼저 봐도 같은 정보라 '나만 몰랐다'가 없게",
                 Source.of("중재 에이전트 브리핑 (코드가 지금 상황에서 만듦 · 증상은 넣지 않음)"));

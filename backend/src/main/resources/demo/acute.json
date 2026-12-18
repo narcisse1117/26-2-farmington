@@ -69,11 +69,6 @@
       "days": 2
     },
     {
-      "at": 66,
-      "do": "SPLIT_REQUEST",
-      "by": 101
-    },
-    {
       "at": 70,
       "do": "SPLIT_AGREE",
       "by": 101

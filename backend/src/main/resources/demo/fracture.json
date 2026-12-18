@@ -74,7 +74,6 @@
     {"at": 58, "do": "VOTE", "by": 103, "option": "B"},
     {"at": 62, "do": "VOTE", "by": 102, "option": "B"},
     {"at": 70, "do": "CONTRIBUTION", "by": 102, "kind": "CARE_DAY", "days": 2},
-    {"at": 75, "do": "SPLIT_REQUEST", "by": 101},
     {"at": 80, "do": "SPLIT_AGREE", "by": 101},
     {"at": 82, "do": "SPLIT_AGREE", "by": 102}
   ]

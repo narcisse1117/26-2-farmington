@@ -42,6 +42,10 @@ class AutoSplitTest {
         assertThat(s.plan().stream().mapToLong(SplitShare::amount).sum()).isEqualTo(base);
         assertThat(s.explain()).contains("입원 실부담").contains("회복");
         assertThat(v.timeline()).anyMatch(t -> t.who().equals("MEDIATOR") && t.text().startsWith("분담안"));
+        // 정해지면 형제 브리핑을 다시: 투표는 빠지고 분담안 동의 현황이 들어감, 중재 칸 제목도 새 브리핑으로 (0/3명 같은 지난 숫자가 남지 않게)
+        var brief = v.timeline().stream().filter(t -> t.who().equals("MEDIATOR") && t.text().startsWith("형제 브리핑")).reduce((a, x) -> x).orElseThrow();
+        assertThat(brief.text()).contains("분담안 · 동의 0/3명").doesNotContain("투표 · ");
+        assertThat(v.agents().stream().filter(a -> a.agent() == AgentKind.MEDIATOR).findFirst().orElseThrow().headline()).isEqualTo(brief.text());
 
         // 방식을 바꿔 다시 요청해도 같은 기준(입원 + 회복)으로
         v = incidents.requestSplit(id, 102, "EQUAL");
