@@ -134,7 +134,16 @@ def detail(sid, base):
     return entry
 
 
-items = [detail(sid, base) for sid, base in sorted(found.items())]
+# 에이전트가 코드에서 쓰는 서비스(WLF…)를 먼저 받는다: 하루 한도(약 100건)에 걸려도 쓰는 것부터 채워지게.
+# 목록 검색에 안 걸린 서비스도 코드에 있으면 상세로 바로 받는다
+USED = sorted(set(re.findall(r"WLF\d{8}", " ".join(p.read_text(encoding="utf-8", errors="ignore")
+              for p in (HERE.parent / "backend/src/main").rglob("*") if p.suffix in (".java", ".yml") and p.is_file()))))
+for sid in USED:
+    found.setdefault(sid, {"name": "", "digest": "", "link": "", "life": "", "theme": "", "dept": "", "provide": "", "contact": ""})
+order = USED + [k for k in sorted(found) if k not in USED]
+done = {sid: detail(sid, found[sid]) for sid in order}
+items = [done[sid] for sid in sorted(done) if done[sid]["name"]]   # 상세도 못 받고 이름도 없는 것은 뺀다
+print("에이전트가 쓰는 서비스 상세:", sum(1 for sid in USED if done[sid]["detailed"]), "/", len(USED), flush=True)
 print("상세 있음:", sum(1 for x in items if x["detailed"]), "/", len(items), flush=True)
 
 OUT.write_text(json.dumps({
