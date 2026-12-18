@@ -44,6 +44,7 @@ public class CallWatchAgent {
     private final CareService care;
     private final Explainer explainer;
     private final ObjectMapper json;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private CognitiveTrend trend;
 
     public CallWatchAgent(IncidentService incidents, Profiles profiles, CareService care, Explainer explainer, ObjectMapper json) {
         this.incidents = incidents;
@@ -73,6 +74,20 @@ public class CallWatchAgent {
         String said = parentSaid == null ? "" : parentSaid.trim();
         List<Sign> ai = canAsk(seniorId) ? extract(said) : List.of();
         RedFlagRules.Result r = RedFlagRules.judge(said, ai);
+        // 인지 신호는 날짜별로 모은다 (계획서 표 8 ① 예방: 대화 패턴)
+        List<String> cog = r.signs().stream().map(Sign::code).filter(CognitiveTrend.CODES::contains).toList();
+        if (trend != null && !cog.isEmpty()) {
+            trend.record(seniorId, cog, via);
+            // 초조·흥분 한 번은 '살펴봄'이지만, 7일 안에 2일째면 패턴으로 보고 인지장애 대응을 연다
+            int days = trend.daysWith(seniorId, CognitiveTrend.CODES);
+            if (!r.opens() && cog.contains("AGITATED") && days >= 2) {
+                Warning w = new Warning("URGENT", "며칠째 반복되는 초조 신호", r.signs().stream().map(Sign::label).toList(),
+                        r.signs().stream().map(Sign::quote).toList(), "갑자기 심해졌으면 섬망부터(오늘 진료) · 서서히 늘면 치매안심센터 검진",
+                        RedFlagRules.NOTE, "대화 패턴 규칙 · 최근 7일 중 " + days + "일 인지 신호 (코드가 셈)", via, LocalDateTime.now(), List.copyOf(r.aiSigns()));
+                long id = incidents.openFromCall(seniorId, IncidentType.COGNITIVE, w, via + "에서 며칠째 반복되는 초조 신호를 들었어요");
+                return new Heard(seniorId, Level.URGENT, w.title(), r.signs(), !r.aiSigns().isEmpty(), id, "COGNITIVE");
+            }
+        }
         Long incidentId = null;
         if (r.opens()) {
             Warning w = new Warning(r.level().name(), r.title(), r.signs().stream().map(Sign::label).toList(),

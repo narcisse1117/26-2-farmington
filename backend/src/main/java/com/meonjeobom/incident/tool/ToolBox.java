@@ -86,6 +86,7 @@ public class ToolBox {
         tools.put("draftForms", this::draftForms);
         tools.put("customCare", inc -> customCare == null ? Result.none() : customCare.prepare(inc));
         tools.put("isolationWatch", inc -> isolationWatch == null ? Result.none() : isolationWatch.plan(inc));
+        tools.put("cognitiveTrend", inc -> cognitiveTrend == null ? Result.none() : cognitiveTrend.plan(inc)); // 대화 패턴 (계획서 표 8 ① 예방)
         tools.put("socialMatch", inc -> socialMatch == null ? Result.none() : socialMatch.prepare(inc));
     }
 
@@ -726,6 +727,7 @@ public class ToolBox {
     @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.IsolationSupport isolationSupport;
     @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.SocialMatch socialMatch;
     @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.IsolationWatch isolationWatch;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.CognitiveTrend cognitiveTrend;
 
     /** 비용 (심리고립): 고독사 예방·사회활동에 쓸 수 있는 정부 지원을 복지로 서비스로 (계획서 표 8 ⑤). 금액이 없는 서비스라 이름·대상만 */
     Result voucherGuide(Incident inc) {
