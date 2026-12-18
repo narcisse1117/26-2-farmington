@@ -7,7 +7,7 @@ steps:
   # 예방 에이전트가 먼저: 무엇을 어디서 감지했는지(안부전화·말벗·SOS·무응답·가족 메모) 정리해 첫 칸에 넘긴다
   - id: detect
     agent: PREVENT
-    tools: [detectSignal]
+    tools: [detectSignal, precursorTrend]   # 사고 전 며칠의 몸 신호(수면 문제 등)를 병원에 전할 경과로 (계획서 표 8 ② 예방)
   - id: first
     agent: CARE
     needs: [detect]

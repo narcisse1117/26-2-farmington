@@ -45,6 +45,7 @@ public class CallWatchAgent {
     private final Explainer explainer;
     private final ObjectMapper json;
     @org.springframework.beans.factory.annotation.Autowired(required = false) private CognitiveTrend trend;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private PrecursorTrend precursor;
 
     public CallWatchAgent(IncidentService incidents, Profiles profiles, CareService care, Explainer explainer, ObjectMapper json) {
         this.incidents = incidents;
@@ -74,6 +75,14 @@ public class CallWatchAgent {
         String said = parentSaid == null ? "" : parentSaid.trim();
         List<Sign> ai = canAsk(seniorId) ? extract(said) : List.of();
         RedFlagRules.Result r = RedFlagRules.judge(said, ai);
+        // 통증 전조(수면 문제·두통 등)도 날짜별로 (계획서 표 8 ② 예방). 응급이면 사고가 열리므로 그 밖일 때 알림
+        if (precursor != null) {
+            List<String> pre = r.signs().stream().map(Sign::code).filter(PrecursorTrend.CODES::contains).toList();
+            if (!pre.isEmpty()) {
+                if (r.opens()) pre.forEach(c -> precursor.record(seniorId, c, via, LocalDateTime.now()));
+                else precursor.heard(seniorId, pre, via);
+            }
+        }
         // 인지 신호는 날짜별로 모은다 (계획서 표 8 ① 예방: 대화 패턴)
         List<String> cog = r.signs().stream().map(Sign::code).filter(CognitiveTrend.CODES::contains).toList();
         if (trend != null && !cog.isEmpty()) {

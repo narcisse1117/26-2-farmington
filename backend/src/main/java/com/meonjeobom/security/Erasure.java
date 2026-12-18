@@ -32,6 +32,7 @@ public class Erasure {
     private final com.meonjeobom.recovery.BrainTraining brain;
     private final com.meonjeobom.recovery.HomeCheck homeCheck;
     @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.CognitiveTrend cognitiveTrend;
+    @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.incident.PrecursorTrend precursorTrend;
     private final com.meonjeobom.incident.LifeSignals signals;
 
     public void removeParent(long guardianId, long seniorId) {
@@ -60,6 +61,7 @@ public class Erasure {
         brain.forget(seniorId);
         homeCheck.forget(seniorId);
         if (cognitiveTrend != null) cognitiveTrend.forget(seniorId);   // 대화 패턴 (날짜·신호 종류)
+        if (precursorTrend != null) precursorTrend.forget(seniorId);   // 통증 전조 (날짜·신호 종류)
         signals.forget(seniorId);
         sessions.deleteAll(Sessions.Kind.SENIOR, seniorId);
         devices.removeAll(Sessions.Kind.SENIOR.name(), seniorId);

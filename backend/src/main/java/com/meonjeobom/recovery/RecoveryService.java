@@ -53,6 +53,8 @@ public class RecoveryService {
     private final Notifier notifier;
     @Autowired(required = false) private StateStore store;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false) @Lazy private com.meonjeobom.incident.PrecursorTrend precursor;
+
     public RecoveryService(Profiles profiles, @Lazy IncidentService incidents, Notifier notifier) {
         this.profiles = profiles;
         this.incidents = incidents;
@@ -97,7 +99,11 @@ public class RecoveryService {
         };
         log.computeIfAbsent(seniorId, k -> new ConcurrentHashMap<>()).put(date, next);
         changed();
-        if ("FEEL".equals(kind) && "아파요".equals(value) && date.equals(LocalDate.now()) && !"아파요".equals(d.feel())) painAlert(seniorId);
+        if ("FEEL".equals(kind) && "아파요".equals(value) && date.equals(LocalDate.now()) && !"아파요".equals(d.feel())) {
+            painAlert(seniorId);
+            // '아파요'도 통증 전조로 날짜별로 센다 (계획서 표 8 ② 예방)
+            if (precursor != null) precursor.record(seniorId, "PAIN", "부모님 앱", LocalDateTime.now());
+        }
     }
 
     /** 예방 에이전트: '아파요'는 기다리지 않고 가족 모두에게. 진행 중인 사고가 있으면 그 기록에도 */
