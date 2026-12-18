@@ -48,3 +48,11 @@ ACUTE:
       items:
         - {item: "간병인 2주", total: 1200000, rule: CARE_DAY, days: 14, support: DISCHARGE_SHORT_CARE}
         - {item: "외래 재활 4주", total: 400000, rule: SILSON_OUTPATIENT}
+# 인지장애 (계획서 표 8 ① 비용 '선제적 정산'): 검진 전에 1년 비용을 미리 계산. 시연용 평균값
+#   진단검사(신경인지검사) · 감별검사(혈액·뇌영상) · 약값·진료비 1년(본인부담)
+#   지원은 소득 기준(기준 중위소득 120% 이하)을 충족할 때 · 선별검사는 치매안심센터에서 0원이라 줄에 없음
+COGNITIVE:
+  base:
+    - {item: "진단검사 (신경인지검사)", total: 200000, rule: SILSON_OUTPATIENT, support: DEMENTIA_SUPPORT}
+    - {item: "감별검사 (혈액·뇌영상)", total: 400000, rule: SILSON_OUTPATIENT, support: DEMENTIA_DIFF}
+    - {item: "약값·진료비 1년 (본인부담)", total: 600000, rule: NONE, support: DEMENTIA_TREATMENT_YEAR}

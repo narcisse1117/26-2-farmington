@@ -62,7 +62,8 @@ public final class CostCalculator {
             if (l.support() != null) {
                 var rule = rules.supportRule(l.support()).orElse(null);
                 if (rule != null) {
-                    sup = Math.min(rule.amount(), l.total() - ins);
+                    // 금액이 정해진 제도는 그 금액, 한도만 있는 제도(치매 검사비 등)는 한도까지
+                    sup = Math.min(rule.amount() > 0 ? rule.amount() : rule.limit(), l.total() - ins);
                     supports.add(new Support(rule.id(), rule.name(), sup, rule.status(), rule.timing(), Source.of(rule.source())));
                 }
             }

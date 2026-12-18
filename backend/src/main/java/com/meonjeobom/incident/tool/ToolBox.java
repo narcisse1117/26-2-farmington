@@ -703,8 +703,19 @@ public class ToolBox {
         f.add(new Finding("치매 선별검사 0원 · 만 60세 이상 치매안심센터 무료", Source.of("중앙치매센터 · 치매안심센터")));
         f.add(new Finding("진단·감별검사비 지원 최대 " + man(exam) + " · 소득 확인 필요 (기준 중위소득 120% 이하)", welfareSource("WLF00005004", "중앙치매센터 · 치매안심센터")));
         f.add(new Finding("치매로 진단받으면 치료관리비 월 " + man(monthly) + " 한도 → 1년이면 최대 " + man(year) + " (약값·진료비 본인부담분)", Source.of("국민건강보험공단 · 중앙치매센터")));
+        // 선제적 정산 (계획서 표 8 ①): 검진 전에 1년 비용·지원·가족 부담을 코드가 미리 계산 → 형제 분담안까지 바로
+        var plan = Rules.get().cost(IncidentType.COGNITIVE).orElse(null);
+        String settle = "";
+        if (plan != null) {
+            Facts base = CostCalculator.facts(plan.base(), inc.policies, null, false);
+            inc.facts(base);
+            settle = " · 1년 가족 부담 약 " + man(base.net());
+            f.add(new Finding("미리 정산 · 검진부터 1년 예상 " + man(base.estimate()) + " → 실손 " + man(base.insuranceTotal()) + " · 지원 " + man(base.supportTotal())
+                    + " → 가족 부담 약 " + man(base.net()) + " · 형제 분담안은 '돈·서류'에서 바로 만들 수 있어요",
+                    Source.of("비용 규칙표 (평균 예상값) · 지원은 소득 확인 필요 (기준 중위소득 120% 이하)")));
+        }
         f.add(new Finding("실제 검사비는 병원마다 달라요 · 영수증이 오면 지원 한도와 맞춰 다시 볼게요", Source.of("비용 규칙표")));
-        return new Result("검사비 지원 최대 " + man(exam) + " · 진단 뒤 치료관리비 1년 최대 " + man(year) + " (소득 확인 필요)", f);
+        return new Result("검사비 지원 최대 " + man(exam) + " · 진단 뒤 치료관리비 1년 최대 " + man(year) + settle + " (소득 확인 필요)", f);
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false) private com.meonjeobom.recovery.BrainTraining brain;
