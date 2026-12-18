@@ -68,6 +68,22 @@ public class CallWatchAgent {
     /** 부모님이 하신 말만 넣는다 (AI 질문이 섞이면 "토하신 적 있으세요?" 같은 말에 걸린다) */
     public Heard hear(long seniorId, String parentSaid) { return hear(seniorId, parentSaid, VIA); }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false) @org.springframework.context.annotation.Lazy
+    private com.meonjeobom.agent.CheckAgent checkAgent;
+
+    /** 시연 통화 (관제 '부모님 말 넣기' · 시연 재생): 들은 말로 판단하고, 자녀 앱 통화 기록에도 남긴다 */
+    public Heard hearDemoCall(long seniorId, String parentSaid) {
+        Heard h = hear(seniorId, parentSaid);
+        if (checkAgent != null) {
+            String labels = h.signs() == null || h.signs().isEmpty() ? null : h.signs().stream().map(Sign::label).collect(Collectors.joining(" · "));
+            String core = labels == null ? "시연 통화 · 특별한 위험 신호는 없었어요" : "시연 통화 · 위험 신호 " + h.signs().size() + "개 (" + labels + ")";
+            List<String> follow = labels == null ? List.of("다음 안부전화에서 이어서 여쭤봐요")
+                    : List.of(h.title() == null ? "가족에게 바로 알렸어요" : h.title() + " → 가족에게 바로 알렸어요", "진단이 아니라 경고예요");
+            checkAgent.recordDemo(seniorId, parentSaid, core, follow);
+        }
+        return h;
+    }
+
     /** 말벗 봄이 대화에서 부모님이 쓴 말 */
     public Heard hearChat(long seniorId, String parentSaid) { return hear(seniorId, parentSaid, CHAT_VIA); }
 

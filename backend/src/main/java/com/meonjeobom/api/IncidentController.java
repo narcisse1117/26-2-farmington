@@ -264,7 +264,7 @@ public class IncidentController {
 
     @PostMapping("/ops/demo/call")
     public com.meonjeobom.incident.CallWatchAgent.Heard demoCall(@RequestBody DemoCallBody b) {
-        return watch.hear(profiles.demoSeniorId(), b.text());
+        return watch.hearDemoCall(profiles.demoSeniorId(), b.text());   // 통화 기록에도 남김
     }
 
     /** 안부전화 위험 신호 평가: 문장 30개를 규칙만 / 규칙+Gemini 로 돌려 맞힌 수 (사고는 열지 않음) */

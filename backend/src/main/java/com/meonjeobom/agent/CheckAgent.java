@@ -137,7 +137,7 @@ public class CheckAgent {
             throw new NotReady("전화 설정이 비어 있습니다 (.env 의 KAT_*, DEMO_PARENT_PHONE)");
         }
         // 같은 부모님께 연달아 거는 것만 막는다 (다른 가구는 각자 건다)
-        Record last = records.stream().filter(r -> r.seniorId == seniorId).findFirst().orElse(null);
+        Record last = records.stream().filter(r -> r.seniorId == seniorId && !r.callId.startsWith("demo-")).findFirst().orElse(null);
         if (last != null && Duration.between(last.startedAt, Instant.now()).compareTo(COOLDOWN) < 0) {
             throw new TooSoon("방금 전화를 걸었어요. 1분 뒤에 다시 걸 수 있어요.");
         }
@@ -152,6 +152,24 @@ public class CheckAgent {
         String callId = brief == null ? voice.startCall(to, script) : voice.startCall(to, script, brief);
         Record r = new Record(seniorId, callId, Instant.now(), script, retry);
         day[1]++;
+        records.addFirst(r);
+        while (records.size() > KEEP) records.pollLast();
+        changed();
+        return r.view();
+    }
+
+    /**
+     * 시연 통화: 실제로 걸지 않고 관제 '부모님 말 넣기'·시연 재생의 통화 단계에서 들은 말을 통화 기록으로 남긴다.
+     * 위험 판단과 사고 열기는 이미 안부전화 에이전트가 했으므로 관제로 다시 넘기지 않는다 (reported). 횟수·1분 간격에도 넣지 않는다.
+     */
+    public CallView recordDemo(long seniorId, String parentSaid, String core, List<String> followUps) {
+        Record r = new Record(seniorId, "demo-" + System.currentTimeMillis(), Instant.now(), Script.NORMAL, false);
+        r.result = new CallResult(r.callId, "completed", 95, null,
+                List.of(new Line("speaker_0", "어머니, 함께이음 안부전화예요. 오늘 몸은 좀 어떠세요?"), new Line("speaker_1", parentSaid)),
+                new VoiceCallPort.Summary(core, followUps, null));
+        r.summarized = true;
+        r.summaryDone = true;
+        r.reported = true;
         records.addFirst(r);
         while (records.size() > KEEP) records.pollLast();
         changed();

@@ -134,7 +134,7 @@ public class DemoReplay {
         if (id != null && !"OPEN_INCIDENT".equals(s.path("do").asText())) incidents.await(id);
         switch (s.path("do").asText()) {
             case "SOS" -> incidents.openFromSos(sid);
-            case "CALL" -> { if (watch != null) watch.hear(sid, s.path("text").asText()); }
+            case "CALL" -> { if (watch != null) watch.hearDemoCall(sid, s.path("text").asText()); }   // 통화 기록에도 남김
             case "OPEN_INCIDENT" -> {
                 IncidentType type = IncidentType.valueOf(s.path("type").asText());
                 if (id == null) incidents.open(sid, by, type, s.path("note").asText(""), null);
