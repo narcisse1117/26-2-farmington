@@ -33,5 +33,5 @@ steps:
   - id: prevent
     agent: PREVENT
     needs: [mediate]
-    tools: [coldShelter, nextEntrance]
+    tools: [coldShelter, nextEntrance, isolationWatch]   # 한파쉼터 · 다음 입구 · 안부 주의 기준 (동네 위험도 + 생활 신호, 계획서 표 8 ⑤ 위기 가구 선제 포착) · 칸 제목은 마지막 도구
     optional: [coldShelter]                  # 상황을 보고 예방 에이전트(Gemini)가 뺄 수 있음. 못 고르면 전부

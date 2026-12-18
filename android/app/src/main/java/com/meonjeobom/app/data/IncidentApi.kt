@@ -177,6 +177,10 @@ data class SupportProgram(val id: String, val name: String, val what: String, va
 data class SupportLocal(val name: String, val org: String, val tel: String?, val source: String)
 data class SupportGuide(val incidentId: Long, val income: String?, val question: String, val options: List<String>, val programs: List<SupportProgram>,
                         val local: List<SupportLocal>, val askAtOffice: List<String>, val note: String)
+/** 심리고립 예방: 안부 주의 (동네 위험도 + 생활 신호가 끊긴 시간) */
+data class WatchDong(val gu: String?, val dong: String?, val topPct: Int, val level: String, val text: String)
+data class WatchCheck(val seniorId: Long, val dong: WatchDong?, val quietHours: Long?, val limitHours: Int, val crisis: List<String> = emptyList(),
+                      val watch: Boolean, val reasons: List<String> = emptyList(), val message: String?, val sentAt: String?)
 data class SocialPlace(val name: String, val kind: String, val addr: String?, val tel: String?, val km: Double,
                        val kinds: List<String> = emptyList(), val programs: List<String> = emptyList())
 data class SocialMatch(val incidentId: Long, val stage: String?, val like: String?, val label: String?, val place: SocialPlace?,
@@ -410,6 +414,9 @@ interface IncidentService {
     suspend fun buddyDecline(@Path("seniorId") seniorId: Long): BuddyView
 
     /** 자녀 앱: 봄이가 전한 말 */
+    @GET("api/guardian/parents/{seniorId}/watch")
+    suspend fun watch(@Path("seniorId") seniorId: Long): WatchCheck
+
     @GET("api/guardian/parents/{seniorId}/buddy-notes")
     suspend fun buddyNotes(@Path("seniorId") seniorId: Long): List<BuddyRelay>
 }

@@ -109,7 +109,7 @@ public class PlaybookRunner {
             Map.entry("draftForms", "신청서 초안"), Map.entry("detectSignal", "감지 보고 (무엇을 어디서 감지했나)"),
             Map.entry("erMedNote", "응급실에 알릴 약 (DUR)"), Map.entry("cognitiveNow", "지금 판단 (섬망·치매)"),
             Map.entry("caregiverPlan", "간병 길 (간호·간병통합·긴급돌봄·개인 간병인)"),
-            Map.entry("painRecheck", "'아파요' 다시 보기"), Map.entry("lastLocation", "마지막 위치 (위치 공유, 가족만)"), Map.entry("missingSheet", "112 신고 정보 한 장 · 실종경보 확인"), Map.entry("wanderCost", "배회감지기·통신비 (복지용구 대여금액)"), Map.entry("customCare", "노인맞춤돌봄 신청 준비 (주민센터 · 담당 기관)"), Map.entry("socialMatch", "가까운 복지관 · 경로당 맞춤 연결 (봄이가 여쭤봄)"),
+            Map.entry("painRecheck", "'아파요' 다시 보기"), Map.entry("lastLocation", "마지막 위치 (위치 공유, 가족만)"), Map.entry("missingSheet", "112 신고 정보 한 장 · 실종경보 확인"), Map.entry("wanderCost", "배회감지기·통신비 (복지용구 대여금액)"), Map.entry("customCare", "노인맞춤돌봄 신청 준비 (주민센터 · 담당 기관)"), Map.entry("isolationWatch", "안부 주의 기준 (동네 위험도 · 생활 신호)"), Map.entry("socialMatch", "가까운 복지관 · 경로당 맞춤 연결 (봄이가 여쭤봄)"),
             Map.entry("cctvCenter", "구 통합관제센터 CCTV"),
             Map.entry("dementiaCost", "치매 검사비·치료관리비 지원"), Map.entry("brainPlan", "두뇌 체조 (점수 추세)"), Map.entry("voucherGuide", "고립 예방 정부 지원"), Map.entry("socialPrograms", "고립·안부·마음건강 프로그램"),
             Map.entry("afterFoundCare", "찾은 뒤 마음 돌보기"), Map.entry("shareGuide", "대처법 형제 공유"), Map.entry("hyodoPlan", "효도 알림"), Map.entry("followUpRole", "역할 하나 더"));

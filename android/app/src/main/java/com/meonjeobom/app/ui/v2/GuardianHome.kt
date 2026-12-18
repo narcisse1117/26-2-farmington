@@ -120,6 +120,9 @@ private fun TabColumn(content: @Composable () -> Unit) {
 /** 20 평소 홈 */
 @Composable
 private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit, open: (String) -> Unit) {
+    // 심리고립 예방: 안부 주의 (사고가 없을 때만 본다)
+    var watch by remember { mutableStateOf<com.meonjeobom.app.data.WatchCheck?>(null) }
+    LaunchedEffect(inc?.incidentId) { if (inc == null) runCatching { IncidentStore.api.watch(com.meonjeobom.app.data.Session.seniorId) }.onSuccess { watch = it } }
     TabColumn {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("어머니 (김순자 님) ›", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = C.Ink, modifier = Modifier.weight(1f).press { open("parentInfo") })
@@ -133,6 +136,8 @@ private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit
                 Text("사고 대응이 진행 중이에요", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text("눌러서 사고 화면 보기 ›", fontSize = 14.sp, color = Color.White)
             }
+        } else if (watch?.watch == true) {
+            WatchCard(watch!!)
         } else {
             Card(color = C.Blue) {
                 Text("오늘 · 아래 값은 예시예요", fontSize = 13.sp, color = Color.White)
@@ -165,6 +170,19 @@ private fun HomeTab(inc: Incident?, onReport: () -> Unit, onIncident: () -> Unit
                 Text(if (times?.firstOrNull() == null) "통화 기록 ›" else "통화 요약 보기 ›", fontSize = 14.sp, color = C.Blue, fontWeight = FontWeight.Bold)
             }
         }
+    }
+}
+
+/** 심리고립 예방: 생활 신호가 기준보다 오래 끊기면 사고를 열기 전에 먼저 알린다 (동네 위험도가 높으면 기준이 앞당겨짐) */
+@Composable
+private fun WatchCard(c: com.meonjeobom.app.data.WatchCheck) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Card(color = C.OrangeBg) {
+        Text("안부 주의 · 사고는 아직 열지 않았어요", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = C.OrangeInk)
+        H("어머니 소식이 ${(c.quietHours ?: 0) / 24}일째 없어요", 19)
+        c.reasons.forEach { P("· $it", 14, C.Ink) }
+        P("봄이 대화 · 안부전화 · '괜찮아요'가 ${c.limitHours / 24}일 넘게 없으면 먼저 알려 드려요", 13)
+        Btn("어머니께 전화", { dial(context, "01000000000") }, height = 50.dp, fontSize = 16)
     }
 }
 
