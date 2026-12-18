@@ -238,8 +238,11 @@ details>summary{list-style:none}details>summary::-webkit-details-marker{display:
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const hm = t => t ? t.slice(11, 16) : '';
-const hms = t => t ? t.slice(11, 19) : '';
+// 서버·통화사 시각에 Z(UTC)나 +00:00 이 붙어 오면 한국 시간으로 바꿔 보여 준다 (시간대가 없는 값은 그대로)
+const kst = t => { const s = String(t || ''); if (!/(Z|[+-]\d\d:?\d\d)$/.test(s)) return s; const d = new Date(s); if (isNaN(d)) return s;
+  const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+const hm = t => t ? kst(t).slice(11, 16) : '';
+const hms = t => t ? kst(t).slice(11, 19) : '';
 const ago = t => { const s = Math.max(0, Math.floor((Date.now() - new Date(String(t).slice(0, 23))) / 1000)); return Math.floor(s / 60) + '분 ' + String(s % 60).padStart(2, '0') + '초'; };
 
 let S = null, INC = [], CALLS = [], ST = {}, PUSH = [], view = 'incident', sel = 1, lastSync = 0, devOpen = false, traceOpen = true;
@@ -286,7 +289,7 @@ const A_LABEL = {DONE: '완료', RUNNING: '진행 중', WAITING: '대기', SKIPP
 const STAGE = {FIRST: '첫 칸', PLANNING: '에이전트 실행 중', DECIDING: '가족 대응 중', CARE: '입원 중', DISCHARGE: '퇴원 준비', CLOSED: '마침'};
 // 입원형만 '입원 중' · 실종·인지·고립은 역할을 다 마치면 CARE = 돌봄·회복
 const stageLabel = i => i.stage === 'CARE' && !i.admitted ? '돌봄·회복 중' : i.stage === 'CARE' && !i.hospital ? '병원 확인 중' : (STAGE[i.stage] || i.stage);
-const ihm = t => String(t || '').slice(11, 16);
+const ihm = t => kst(t).slice(11, 16);
 // 종합 에이전트: 단계를 의존 깊이별 열로 그린다 (needs 가 있는 단계는 오른쪽 열)
 function orchView(i) {
   const o = i.orchestrator;
@@ -415,8 +418,8 @@ function callsView() {
 async function render() {
   if (!S) return;
   const m = S.summary;
-  const today = new Date().toISOString().slice(0, 10);
-  const callsToday = (CALLS || []).filter(c => String(c.startedAt || '').slice(0, 10) === today);
+  const today = kst(new Date().toISOString()).slice(0, 10);
+  const callsToday = (CALLS || []).filter(c => kst(c.startedAt).slice(0, 10) === today);
   $('kpis').innerHTML = [['진행 중 사고', INC.filter(i => i.stage !== 'CLOSED').length, 'd'], ['가족 대응 중', INC.filter(i => i.stage === 'DECIDING').length, 'w'], ['마친 사고', INC.filter(i => i.stage === 'CLOSED').length],
       ['오늘 안부전화', callsToday.length], ['위급 신호', callsToday.filter(c => c.emergency).length, 'd'], ['관할 가구', m.households]]
     .map(([k, v, c]) => `<span class="kpi ${v && c ? c : ''}">${k}<b>${v}</b></span>`).join('');
