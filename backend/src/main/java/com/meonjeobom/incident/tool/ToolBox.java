@@ -951,6 +951,14 @@ public class ToolBox {
         if (center != null) inc.memo("nearDementia", center.name());
         f.add(new Finding("지문 등 사전등록: 지문·사진·보호자 연락처를 경찰에 미리 등록해 두면 다시 길을 잃으셨을 때 빨리 찾아요"
                 + (police == null ? "" : " · 가까운 " + police.name() + " " + police.km() + "km"), Source.of("경찰청 안전드림 · 보건복지부 치매정책 사업안내")));
+        // 연도별 치매환자 사전등록 접수 (경찰청) → 마지막 해와 첫 해 비교
+        JsonNode fp = geo.file("missing").path("fingerprint");
+        if (fp.size() >= 2) {
+            JsonNode first = fp.get(0), last = fp.get(fp.size() - 1);
+            f.add(new Finding(last.path("year").asInt() + "년 한 해 치매 어르신 " + String.format("%,d", last.path("dementia").asInt()) + "명이 사전등록을 했어요 ("
+                    + first.path("year").asInt() + "년 " + String.format("%,d", first.path("dementia").asInt()) + "명) · 등록은 가까운 지구대·파출소나 안전Dream 앱에서",
+                    Source.of(geo.file("missing").path("fingerprintSource").asText("경찰청 지문등 사전등록 접수 현황"))));
+        }
         f.add(new Finding("배회감지기(GPS): 장기요양 등급이 있으면 복지용구로 빌릴 수 있어요 (일반 본인부담 15%) · 치매안심센터 무상 보급도 물어보세요",
                 Source.of("국민건강보험공단 노인장기요양보험")));
         f.add(new Finding("치매인식표·치매체크 앱" + (center == null ? "" : " · " + center.name() + " " + center.km() + "km"),
@@ -984,6 +992,17 @@ public class ToolBox {
             f.add(new Finding(("신청 중".equals(grade) ? "장기요양 등급 결정이 나면 " : "장기요양 등급을 받으면 ") + share, Source.of("국민건강보험공단 노인장기요양보험 복지용구")));
             f.add(new Finding("등급 전에는 전액(월 " + won(lo) + "~) · 구 치매안심센터 무상 보급이 있는지 먼저 물어보세요 (구마다 달라요)", Source.of("보건복지부 치매정책 사업안내")));
             headline = "등급을 받으면 배회감지기 월 " + won(pct(lo, 15)) + "부터";
+        }
+        // 같은 구에서 실제로 대여해 쓰는 분 수 (공단 등급별 이용자 합계) · 서울 합계와 함께
+        String wgu = inc.senior.gu() != null ? inc.senior.gu() : geo.guOf(inc.senior.lat(), inc.senior.lng());
+        JsonNode users = data.path("users");
+        if (wgu != null && users.has(wgu)) {
+            int seoul = 0;
+            for (JsonNode u : users) seoul += u.path("total").asInt();
+            JsonNode g = users.path(wgu);
+            String src = data.path("usersSource").asText("국민건강보험공단 시군구별 배회감지기 대여 이용자 현황");
+            f.add(new Finding(wgu + "에서 배회감지기를 대여해 쓰시는 분 " + g.path("total").asInt() + "명 (GPS형 " + g.path("배회감지기(GPS형)").asInt() + " · 매트형 "
+                    + g.path("배회감지기(매트형)").asInt() + ") · 서울 전체 " + seoul + "명 · " + src.replaceAll(".*\\((\\d{4})\\).*", "$1") + "년 기준", Source.of(src)));
         }
         Place center = geo.nearest("dementia", inc.senior.lat(), inc.senior.lng(), 1).stream().findFirst().orElse(null);
         if (center != null) f.add(new Finding("보급 문의 · " + center.name() + " " + center.km() + "km", Source.of("중앙치매센터 치매안심센터 현황")));

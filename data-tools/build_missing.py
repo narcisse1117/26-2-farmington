@@ -7,7 +7,8 @@
 - cctv      서울 구별 통합관제센터 연계 CCTV 수 (행정안전부 지방정부 통합관제센터 CCTV 운영현황, 엑셀)
 - users     구별 배회감지기 대여 이용자 수 (국민건강보험공단 시군구별 배회감지기 대여 이용자 현황, 오픈 API · 활용신청 필요)
 - fingerprint  연도별 치매환자 지문 등 사전등록 접수 (경찰청, 오픈 API · 활용신청 필요)
-오픈 API가 아직 안 열렸으면(401) 그 칸은 비워 두고 나머지만 저장한다. 다시 돌리면 채워진다.
+오픈 API가 안 열렸으면(401) 같은 데이터셋의 CSV 파일 다운로드를 '다운로드 파일'에서 찾는다
+(파일명에 '배회감지기…이용자' / '지문…사전등록'이 들어가면 됨). 둘 다 없으면 그 칸은 비워 두고 나머지만 저장한다.
 """
 import glob
 import json
@@ -20,6 +21,7 @@ import openpyxl
 from build_layers import RAW, GU, env, read_csv_any, save
 
 KEY = env.get("DATA_GO_KR_KEY", "")
+ODKEY = urllib.parse.unquote(env.get("DATA_GO_KR_KEY2", "").strip()) or KEY   # odcloud(파일데이터 API) 활용신청이 승인된 계정의 키
 
 
 def devices():
@@ -60,9 +62,9 @@ def cctv():
 
 
 def odcloud(pk, uddi):
-    if not KEY:
+    if not ODKEY:
         return None
-    u = f"https://api.odcloud.kr/api/{pk}/v1/{uddi}?" + urllib.parse.urlencode({"page": 1, "perPage": 2000, "serviceKey": KEY})
+    u = f"https://api.odcloud.kr/api/{pk}/v1/{uddi}?" + urllib.parse.urlencode({"page": 1, "perPage": 2000, "serviceKey": ODKEY})
     try:
         return json.load(urllib.request.urlopen(u, timeout=30)).get("data", [])
     except Exception as e:  # noqa
@@ -70,8 +72,18 @@ def odcloud(pk, uddi):
         return None
 
 
+def from_csv(pattern):
+    """오픈 API가 막히면 같은 데이터셋의 파일 다운로드(CSV)를 '다운로드 파일'에서 읽는다"""
+    path = sorted(glob.glob(str(RAW / pattern)))
+    if not path:
+        return None
+    d = read_csv_any(path[-1]).fillna("")
+    print(f"[파일] {path[-1].split('/')[-1].split(chr(92))[-1]} {len(d)}줄")
+    return [{k: (int(v) if isinstance(v, str) and v.strip().isdigit() else v) for k, v in r.items()} for r in d.to_dict("records")]
+
+
 def users():
-    rows = odcloud("15115160", "uddi:34e164bd-9197-4ed7-b5bc-b9daaebd6597")
+    rows = odcloud("15115160", "uddi:34e164bd-9197-4ed7-b5bc-b9daaebd6597") or from_csv("*배회감지기*이용자*.csv")
     if not rows:
         return {}, None
     print("[참고] 배회감지기 이용자 열:", list(rows[0].keys()))
@@ -80,10 +92,11 @@ def users():
     for r in rows:
         if str(r.get("연도")) != year or "서울" not in str(r.get("관리시도", "")):
             continue
-        gu = str(r.get("관리시군구", "")).replace(" ", "")
+        gu = str(r.get("관리시군구", "")).split()[-1] if str(r.get("관리시군구", "")).strip() else ""
         if gu not in GU:
             continue
-        n = next((v for k, v in r.items() if ("이용자" in k or "인원" in k or "수" == k[-1:]) and isinstance(v, (int, float))), 0)
+        # 열: 1~5등급 · 인지지원등급 이용자 수 (장기요양 등급별) → 합계
+        n = sum(int(v or 0) for k, v in r.items() if k.endswith("등급") and str(v).strip().lstrip("-").isdigit())
         g = out.setdefault(gu, {"total": 0})
         g["total"] += int(n)
         kind = str(r.get("복지용구품목명", ""))
@@ -92,7 +105,7 @@ def users():
 
 
 def fingerprint():
-    rows = odcloud("15037740", "uddi:3063f96c-6a06-472f-a4a6-c688a154a15f")
+    rows = odcloud("15037740", "uddi:3063f96c-6a06-472f-a4a6-c688a154a15f") or from_csv("*지문*사전등록*.csv")
     if not rows:
         return [], None
     out = [{"year": int(r.get("연도")), "dementia": int(r.get("치매환자") or 0)} for r in rows if r.get("연도")]

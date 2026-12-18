@@ -33,7 +33,8 @@ class MissingFoundTest {
         AgentLane prevent = v.agents().stream().filter(a -> a.agent() == AgentKind.PREVENT).findFirst().orElseThrow();
         assertThat(prevent.state()).isEqualTo(RunState.DONE);
         assertThat(prevent.findings()).anyMatch(f -> f.text().startsWith("지문 등 사전등록"))
-                .anyMatch(f -> f.text().startsWith("배회감지기"));
+                .anyMatch(f -> f.text().startsWith("배회감지기"))
+                .anyMatch(f -> f.text().startsWith("2025년 한 해 치매 어르신 53,644명이 사전등록을 했어요 (2012년 2,127명)"));
         assertThat(v.deadlines()).extracting(Deadline::title)
                 .anyMatch(t -> t.startsWith("지문 등 사전등록 · ")).anyMatch(t -> t.startsWith("배회감지기 신청 문의"));
         assertThat(v.deadlines()).allMatch(d -> d.owner() != null);

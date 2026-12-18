@@ -94,6 +94,7 @@ class MissingKitTest {
         incidents.await(id);
         AgentLane cost = incidents.view(id).agents().stream().filter(a -> a.agent() == AgentKind.COST).findFirst().orElseThrow();
         // 공단 고시 대여금액 9,600원 → 15% 1,440원 (10원 단위 반올림)
+        assertThat(cost.findings()).anyMatch(f -> f.text().startsWith("중구에서 배회감지기를 대여해 쓰시는 분 4명 (GPS형 2 · 매트형 2) · 서울 전체 293명 · 2023년 기준"));
         assertThat(cost.findings()).anyMatch(f -> f.text().startsWith("배회감지기(GPS) 복지용구 대여 5개 제품 · 월 9,600원~21,300원"))
                 .anyMatch(f -> f.text().contains("본인부담 일반 15% 월 1,440원~3,200원"))
                 .anyMatch(f -> f.text().contains("이동통신요금감면"));
